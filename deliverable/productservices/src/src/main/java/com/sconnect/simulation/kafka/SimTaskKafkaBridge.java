@@ -11,6 +11,7 @@ import org.apache.kafka.clients.producer.ProducerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.Acknowledgment;
@@ -41,7 +42,7 @@ public class SimTaskKafkaBridge implements TaskResponsePublisher {
 
     public SimTaskKafkaBridge(KafkaTemplate<String, String> kafkaTemplate,
                               ObjectMapper objectMapper,
-                              SimTaskOrchestrator orchestrator,
+                              @Lazy SimTaskOrchestrator orchestrator,
                               SimulationProperties properties) {
         this.kafkaTemplate = kafkaTemplate;
         this.objectMapper = objectMapper;
