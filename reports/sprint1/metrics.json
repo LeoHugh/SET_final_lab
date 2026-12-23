@@ -452,6 +452,125 @@
         "first_seen": 1798030685.1987479,
         "last_seen": 1798031880.5693545
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T14:08:14Z",
+      "role": "dev",
+      "label": "stage3-slice2-dev",
+      "branch": "feature/pbi-03-simulation-service",
+      "changed_files": [
+        "deliverable/productservices/test/run.sh",
+        "deliverable/productservices/src/Dockerfile",
+        "deliverable/productservices/src/pom.xml",
+        "deliverable/productservices/src/src/main/resources/application.yml"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-fa536750d325612ab2e027b22ddd3e000b7b188cf40d08bed13e8a76dcf9b214",
+        "model": "deepseek-flash",
+        "api_call_count": 28,
+        "input_tokens": 127099,
+        "output_tokens": 37640,
+        "cache_read_tokens": 3466880,
+        "reasoning_tokens": 22993,
+        "estimated_cost_usd": 0.05204949,
+        "cost_status": "estimated",
+        "first_seen": 1798034508.8512042,
+        "last_seen": 1798034865.1240246
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T14:15:39Z",
+      "role": "dev",
+      "label": "stage3-slice2-dev-part2",
+      "branch": "feature/pbi-03-simulation-service",
+      "changed_files": [
+        "deliverable/productservices/test/run.sh",
+        "reports/sprint1/metrics.json",
+        "deliverable/productservices/src/Dockerfile",
+        "deliverable/productservices/src/pom.xml",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/SimulationServiceApplication.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/config/SimulationProperties.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/health/KluHealthIndicator.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/kafka/SimTaskKafkaBridge.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/model/SimulationContracts.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/model/SimulationException.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/BuiltInCaseService.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/PowSyBlLoadFlowSolver.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/SharedStorageService.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/SimTaskOrchestrator.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/TaskResponsePublisher.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/web/InternalSimulationController.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/web/InternalTokenFilter.java",
+        "deliverable/productservices/src/src/main/resources/application.yml",
+        "deliverable/productservices/test/java/com/sconnect/simulation/health/KluHealthIndicatorTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/kafka/SimTaskKafkaBridgeTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/BuiltInCaseServiceTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/PowSyBlLoadFlowSolverTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/SharedStorageServiceTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskOrchestratorTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/web/InternalSimulationControllerTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-4bc421f5a3afb88f220bf3b6225f53dfdcbf904ad35ecb09b79b96e69ed7cdb4",
+        "model": "deepseek-flash",
+        "api_call_count": 28,
+        "input_tokens": 93630,
+        "output_tokens": 64967,
+        "cache_read_tokens": 2434176,
+        "reasoning_tokens": 27298,
+        "estimated_cost_usd": 0.060327228000000004,
+        "cost_status": "estimated",
+        "first_seen": 1798034982.826627,
+        "last_seen": 1798035311.8056784
+      }
     }
   ]
 }
