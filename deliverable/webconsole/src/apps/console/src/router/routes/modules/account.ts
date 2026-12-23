@@ -7,6 +7,7 @@ const accountRoles = [
   Authority.SYS_ADMIN,
   Authority.TENANT_ADMIN,
   Authority.CUSTOMER_USER,
+  Authority.SIMULATION_ENGINEER,
 ];
 
 /** 个人中心:不在菜单显示,经用户下拉(name: 'Profile')进入 */

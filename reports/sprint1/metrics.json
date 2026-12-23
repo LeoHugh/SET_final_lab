@@ -805,6 +805,109 @@
         "first_seen": 1798038715.0412219,
         "last_seen": 1798039288.7064066
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T15:40:34Z",
+      "role": "dev",
+      "label": "stage3-slice4-dev",
+      "branch": "feature/pbi-02-06-webconsole-deploy",
+      "changed_files": [
+        "deliverable/webconsole/src/apps/console/src/api/core/user.ts",
+        "deliverable/webconsole/src/apps/console/src/enums/authority.ts",
+        "deliverable/webconsole/src/apps/console/src/router/routes/modules/account.ts",
+        "deliverable/webconsole/src/apps/console/src/store/auth.ts",
+        "deliverable/webconsole/src/apps/console/src/api/console/simulation.ts",
+        "deliverable/webconsole/src/apps/console/src/router/routes/modules/simulation.ts"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-ece87d56c6331b2275d86d049947443642f8695e45d5afad414c77f628414cce",
+        "model": "deepseek-flash",
+        "api_call_count": 28,
+        "input_tokens": 83932,
+        "output_tokens": 21492,
+        "cache_read_tokens": 2110336,
+        "reasoning_tokens": 11444,
+        "estimated_cost_usd": 0.031816008,
+        "cost_status": "estimated",
+        "first_seen": 1798040168.28531,
+        "last_seen": 1798040400.8138266
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T15:49:07Z",
+      "role": "dev",
+      "label": "stage3-slice4-dev-part2",
+      "branch": "feature/pbi-02-06-webconsole-deploy",
+      "changed_files": [
+        "deliverable/webconsole/src/apps/console/src/api/core/user.ts",
+        "deliverable/webconsole/src/apps/console/src/enums/authority.ts",
+        "deliverable/webconsole/src/apps/console/src/router/routes/modules/account.ts",
+        "deliverable/webconsole/src/apps/console/src/store/auth.ts",
+        "reports/sprint1/metrics.json",
+        "deliverable/webconsole/src/apps/console/src/api/console/simulation.ts",
+        "deliverable/webconsole/src/apps/console/src/router/routes/modules/simulation.ts"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-951cf975486d730dbb250533526e3c0cf555dbda9b28dee1b0d48f17c9440830",
+        "model": "deepseek-flash",
+        "api_call_count": 28,
+        "input_tokens": 55487,
+        "output_tokens": 16662,
+        "cache_read_tokens": 1518848,
+        "reasoning_tokens": 12178,
+        "estimated_cost_usd": 0.022876793999999995,
+        "cost_status": "estimated",
+        "first_seen": 1798040492.6461422,
+        "last_seen": 1798040914.6184568
+      }
     }
   ]
 }

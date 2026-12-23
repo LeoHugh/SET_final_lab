@@ -38,6 +38,7 @@ for arg in "$@"; do
 done
 
 SERVICES="core edge integration-executor report transport-http transport-mqtt-1 transport-mqtt-2 transport-coap transport-lwm2m transport-snmp"
+ENV_ONLY_SERVICES="simulation-service"
 
 jar_for() {
   case "$1" in
@@ -67,7 +68,7 @@ jars_ready() {
 # are applied *before* the file expands its own ${...:-default} expressions.
 generate_env() {
   local svc
-  for svc in $SERVICES; do
+  for svc in $SERVICES $ENV_ONLY_SERVICES; do
     [ -f "$SX_ENV_DIR/$svc.env" ] || die "missing env file: $SX_ENV_DIR/$svc.env"
     (
       set -a
