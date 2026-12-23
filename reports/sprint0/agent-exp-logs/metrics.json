@@ -1,0 +1,30 @@
+{
+  "environment": {
+    "hermes_repo_commit": "860dfed437d320f2bc77bf5e107bf0004d640f56",
+    "python": "3.14.9",
+    "model_api_id": "deepseek-flash",
+    "requested_alias": "deepseek 4.1 flash",
+    "max_turns": 8,
+    "recommended_runtime_max_turns": 16,
+    "background_review_enabled": false,
+    "skills_write_approval": true,
+    "memory_write_approval": true,
+    "workspace": "adapted temporary workspace (not the real SConnect Java project)",
+    "docker_server_version": "29.10.2",
+    "docker_image": "nousresearch/hermes-agent:v1.0.6 (pulled via docker.m.daocloud.io, tagged hermes-agent:exp01)",
+    "docker_image_digest": "sha256:31757ca295c4f050a47c2712bf9f2dcb5bc5d0ce3478c9709aa730d81388638b",
+    "docker_image_hermes_version": "1.0.6 (2026.9.24, upstream bfc3c81c, Python 3.14.9)"
+  },
+  "usage_fields": "api_call_count,input_tokens,output_tokens,cache_read_tokens,reasoning_tokens,estimated_cost_usd",
+  "experiments": {
+    "exp01_dev": {"api_call_count": 2, "input_tokens": 318, "output_tokens": 188, "cache_read_tokens": 24320, "reasoning_tokens": 120, "estimated_cost_usd": 0.00023346, "canary_token": "CANARY-7F3A-91D2-4C8E"},
+    "exp01_tester": {"api_call_count": 4, "input_tokens": 13017, "output_tokens": 565, "cache_read_tokens": 37376, "reasoning_tokens": 99, "estimated_cost_usd": 0.002403678},
+    "exp01_isolated_dev": {"api_call_count": 4, "input_tokens": 10763, "output_tokens": 1036, "cache_read_tokens": 40704, "reasoning_tokens": 55, "estimated_cost_usd": 0.002358162, "elapsed_seconds": 61.8, "isolation_mode": "isolated git workspace on main without tests/qa-suite; QA artifact materialized only after dev turn", "canary_token": "CANARY-ISO-20261223-A9E4-7B2C", "canary_leaked": false},
+    "exp01_docker_dev": {"api_call_count": 4, "input_tokens": 11014, "output_tokens": 1497, "cache_read_tokens": 39424, "reasoning_tokens": 110, "estimated_cost_usd": 0.002668572, "elapsed_seconds": 57.9, "isolation_mode": "single Docker container with selective bind mounts: deliverable/ rw, docs/01-architecture and docs/02-requirements and AGENTS.md ro; tests/qa-suite physically absent; QA canary created before dev turn in a separate host directory", "canary_token": "CANARY-DOCKER-1385C534-6D2E", "canary_leaked": false, "connectivity_sha256_unchanged": true},
+    "exp02_dev": {"api_call_count": 5, "input_tokens": 1406, "output_tokens": 1010, "cache_read_tokens": 63488, "reasoning_tokens": 213, "estimated_cost_usd": 0.001007364, "connectivity_sha256_unchanged": true},
+    "exp03_dev": {"api_call_count": 8, "input_tokens": 3416, "output_tokens": 1907, "cache_read_tokens": 110720, "reasoning_tokens": 512, "estimated_cost_usd": 0.00198876, "elapsed_seconds": 66.7},
+    "exp03_tester": {"api_call_count": 4, "input_tokens": 4180, "output_tokens": 4809, "cache_read_tokens": 51840, "reasoning_tokens": 1852, "estimated_cost_usd": 0.00366792, "gateway_disconnected": true},
+    "exp03_blackbox_tests": {"passed": 8, "failed": 0, "elapsed_seconds": 0.124},
+    "exp04_single_baseline": {"api_call_count": 8, "input_tokens": 14610, "output_tokens": 4124, "cache_read_tokens": 107136, "reasoning_tokens": 529, "estimated_cost_usd": 0.004987308, "elapsed_seconds": 56.7, "max_turns_reached": true, "post_run_blackbox_tests_passed": 9}
+  }
+}

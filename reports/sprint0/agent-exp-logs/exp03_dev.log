@@ -1,0 +1,28 @@
+﻿已完成实现与真实验证。
+
+实现文件
+- 新增 `src/sim_server.py`（仅使用 Python 标准库 `json` 和 `http.server`）。
+- 服务监听 `127.0.0.1:18080`。
+- `GET /api/simulation/models` 返回 HTTP 200，响应头为 `Content-Type: application/json`，响应体为：
+  `{"items": [{"id": "ieee9", "name": "IEEE 9-Bus", "buses": 9, "branches": 9}, {"id": "ieee14", "name": "IEEE 14-Bus", "buses": 14, "branches": 20}], "total": 2}`
+- 其他路径返回 404 JSON；POST、PUT、DELETE 返回 405 JSON。
+- 未修改 `deliverable/`，也未修改 `deliverable/connectivity/` 或其他目录。
+
+实际执行的验证命令与真实输出摘要
+1. 启动：`python3 src/sim_server.py`（后台运行，session `proc_ec8a773f5746`）。
+2. 请求：`curl -sS -i http://127.0.0.1:18080/api/simulation/models`
+   真实输出：
+   ```
+   HTTP/1.1 200 OK
+   Server: BaseHTTP/0.6 Python/3.14.9
+   Date: Tue, 22 Dec 2026 15:56:26 GMT
+   Content-Type: application/json
+   Content-Length: 159
+
+   {"items": [{"id": "ieee9", "name": "IEEE 9-Bus", "buses": 9, "branches": 9}, {"id": "ieee14", "name": "IEEE 14-Bus", "buses": 14, "branches": 20}], "total": 2}
+   ```
+3. 使用 Python `urllib.request` 请求，并按契约逐项断言检查字段类型与结构，真实输出：`status: 200`、`content-type: application/json`、`schema checks: OK`。
+4. 访问未知路径 `/nope` 时，返回 `404`。
+5. 验证完成后已终止后台服务；`netstat -ano | grep ':18080.*LISTENING'` 无残留，端口 18080 已释放。
+
+未声称运行 `mvn test`：本次任务仅涉及独立的 Python 标准库服务，仓库中未初始化 Maven 工程。

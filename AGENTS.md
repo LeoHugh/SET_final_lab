@@ -1,0 +1,71 @@
+# AGENTS.md — SConnect × PowSyBl 团队硬规则
+
+> 适用于全部人类与 Agent。与任何长篇文档冲突时，以本文件 + 各 Profile 的 `SOUL.md` 为准。
+> 基线：Sprint 0 封板（2026-12-23），交付路径 `sconnect-4.4.1-SNAPSHOT → 4.4.4`。
+
+## 1. 构建与代码基线（硬约束）
+
+- 工具链：JDK 25（Temurin 25.0.5.1）、Maven 3.9.16、Spring Boot 3.5.15、Vue 3.5.41、Vite 8.2.2、Node ≥ 24.16.0。
+- 模块布局：遵循 `doc/modules.md` 与 `doc/naming.md`；新增仿真服务直接落 `deliverable/productservices/src/pom.xml`（Maven `artifactId=simulation`，服务/Compose 名 `simulation-service`，镜像 `sconnect/simulation:<version>`），禁止新建 `deliverable/productservices/simulation-service/`；所有测试位于模块顶层 `test/`，仓库不存在 `src/test/`。
+- 前端统一 `VITE_PORT=28100`；所有 `/api/simulation/**` 必须经 `core` 鉴权代理，禁止 Nginx 旁路。
+- **禁止修改 `deliverable/connectivity/`**；不得改变 `deliverable/edgeruntime/` 既有行为。
+- 主库仅允许 `core/dao` 写入；`simulation-service` 不得直连 PostgreSQL / Cassandra；禁止启用 PowSyBl Groovy 脚本。
+- 版本只读：`4.4.1-SNAPSHOT`（基线）→ `4.4.2`（Sprint 1）→ `4.4.3`（Sprint 2）→ `4.4.4`（Sprint 3 / GA）。
+
+## 2. 角色写入边界
+
+| Profile | 只允许写 | 禁止 |
+| --- | --- | --- |
+| `ba` | `docs/02-requirements/` | 任何代码、测试、其他 docs |
+| `dev` | `deliverable/`（`connectivity` 除外）及模块顶层 `test/`（仅 1:1 单元测试） | `tests/qa-suite/`、`connectivity`、`docs/02-requirements/` |
+| `tester-int` | `tests/qa-suite/integration/` | `deliverable/`、`docs/02-requirements/` |
+| `tester-reg-a` | `tests/qa-suite/regression-sconnect/` | `deliverable/`、融合测试目录 |
+| `tester-reg-b` | `tests/qa-suite/regression-powsybl/` | `deliverable/`、融合测试目录 |
+| `scrum-master` | `reports/`、`docs/04-baseline/`（基线与门禁记录） | `deliverable/`、`tests/`、`docs/02-requirements/` |
+
+- 写入边界由启动脚本的挂载参数**物理强制**（`connectivity` 只读、各角色仅挂载自己的可写目录），不能只靠 Prompt 约束。
+- Profile 源文件：`profiles/<role>/SOUL.md` 与 `profiles/<role>/skills/<skill>/SKILL.md`；启动脚本同步到 Profile：`/opt/data/profiles/<role>/`（属主 `10000:10000`，Profile 目录 `0700`，SOUL 与 `.env` `0600`）。
+- 产物格式一律引用 `templates/交付与度量模板集.md` 第 X 节；流程、门禁、分支与生命周期一律引用 `docs/03-process/流程与配置管理手册.md`。
+
+## 3. Agent 镜像与挂载命令
+
+- Dev 镜像：`hermes-dev:4.4`（`script/agents/dev.Dockerfile`，基于 `hermes-agent:exp01`，叠加 JDK 25、Maven 3.9.16、Node ≥24.16.0 与 pnpm）；`hermes-agent:exp01` 实测无 Java/Maven/pnpm，不得直接用于 Dev 构建。禁止使用 `latest`。
+- 统一启动：`pwsh script/xagent.ps1 -Role dev -Task "<任务描述>"`（Linux/macOS：`bash script/xagent.sh -r dev -t "<任务描述>"`）；其他角色同理，脚本按角色生成最小挂载集合并初始化 Profile。
+- Profile 必须使用 named volume `hermes-exp01-data-v2` 挂到 `/opt/data`：属主 `10000:10000`、Profile 目录 `0700`、`.env` `0600`；**禁止 Windows bind mount 作为 Profile**。
+- Dev 只读挂载 `docs/`、`templates/`、`AGENTS.md` 与 `deliverable/connectivity/`；可写挂载 `deliverable/`；**不挂载 `tests/qa-suite/`**；不挂载仓库根目录。等价命令如下（在仓库根执行）：
+
+```powershell
+$REPO = (Get-Location).Path
+docker run --rm --name hermes-dev `
+  --mount "type=volume,source=hermes-exp01-data-v2,target=/opt/data" `
+  --mount "type=bind,source=$REPO\deliverable,target=/workspace/deliverable" `
+  --mount "type=bind,source=$REPO\deliverable\connectivity,target=/workspace/deliverable/connectivity,readonly" `
+  --mount "type=bind,source=$REPO\docs,target=/workspace/docs,readonly" `
+  --mount "type=bind,source=$REPO\templates,target=/workspace/templates,readonly" `
+  --mount "type=bind,source=$REPO\AGENTS.md,target=/workspace/AGENTS.md,readonly" `
+  --workdir /workspace `
+  hermes-dev:4.4 hermes -p dev -z "<任务描述>" --yolo
+```
+
+- 首次初始化 Profile（只做一次）：`docker run --rm -v hermes-exp01-data-v2:/opt/data hermes-agent:exp01 sh -lc "mkdir -p /opt/data/profiles/dev && chown -R 10000:10000 /opt/data && chmod 700 /opt/data/profiles/dev"`；启动脚本负责把 `SOUL.md` 与 `skills/` 同步进该目录。
+- 单机同一时刻只运行 1 个 Agent（串行），避免并发断连与异常费用。
+
+## 4. 测试先行的串行流转与质量门禁
+
+- 固定闭环（逻辑测试先行，物理仍单机串行）：
+  1. `ba` 冻结需求/契约 →
+  2. `tester-*` 按契约先编写测试用例与**失败红灯脚本**（Dev 不可见 `tests/qa-suite/`） →
+  3. `dev` 按契约实现 + 1:1 单元测试 →
+  4. `scrum-master` 核对契约 Mapping →
+  5. `tester-*` 执行测试/回归、提交缺陷 →
+  6. `dev` 修复缺陷 →
+  7. `scrum-master` 核对 EC1 / EC2 并出报告 →
+  8. 人类审批。
+- 上游产物未齐不得启动下游；第 2 步用例与红灯脚本必须先于第 3 步落盘；测试失败退回 `dev`；`scrum-master` 只按 `docs/03-process/流程与配置管理手册.md` 表 2 核对 EC1 / EC2，不代替测试执行。
+- 人类审批点：需求/架构基线 → EC1 准入 → Sprint 评审 / EC2 准出 → 发布封板；未签署不得进入下一阶段。
+
+## 5. 诚实红线
+
+- **未执行命令严禁声称通过。** 结论必须附命令、退出码与关键输出；未执行就写“未执行”，并注明原因与补测命令。
+- 不得用 Stub/Mock 结果冒充真实求解；Stub/Mock 必须显式标注并限定在对应 Sprint 边界，Sprint 3 零 Mock。
+- 不得伪造日志、哈希、覆盖率、截图或签署；引用证据必须给可复查路径。

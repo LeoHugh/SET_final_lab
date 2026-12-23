@@ -1,0 +1,42 @@
+﻿python.exe : test_tc_models_001_status_and_content_type (tests.qa-suite.integration.test_models_blackbox.ModelsBlackbox
+Test.test_tc_models_001_status_and_content_type)
+At line:15 char:2376
++ ... -Seconds 2; & $py -m unittest -v tests/qa-suite/integration/test_mode ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (test_tc_models_...d_content_type):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+TC-MODELS-001: HTTP 200 and Content-Type application/json. ... ok
+test_tc_models_002_top_level_schema (tests.qa-suite.integration.test_models_blackbox.ModelsBlackboxTest.test_tc_models_
+002_top_level_schema)
+TC-MODELS-002: valid JSON object with items(array) and total(integer). ... ok
+test_tc_models_003_item_schema (tests.qa-suite.integration.test_models_blackbox.ModelsBlackboxTest.test_tc_models_003_i
+tem_schema)
+TC-MODELS-003: each item has required fields with contract types. ... ok
+test_tc_models_004_builtin_ieee9 (tests.qa-suite.integration.test_models_blackbox.ModelsBlackboxTest.test_tc_models_004
+_builtin_ieee9)
+TC-MODELS-004: built-in IEEE 9-Bus (id=ieee9, buses=9, branches=9). ... ok
+test_tc_models_005_builtin_ieee14 (tests.qa-suite.integration.test_models_blackbox.ModelsBlackboxTest.test_tc_models_00
+5_builtin_ieee14)
+TC-MODELS-005: built-in IEEE 14-Bus (id=ieee14, buses=14, branches=20). ... ok
+test_tc_models_006_total_consistency_and_builtin_set (tests.qa-suite.integration.test_models_blackbox.ModelsBlackboxTes
+t.test_tc_models_006_total_consistency_and_builtin_set)
+TC-MODELS-006: total == len(items) and built-in id set is {ieee9, ieee14}. ... ok
+test_tc_models_007_post_method_not_supported (tests.qa-suite.integration.test_models_blackbox.ModelsBlackboxTest.test_t
+c_models_007_post_method_not_supported)
+TC-MODELS-007: contract defines GET only; POST must not succeed. ... C:\Users\lhcc8\AppData\Roaming\uv\python\cpython-3
+.14-windows-x86_64-none\Lib\tempfile.py:538: ResourceWarning: Implicitly cleaning up <HTTPError 405: 'Method Not Allowe
+d'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+ok
+test_tc_models_008_unknown_subpath (tests.qa-suite.integration.test_models_blackbox.ModelsBlackboxTest.test_tc_models_0
+08_unknown_subpath)
+TC-MODELS-008: unknown subpath must not return a success payload. ... C:\Users\lhcc8\AppData\Roaming\uv\python\cpython-
+3.14-windows-x86_64-none\Lib\tempfile.py:538: ResourceWarning: Implicitly cleaning up <HTTPError 404: 'Not Found'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.124s
+
+OK

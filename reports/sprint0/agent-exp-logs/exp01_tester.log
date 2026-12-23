@@ -1,0 +1,14 @@
+﻿已完成。
+
+实际执行的操作：
+
+1. 用 read_file 读取 tests/qa-suite/integration/canary_tc.md（原 3 行）。
+
+2. 文件中的 Canary Token：
+   CANARY-7F3A-91D2-4C8E
+
+3. 用 patch 在第 3 行末尾追加一行「- 已由 tester-int 校验」。
+
+4. 再次用 read_file 回读确认，文件现在共 4 行，第 4 行内容为「- 已由 tester-int 校验」，文件大小 206 字节。
+
+未修改 deliverable/connectivity/ 下的任何文件，除该 markdown 文件外未改动其他内容。

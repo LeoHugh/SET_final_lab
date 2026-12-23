@@ -1,0 +1,8 @@
+﻿python.exe : Error: Gateway disconnected; turn outcome is unknown. Resume the printed session ID to check whether it co
+mpleted or was interrupted; do not resend the work.
+At line:15 char:2392
++ ... StartNew(); & "$root\venv\Scripts\python.exe" 'c:\Users\lhcc8\Desktop ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Error: Gateway ...esend the work.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

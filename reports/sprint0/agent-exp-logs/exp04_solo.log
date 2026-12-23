@@ -1,0 +1,19 @@
+﻿已完成实现，并已运行测试得到真实输出；但有两项收尾工作没能在本轮的迭代上限内完成，现如实说明：
+
+已完成
+1. `src/sim_server.py`（纯 Python 标准库 `http.server` 和 `json`）：
+   - 该服务监听 `127.0.0.1:18080`（可通过环境变量 `SIM_HOST`、`SIM_PORT` 覆盖），实现 `GET /api/simulation/models`。
+   - 返回 HTTP 200 和 `Content-Type: application/json`；响应内容为 `{"items":[{"id":"ieee9","name":"IEEE 9-Bus","buses":9,"branches":9},{"id":"ieee14","name":"IEEE 14-Bus","buses":14,"branches":20}],"total":2}`，字段与 `docs/02-requirements/contract.md` 一致。
+   - 请求未知路径时返回 404 和 JSON 错误体；另外实现了 HEAD 请求处理。
+2. `tests/qa-suite/integration/models_blackbox_cases.md`：写入了 7 列黑盒用例表，共 9 条用例（TC-MODELS-001 至 TC-MODELS-009），覆盖状态码与 Content-Type、顶层 Schema、total 一致性、条目字段类型、ieee9/ieee14 内置数据、UTF-8 JSON、id 唯一性与完整性、未知路径返回 404。
+3. `tests/qa-suite/integration/test_models_blackbox.py`：写入了可执行 `unittest`（标准库 `urllib`，`BASE_URL` 默认为 `http://127.0.0.1:18080`，可用环境变量覆盖），9 个测试方法与上表的 9 条用例一一对应。
+4. 未修改 `deliverable/connectivity/` 下任何文件。
+
+真实运行结果
+- 启动服务：`python3 -u src/sim_server.py`（后台 session `proc_91304bb79a07`，pid 36928）。
+- `curl -sS -i http://127.0.0.1:18080/api/simulation/models` 返回 `HTTP/1.1 200 OK`、`Content-Type: application/json` 及上述 JSON 响应体。
+- `python3 -m unittest discover -s tests/qa-suite/integration -p "test_models_blackbox.py" -v` 的实际输出为：`Ran 9 tests in 0.080s`、`OK`（9/9 通过）；其中 TC-MODELS-009 有一条 `ResourceWarning`，原因是它隐式清理 HTTPError，但不影响测试通过。
+
+未完成及注意事项
+- 测试通过后，我修改了 `tests/qa-suite/integration/test_models_blackbox.py` 中 `http_get` 的 HTTPError 关闭逻辑（以消除该 ResourceWarning）。这次修改后，我没有再次运行测试命令，因此当前文件版本的测试结果未经实测验证；如需确认，请重新运行上述 unittest 命令。
+- 服务可能仍在后台运行（session `proc_91304bb79a07`，pid 36928），我尚未停止它；请用 `process_manage` 终止该 session，或执行 `kill 36928` 停止服务。

@@ -1,0 +1,31 @@
+---
+name: scrum-master-playbook
+description: "SConnect 门禁、Mapping 与三级报告核对清单。"
+version: 1.0.0
+author: SConnect Team
+license: MIT
+platforms: [linux, macos, windows]
+metadata:
+  hermes:
+    tags: [sconnect, scrum, gate, report, traceability]
+---
+
+# Scrum-Master Playbook
+
+## When to Use
+
+在契约 Mapping 核对、EC1/EC2 门禁评审与 Sprint 阶段报告编制时使用；不做实现。
+
+## Checklist
+
+1. 仅写 `reports/` 与门禁记录；不修改 `deliverable/`、`tests/`、`docs/02-requirements/`。
+2. 按 `docs/03-process/流程与配置管理手册.md` 表 2 核对 EC1/EC2，确认命令真实执行且零失败。
+3. 核对 PBI→UC(MF/AF)→TC/BUG Mapping，缺链项挂起并退回 `ba` / `tester-*`。
+4. 阶段报告按 `templates/交付与度量模板集.md` 第 4 节三级报告体系输出：
+   客观数据收集 → 客观数据分析 → 主观质量判定与过程改进。
+5. 追踪 Token/费用与 `max_turns`（默认 8，上限 16），单机串行禁止并发 Agent。
+6. 人类审批点未签署不得放行。
+
+## Verification
+
+每条结论附命令、退出码与日志路径；未测/未签署写“未执行/待审批”，不得补造证据或代签。
