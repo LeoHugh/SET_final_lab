@@ -1,0 +1,35 @@
+$ bash tests/qa-suite/integration/run-sprint2.sh --fixtures-only
+EXIT_CODE=0
+--- STDOUT ---
+== Sprint 2 夹具与用例基线校验（--fixtures-only）==
+[ok] FIX manifest.json 存在
+[ok] FIX manifest.json 合法 JSON 且含 files 数组
+[ok] FIX manifest 夹具数 = 19
+[ok] FIX 19 个夹具全部存在
+[ok] FIX 19 个夹具 SHA-256 与 sizeBytes 一致
+[ok] FIX fixtures-sprint2/ 目录夹具文件数 = 19
+[ok] FIX synthetic-200.xiidm 含 >=200 个 iidm:load
+[ok] FIX synthetic-200.xiidm 含 >=200 条 iidm:line
+[ok] FIX 恶意 SVG 载荷存在且含危险构造: malicious-svg-script.svg
+[ok] FIX 恶意 SVG 载荷存在且含危险构造: malicious-svg-onload.svg
+[ok] FIX 恶意 SVG 载荷存在且含危险构造: malicious-svg-js-href.svg
+[ok] FIX 恶意 SVG 载荷存在且含危险构造: malicious-svg-foreignobject.svg
+[ok] FIX XXE 载荷存在且含构造: xxe-doctype.xiidm
+[ok] FIX XXE 载荷存在且含构造: xxe-param.xiidm
+[ok] FIX XXE 载荷存在且含构造: xxe-xinclude.xiidm
+[ok] FIX XXE 载荷存在且含构造: xxe-doctype.cdf
+[ok] TC test-cases-sprint2.md 用例行数 = 297
+[ok] TC 全部为 7 列（8 个竖线）
+[ok] TC 编号连续 TC-SIMINT-228..524
+[ok] TC 表头为 7 列标准格式
+[ok] SELF 脚本为纯 LF（无 CR 字节）
+[ok] SELF bash -n 语法检查通过
+[ok] SELF 无大写 grep 递归标志（-R）
+[ok] S1 存量用例表 test-cases-sprint1.md 存在且 = 227 条
+[i] 夹具校验 通过=24 失败=0
+
+夹具校验汇总: PASS=24  FAIL=0
+RESULT: PASS (exit 0)
+
+--- STDERR ---
+

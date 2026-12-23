@@ -1,0 +1,83 @@
+$ bash tests/qa-suite/ec1/smoke.sh
+EXIT_CODE=1
+--- STDOUT ---
+== EC1 smoke gate (4.4.3 full mode E-1 ~ E-10)
+   core=http://localhost:28280 frontend=http://localhost:28200 transport-http=http://localhost:28281 edge=http://localhost:28290
+
+== E-1 service/container health (KLU self-check) and image tags
+  [FAIL] E-1 core health expected 200 UP, got http=000 status=none
+  [FAIL] E-1 connectivity HTTP transport health expected 200, got 000 (http://localhost:28281/actuator/health)
+  [FAIL] E-1 webconsole health expected 200, got 000 (http://localhost:28200/)
+  [FAIL] E-1 edge health expected 200 UP, got http=000 status=none (http://localhost:28290/actuator/health)
+  [note] E-1 docker CLI/daemon unavailable: sconnect-edge-1 container state not observable here
+  [FAIL] E-1 simulation-service health not observable: set EC1_SIM_HEALTH_URL (e.g. http://localhost:28193/actuator/health) or ensure docker daemon is reachable
+  [FAIL] E-1 docker CLI/daemon unavailable: cannot verify sconnect/simulation:4.4.3 image and non-latest tags
+
+== E-2 fixtures, auth, built-in models, IEEE_14 AC load flow, RBAC
+  [ok]   E-2 fixture present: manifest.json
+  [ok]   E-2 fixture present: ieee14cdf.txt
+  [ok]   E-2 fixture present: ieee30cdf.txt
+  [ok]   E-2 fixture present: ieee118cdf.txt
+  [ok]   E-2 fixture present: ieee14-ac-baseline.json
+  [ok]   E-2 fixture present: ieee14-dc-baseline.json
+  [ok]   E-2 fixture present: ieee30-ac-baseline.json
+  [ok]   E-2 fixture present: ieee30-dc-baseline.json
+  [ok]   E-2 fixture present: ieee118-ac-baseline.json
+  [ok]   E-2 fixture present: ieee118-dc-baseline.json
+  [ok]   E-2 ec1-sample.xiidm present (1276 bytes, within 1..5120)
+  [FAIL] E-2 tenant login (tenant@sconnect.org) expected 200+token, got http=000
+  [FAIL] E-2 webconsole expected 200, got 000 (http://localhost:28200/)
+  [FAIL] E-2 SIMULATION_ENGINEER login (sim@sconnect.org) expected 200+token, got http=000
+  [FAIL] E-2 blocked: SIMULATION_ENGINEER token unavailable
+  [FAIL] E-2 AC load flow blocked: SIMULATION_ENGINEER token or IEEE_14 modelId unavailable
+  [FAIL] E-2 CUSTOMER_USER login (customer@sconnect.org) expected 200+token, got http=000
+
+== E-3 engine capabilities (/internal/simulation/v1/engine)
+  [skip] E-3 skipped: EC1_SIM_INTERNAL_URL and/or EC1_INTERNAL_TOKEN not provided; falling back to health check
+  [FAIL] E-3 fallback health check failed: no EC1_SIM_HEALTH_URL and docker unavailable
+
+== E-4 upload ec1-sample.xiidm
+  [FAIL] E-4 blocked: SIMULATION_ENGINEER token unavailable
+
+== E-5 LOAD_FLOW/AC on uploaded model
+  [FAIL] E-5 blocked: SIMULATION_ENGINEER token or uploaded modelId unavailable
+
+== E-6 N1_SECURITY_ANALYSIS on IEEE_30 (3 BRANCH contingencies)
+  [FAIL] E-6 blocked: SIMULATION_ENGINEER token unavailable
+
+== E-7 diagram generation (generateDiagram=true -> SVG)
+  [FAIL] E-7 blocked: SIMULATION_ENGINEER token or IEEE_14 modelId unavailable
+
+== E-8 cancel SUCCEEDED task -> 409 + SIM-409-001
+  [FAIL] E-8 blocked: SIMULATION_ENGINEER token or SUCCEEDED taskId unavailable
+
+== E-9 overload task (branchLoadingLimitPercent=50.0) -> alarms 1:1
+  [FAIL] E-9 blocked: SIMULATION_ENGINEER token, IEEE_14 modelId, or alarms token unavailable
+
+== E-10 summary and exit code
+  [ok]   E-10 wall-clock 3s <= 180s
+
+ec1-smoke: 19 check(s) failed (skips=1):
+  - E-1 core health expected 200 UP, got http=000 status=none
+  - E-1 connectivity HTTP transport health expected 200, got 000 (http://localhost:28281/actuator/health)
+  - E-1 webconsole health expected 200, got 000 (http://localhost:28200/)
+  - E-1 edge health expected 200 UP, got http=000 status=none (http://localhost:28290/actuator/health)
+  - E-1 simulation-service health not observable: set EC1_SIM_HEALTH_URL (e.g. http://localhost:28193/actuator/health) or ensure docker daemon is reachable
+  - E-1 docker CLI/daemon unavailable: cannot verify sconnect/simulation:4.4.3 image and non-latest tags
+  - E-2 tenant login (tenant@sconnect.org) expected 200+token, got http=000
+  - E-2 webconsole expected 200, got 000 (http://localhost:28200/)
+  - E-2 SIMULATION_ENGINEER login (sim@sconnect.org) expected 200+token, got http=000
+  - E-2 blocked: SIMULATION_ENGINEER token unavailable
+  - E-2 AC load flow blocked: SIMULATION_ENGINEER token or IEEE_14 modelId unavailable
+  - E-2 CUSTOMER_USER login (customer@sconnect.org) expected 200+token, got http=000
+  - E-3 fallback health check failed: no EC1_SIM_HEALTH_URL and docker unavailable
+  - E-4 blocked: SIMULATION_ENGINEER token unavailable
+  - E-5 blocked: SIMULATION_ENGINEER token or uploaded modelId unavailable
+  - E-6 blocked: SIMULATION_ENGINEER token unavailable
+  - E-7 blocked: SIMULATION_ENGINEER token or IEEE_14 modelId unavailable
+  - E-8 blocked: SIMULATION_ENGINEER token or SUCCEEDED taskId unavailable
+  - E-9 blocked: SIMULATION_ENGINEER token, IEEE_14 modelId, or alarms token unavailable
+ec1-smoke: wall-clock 3s, exit 1 (pipeline blocked)
+
+--- STDERR ---
+
