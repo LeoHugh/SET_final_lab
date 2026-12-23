@@ -85,7 +85,7 @@ public class CustomMenuController extends BaseController {
             notes = "Returns a page of custom menu info objects owned by the tenant or the customer of a current user, " +
                     "scope and assigneeType request parameters can be used to filter the result."
                     + ControllerConstants.WL_READ_CHECK)
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @GetMapping(value = "/customMenu/infos")
     public PageData<CustomMenuInfo> getCustomMenuInfos(@Parameter(description = CUSTOM_MENU_SCOPE_PARAM_DESCRIPTION)
                                                        @RequestParam(required = false) CMScope scope,
@@ -127,7 +127,7 @@ public class CustomMenuController extends BaseController {
                     "If a custom menu is assigned to specific user, it overrides all other configuration.")
     @ApiResponse(responseCode = "200", description = "OK",
             content = @Content(schema = @Schema(implementation = CustomMenuConfig.class)))
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @GetMapping(value = "/customMenu")
     public void getCustomMenu(@RequestHeader(name = HttpHeaders.IF_NONE_MATCH, required = false) String etag,
                               HttpServletResponse response) throws SconnectException, IOException {
@@ -144,6 +144,8 @@ public class CustomMenuController extends BaseController {
                 customMenuConfig = customMenuService.findTenantUserCustomMenuConfig(currentUser.getTenantId(), currentUser.getId());
             } else if (Authority.CUSTOMER_USER.equals(authority)) {
                 customMenuConfig = customMenuService.findCustomerUserCustomMenuConfig(currentUser.getTenantId(), currentUser.getCustomerId(), currentUser.getId());
+            } else if (Authority.SIMULATION_ENGINEER.equals(authority)) {
+                customMenuConfig = customMenuService.findTenantUserCustomMenuConfig(currentUser.getTenantId(), currentUser.getId());
             }
             String customMenuView = JacksonUtil.writeValueAsViewIgnoringNullFields(customMenuConfig, Views.Public.class);
             String calculatedEtag = calculateCustomMenuEtag(customMenuView);
@@ -158,7 +160,7 @@ public class CustomMenuController extends BaseController {
     @ApiOperation(value = "Get Custom Menu Info (getCustomMenuInfoById)",
             notes = "Fetch the Custom Menu Info object based on the provided Custom Menu Id. " +
                     ControllerConstants.CUSTOM_MENU_READ_CHECK)
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @GetMapping(value = "/customMenu/{customMenuId}/info")
     public CustomMenuInfo getCustomMenuInfoById(@Parameter(description = CUSTOM_MENU_ID_PARAM_DESCRIPTION)
                                                 @PathVariable(CUSTOM_MENU_ID) UUID id) throws SconnectException {
@@ -170,7 +172,7 @@ public class CustomMenuController extends BaseController {
     @ApiOperation(value = "Get Custom Menu assignee list (getCustomMenuAssigneeList)",
             notes = "Fetch the list of Entity Info objects that represents users or customers, or empty list if custom menu is not assigned or has NO_ASSIGN/ALL assignee type." +
                     ControllerConstants.CUSTOM_MENU_READ_CHECK)
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @GetMapping(value = "/customMenu/{customMenuId}/assigneeList")
     public List<EntityInfo> getCustomMenuAssigneeList(@Parameter(description = CUSTOM_MENU_ID_PARAM_DESCRIPTION)
                                                       @PathVariable(CUSTOM_MENU_ID) UUID id) throws SconnectException {
@@ -183,7 +185,7 @@ public class CustomMenuController extends BaseController {
     @ApiOperation(value = "Get Custom Menu configuration by id (getCustomMenuConfig)",
             notes = "Fetch the Custom Menu configuration based on the provided Custom Menu Id. " +
                     ControllerConstants.CUSTOM_MENU_READ_CHECK)
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @GetMapping(value = "/customMenu/{customMenuId}/config")
     public CustomMenuConfig getCustomMenuConfig(@Parameter(description = CUSTOM_MENU_ID_PARAM_DESCRIPTION)
                                                 @PathVariable(CUSTOM_MENU_ID) UUID id) throws SconnectException {

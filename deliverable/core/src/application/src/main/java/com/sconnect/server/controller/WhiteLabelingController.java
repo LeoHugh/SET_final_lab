@@ -48,7 +48,7 @@ public class WhiteLabelingController extends BaseController {
 
     @ApiOperation(value = "Get White Labeling parameters",
             notes = "Returns white-labeling parameters for the current user.")
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @GetMapping(value = "/whiteLabel/whiteLabelParams", produces = "application/json")
     public WhiteLabelingParams getWhiteLabelParams() throws Exception {
         Authority authority = getCurrentUser().getAuthority();
@@ -66,6 +66,8 @@ public class WhiteLabelingController extends BaseController {
             } else if (Authority.CUSTOMER_USER.equals(authority)) {
                 whiteLabelingParams = whiteLabelingService.getMergedCustomerWhiteLabelingParams(getTenantId(),
                         getCurrentUser().getCustomerId());
+            } else if (Authority.SIMULATION_ENGINEER.equals(authority)) {
+                whiteLabelingParams = whiteLabelingService.getMergedTenantWhiteLabelingParams(getTenantId());
             }
         }
         whiteLabelingParams.setWhiteLabelingEnabled(wlEnabled);
@@ -92,7 +94,7 @@ public class WhiteLabelingController extends BaseController {
                     "And there is no custom White Labeling  items configured on a tenant level. " +
                     "In such a case, the API call will return default object for the tenant administrator. " +
                     WL_READ_CHECK)
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @GetMapping(value = "/whiteLabel/currentWhiteLabelParams", produces = "application/json")
     public WhiteLabelingParams getCurrentWhiteLabelParams(@Parameter(description = CUSTOMER_ID_PARAM_DESCRIPTION)
                                                           @RequestParam(value = "customerId", required = false) String strCustomerId) throws SconnectException {
@@ -118,6 +120,8 @@ public class WhiteLabelingController extends BaseController {
             }
         } else if (Authority.CUSTOMER_USER.equals(authority)) {
             whiteLabelingParams = whiteLabelingService.getCustomerWhiteLabelingParams(getTenantId(), getCurrentUser().getCustomerId());
+        } else if (Authority.SIMULATION_ENGINEER.equals(authority)) {
+            whiteLabelingParams = whiteLabelingService.getTenantWhiteLabelingParams(getTenantId());
         }
         return whiteLabelingParams;
     }
@@ -131,7 +135,7 @@ public class WhiteLabelingController extends BaseController {
                     "In such a case, the API call will return default object for the tenant administrator. " +
                     WL_READ_CHECK
     )
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @GetMapping(value = "/whiteLabel/currentLoginWhiteLabelParams", produces = "application/json")
     public LoginWhiteLabelingParams getCurrentLoginWhiteLabelParams(@Parameter(description = CUSTOMER_ID_PARAM_DESCRIPTION)
                                                                     @RequestParam(value = "customerId", required = false) String strCustomerId) throws Exception {
@@ -154,6 +158,8 @@ public class WhiteLabelingController extends BaseController {
             }
         } else if (Authority.CUSTOMER_USER.equals(authority)) {
             loginWhiteLabelingParams = whiteLabelingService.getCustomerLoginWhiteLabelingParams(getTenantId(), getCurrentUser().getCustomerId());
+        } else if (Authority.SIMULATION_ENGINEER.equals(authority)) {
+            loginWhiteLabelingParams = whiteLabelingService.getTenantLoginWhiteLabelingParams(getTenantId());
         }
         return loginWhiteLabelingParams;
     }

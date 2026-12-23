@@ -56,6 +56,8 @@ public class DefaultUserPermissionsService implements UserPermissionsService {
 
     private static final MergedUserPermissions sysAdminPermissions;
 
+    private static final MergedUserPermissions simulationEngineerPermissions;
+
     static {
         Map<Resource, Set<Operation>> sysAdminGenericPermissions = new HashMap<>();
         sysAdminGenericPermissions.put(Resource.PROFILE, Set.of(Operation.ALL));
@@ -83,6 +85,13 @@ public class DefaultUserPermissionsService implements UserPermissionsService {
         sysAdminGenericPermissions.put(Resource.QUEUE, Set.of(Operation.ALL));
         sysAdminGenericPermissions.put(Resource.AUDIT_LOG, Set.of(Operation.READ));
         sysAdminPermissions = new MergedUserPermissions(sysAdminGenericPermissions, new HashMap<>());
+
+        Map<Resource, Set<Operation>> simulationEngineerGenericPermissions = new HashMap<>();
+        simulationEngineerGenericPermissions.put(Resource.PROFILE, Set.of(Operation.READ, Operation.WRITE));
+        simulationEngineerGenericPermissions.put(Resource.USER, Set.of(Operation.READ));
+        simulationEngineerGenericPermissions.put(Resource.WHITE_LABELING, Set.of(Operation.READ));
+        simulationEngineerGenericPermissions.put(Resource.CUSTOM_MENU, Set.of(Operation.READ));
+        simulationEngineerPermissions = new MergedUserPermissions(simulationEngineerGenericPermissions, new HashMap<>());
     }
 
     @Autowired
@@ -101,6 +110,9 @@ public class DefaultUserPermissionsService implements UserPermissionsService {
     public MergedUserPermissions getMergedPermissions(User user, boolean isPublic) throws SconnectException {
         if (Authority.SYS_ADMIN.equals(user.getAuthority())) {
             return sysAdminPermissions;
+        }
+        if (Authority.SIMULATION_ENGINEER.equals(user.getAuthority())) {
+            return simulationEngineerPermissions;
         }
         MergedUserPermissions result = getMergedPermissionsFromCache(user.getTenantId(), user.getCustomerId(), user.getId());
         if (result == null) {
