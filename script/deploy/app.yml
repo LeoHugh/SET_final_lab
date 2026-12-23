@@ -32,10 +32,7 @@ x-app-service: &app-service
   # it can see in /proc/meminfo (which used to give core/edge a ~5 GB heap each).
   environment:
     JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75 -XX:InitialRAMPercentage=25"
-  volumes:
-  simulation_storage:
-
-networks: [app]
+  networks: [app]
 
 x-app-health: &app-health
   interval: 10s
