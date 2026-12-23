@@ -83,7 +83,7 @@
 
 | UC | 路径 | 验收要点摘要 | 覆盖 TC ID | 覆盖状态 | 备注 / 缺陷 |
 | --- | --- | --- | --- | --- | --- |
-| UC-01 | MF | 统一登录获取 JWT（既有三角色 + `SIMULATION_ENGINEER`）、经 core 鉴权、原有控制台与入口可用 | TC-REGA-032, TC-REGA-034, TC-REGA-035, TC-REGA-037, TC-REGA-043, TC-REGA-048, TC-REGA-050, TC-EC1-018, TC-EC1-019, TC-EC1-020, TC-EC1-021, TC-EC1-022, TC-EC1-023, TC-EC1-025, TC-EC1-026, TC-EC1-032, TC-EC1-033, TC-EC1-046, TC-EC1-047, TC-EC1-048 | Covered | 冒烟闭环含健康、登录与能力发现 |
+| UC-01 | MF | 统一登录获取 JWT（既有三角色 + `SIMULATION_ENGINEER`）、经 core 鉴权、原有控制台与入口可用 | TC-REGA-032, TC-REGA-034, TC-REGA-035, TC-REGA-037, TC-REGA-043, TC-REGA-048, TC-REGA-050, TC-EC1-018, TC-EC1-019, TC-EC1-020, TC-EC1-021, TC-EC1-022, TC-EC1-023, TC-EC1-024, TC-EC1-025, TC-EC1-026, TC-EC1-032, TC-EC1-033, TC-EC1-046, TC-EC1-047, TC-EC1-048 | Covered | 冒烟闭环含健康、登录与能力发现 |
 | UC-01 | AF1 | 普通用户无仿真入口且直调 `/api/simulation/**` 返回 `403` + `SIM-403-001` | TC-REGA-044, TC-REGA-047, TC-EC1-031 | Covered | E-2 越权基线保持 |
 | UC-01 | AF2 | JWT 过期或篡改返回 `401` + `SIM-401-001` 强制重登 | TC-REGA-046, TC-REGA-034 | Covered | 篡改令牌与无令牌负向 |
 | UC-01 | AF3 | 跨租户访问他人任务/模型返回 `403` + `SIM-403-002`（不泄露存在性） | TC-REGA-045, TC-REGA-047 | Covered | 第二租户 `tenant-b` 自动初始化 |
