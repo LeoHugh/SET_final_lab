@@ -81,7 +81,7 @@ import static com.sconnect.server.service.ws.DefaultWebSocketService.NUMBER_OF_P
 @RequiredArgsConstructor
 public class ScWebSocketHandler extends TextWebSocketHandler implements WebSocketMsgEndpoint {
 
-    private static final Set<Authority> USER_AUTHORITIES = EnumSet.of(Authority.SYS_ADMIN, Authority.TENANT_ADMIN, Authority.CUSTOMER_USER);
+    private static final Set<Authority> USER_AUTHORITIES = EnumSet.of(Authority.SYS_ADMIN, Authority.TENANT_ADMIN, Authority.CUSTOMER_USER, Authority.SIMULATION_ENGINEER);
 
     private final ConcurrentMap<String, SessionMetaData> internalSessionMap = new ConcurrentHashMap<>();
     private final ConcurrentMap<String, String> externalSessionMap = new ConcurrentHashMap<>();
@@ -530,6 +530,25 @@ public class ScWebSocketHandler extends TextWebSocketHandler implements WebSocke
             }
         } else {
             log.warn("[{}] Failed to find session by external id", externalId);
+        }
+    }
+
+    /**
+     * Pushes a text payload to every established WebSocket session that belongs to the given tenant.
+     */
+    public void sendToTenant(TenantId tenantId, String json) {
+        if (tenantId == null || json == null) {
+            return;
+        }
+        for (SessionMetaData sessionMd : internalSessionMap.values()) {
+            try {
+                if (sessionMd.sessionRef.getSecurityCtx() != null
+                        && tenantId.equals(sessionMd.sessionRef.getSecurityCtx().getTenantId())) {
+                    sessionMd.sendMsg(json);
+                }
+            } catch (RuntimeException e) {
+                log.debug("[{}] Failed to send tenant message", sessionMd.sessionRef, e);
+            }
         }
     }
 

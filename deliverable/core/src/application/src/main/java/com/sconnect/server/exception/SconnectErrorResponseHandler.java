@@ -47,11 +47,13 @@ import com.sconnect.server.service.security.exception.AuthMethodNotSupportedExce
 import com.sconnect.server.service.security.exception.JwtExpiredTokenException;
 import com.sconnect.server.service.security.exception.UserPasswordExpiredException;
 import com.sconnect.server.service.security.exception.UserPasswordNotValidException;
+import com.sconnect.server.simulation.model.CoreSimulationException;
 
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 @Slf4j
 @Controller
@@ -111,12 +113,71 @@ public class SconnectErrorResponseHandler extends ResponseEntityExceptionHandler
         return new ResponseEntity<>(SconnectErrorResponse.of(errorMessage, statusToErrorCode(httpStatus), httpStatus), httpStatus);
     }
 
+    private static final String SIMULATION_API_PREFIX = "/api/simulation";
+
+    private static boolean isSimulationApi(HttpServletRequest request) {
+        if (request == null) {
+            return false;
+        }
+        String uri = request.getRequestURI();
+        if (uri == null) {
+            return false;
+        }
+        String contextPath = request.getContextPath();
+        if (contextPath != null && !contextPath.isEmpty() && uri.startsWith(contextPath)) {
+            uri = uri.substring(contextPath.length());
+        }
+        return uri.equals(SIMULATION_API_PREFIX) || uri.startsWith(SIMULATION_API_PREFIX + "/");
+    }
+
+    private static String simulationTraceId(HttpServletRequest request) {
+        String traceId = request == null ? null : request.getHeader("X-Trace-Id");
+        return traceId == null || traceId.isBlank() ? UUID.randomUUID().toString() : traceId;
+    }
+
+    private static void writeSimulationError(HttpServletRequest request, HttpServletResponse response,
+                                             CoreSimulationException exception) throws IOException {
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setStatus(exception.getHttpStatus());
+        JacksonUtil.writeValue(response.getWriter(), exception.toErrorResponse(simulationTraceId(request)));
+    }
+
+    /**
+     * Request-aware entry point used by authentication/authorization filters. Requests under
+     * {@code /api/simulation} receive the 7-field simulation error envelope (SIM-401-001 / SIM-403-001).
+     */
+    public void handle(Exception exception, HttpServletRequest request, HttpServletResponse response) {
+        if (response.isCommitted()) {
+            return;
+        }
+        if (isSimulationApi(request)) {
+            try {
+                if (exception instanceof AuthenticationException) {
+                    writeSimulationError(request, response, CoreSimulationException.unauthenticated());
+                    return;
+                }
+                if (exception instanceof AccessDeniedException) {
+                    writeSimulationError(request, response, CoreSimulationException.forbiddenRole());
+                    return;
+                }
+            } catch (IOException e) {
+                log.error("Can't handle simulation security exception", e);
+                return;
+            }
+        }
+        handle(exception, response);
+    }
+
     @Override
     @ExceptionHandler(AccessDeniedException.class)
     public void handle(HttpServletRequest request, HttpServletResponse response,
                        AccessDeniedException accessDeniedException) throws IOException,
             ServletException {
         if (!response.isCommitted()) {
+            if (isSimulationApi(request)) {
+                writeSimulationError(request, response, CoreSimulationException.forbiddenRole());
+                return;
+            }
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             response.setStatus(HttpStatus.FORBIDDEN.value());
             JacksonUtil.writeValue(response.getWriter(),

@@ -33,7 +33,7 @@ public class AuthExceptionHandler extends OncePerRequestFilter {
             throw e;
         } catch (Exception e) {
             log(e);
-            errorResponseHandler.handle(e, response);
+            errorResponseHandler.handle(e, request, response);
         }
     }
 
