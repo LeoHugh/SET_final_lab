@@ -177,10 +177,7 @@ services:
       CORE_HTTP_PORT: "${CORE_HTTP_PORT:-28080}"
     ports:
       - "${WEBCONSOLE_PORT:-28000}:80"
-    volumes:
-  simulation_storage:
-
-networks: [app]
+    networks: [app]
 
   # API documentation, one entry per module group published by core. Kept in the
   # application layer because every URL points at core.
@@ -214,10 +211,7 @@ networks: [app]
       TRY_IT_OUT_ENABLED: "true"
     ports:
       - "${SWAGGER_PORT:-28088}:8080"
-    volumes:
-  simulation_storage:
-
-networks: [app]
+    networks: [app]
 
 volumes:
   simulation_storage:
