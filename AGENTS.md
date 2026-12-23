@@ -19,7 +19,7 @@
 | `ba` | `docs/02-requirements/` | 任何代码、测试、其他 docs |
 | `dev` | `deliverable/`（`connectivity` 除外）及模块顶层 `test/`（仅 1:1 单元测试） | `tests/qa-suite/`、`connectivity`、`docs/02-requirements/` |
 | `tester-int` | `tests/qa-suite/integration/` | `deliverable/`、`docs/02-requirements/` |
-| `tester-reg-a` | `tests/qa-suite/regression-sconnect/` | `deliverable/`、融合测试目录 |
+| `tester-reg-a` | `tests/qa-suite/regression-sconnect/`、`tests/qa-suite/ec1/` | `deliverable/`、融合测试目录 |
 | `tester-reg-b` | `tests/qa-suite/regression-powsybl/` | `deliverable/`、融合测试目录 |
 | `scrum-master` | `reports/`、`docs/04-baseline/`（基线与门禁记录） | `deliverable/`、`tests/`、`docs/02-requirements/` |
 
@@ -30,7 +30,8 @@
 ## 3. Agent 镜像与挂载命令
 
 - Dev 镜像：`hermes-dev:4.4`（`script/agents/dev.Dockerfile`，基于 `hermes-agent:exp01`，叠加 JDK 25、Maven 3.9.16、Node ≥24.16.0 与 pnpm）；`hermes-agent:exp01` 实测无 Java/Maven/pnpm，不得直接用于 Dev 构建。禁止使用 `latest`。
-- 统一启动：`pwsh script/xagent.ps1 -Role dev -Task "<任务描述>"`（Linux/macOS：`bash script/xagent.sh -r dev -t "<任务描述>"`）；其他角色同理，脚本按角色生成最小挂载集合并初始化 Profile。
+- 统一启动：`powershell -ExecutionPolicy Bypass -File script/xagent.ps1 -Role dev -Task "<任务描述>"`（Linux/macOS：`bash script/xagent.sh -r dev -t "<任务描述>"`）；其他角色同理，脚本按角色生成最小挂载集合、初始化 Profile（`max_turns: 16`）并为 `dev` 挂载持久化 Maven 缓存卷 `sconnect-dev-m2`（`/opt/data/.m2`），为 `tester-*` 启用 `host.docker.internal`。
+- 回合验尸与 Git 保护：首次克隆/开工前运行 `script/xgit-init.{ps1,sh}` 启用 `script/git-hooks/pre-commit`（拦截直接在 `main` 提交与 `src/test/` 误建）；每个 Hermes 回合结束后在宿主机运行 `script/xcheck-turn.{ps1,sh} -Role <role> -Sprint <sprint> -Label <label>` 自动验越界、跑静态 CI 并采集 `metrics.json`。
 - Profile 必须使用 named volume `hermes-exp01-data-v2` 挂到 `/opt/data`：属主 `10000:10000`、Profile 目录 `0700`、`.env` `0600`；**禁止 Windows bind mount 作为 Profile**。
 - Dev 只读挂载 `docs/`、`templates/`、`AGENTS.md` 与 `deliverable/connectivity/`；可写挂载 `deliverable/`；**不挂载 `tests/qa-suite/`**；不挂载仓库根目录。等价命令如下（在仓库根执行）：
 

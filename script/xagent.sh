@@ -26,6 +26,7 @@ if [ -z "$TASK" ]; then usage; fi
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VOLUME="hermes-exp01-data-v2"
+DEV_M2_VOLUME="sconnect-dev-m2"
 if [ "$ROLE" = "dev" ]; then IMAGE="hermes-dev:4.4"; else IMAGE="hermes-agent:exp01"; fi
 PROFILE="$REPO/profiles/$ROLE"
 
@@ -85,6 +86,9 @@ if [ -f /opt/data/.env ]; then chown 10000:10000 /opt/data/.env; chmod 600 /opt/
 "
 
 if [ "$ROLE" = "dev" ]; then
+  docker run --rm \
+    --mount "type=volume,source=$DEV_M2_VOLUME,target=/m2_seed" \
+    --entrypoint sh hermes-agent:exp01 -lc 'chown 10000:10000 /m2_seed && chmod 700 /m2_seed'
   if ! docker run --rm --entrypoint sh "$IMAGE" -lc \
     'java -version >/dev/null 2>&1 && mvn -v >/dev/null 2>&1 && node -v >/dev/null 2>&1 && pnpm -v >/dev/null 2>&1'; then
     echo "Dev preflight failed: $IMAGE lacks JDK 25/Maven/Node/pnpm. Rebuild script/agents/dev.Dockerfile." >&2
@@ -98,26 +102,32 @@ MOUNTS=(
   "type=bind,source=$REPO/templates,target=/workspace/templates,readonly"
   "type=bind,source=$REPO/AGENTS.md,target=/workspace/AGENTS.md,readonly"
 )
+EXTRA_ARGS=()
 
 case "$ROLE" in
   ba)
     MOUNTS+=("type=bind,source=$REPO/docs/02-requirements,target=/workspace/docs/02-requirements")
     ;;
   dev)
+    MOUNTS+=("type=volume,source=$DEV_M2_VOLUME,target=/opt/data/.m2")
     MOUNTS+=("type=bind,source=$REPO/deliverable,target=/workspace/deliverable")
     MOUNTS+=("type=bind,source=$REPO/deliverable/connectivity,target=/workspace/deliverable/connectivity,readonly")
     ;;
   tester-int)
     MOUNTS+=("type=bind,source=$REPO/tests/qa-suite/integration,target=/workspace/tests/qa-suite/integration")
     MOUNTS+=("type=bind,source=$REPO/script,target=/workspace/script,readonly")
+    EXTRA_ARGS+=(--add-host "host.docker.internal:host-gateway")
     ;;
   tester-reg-a)
     MOUNTS+=("type=bind,source=$REPO/tests/qa-suite/regression-sconnect,target=/workspace/tests/qa-suite/regression-sconnect")
+    MOUNTS+=("type=bind,source=$REPO/tests/qa-suite/ec1,target=/workspace/tests/qa-suite/ec1")
     MOUNTS+=("type=bind,source=$REPO/script,target=/workspace/script,readonly")
+    EXTRA_ARGS+=(--add-host "host.docker.internal:host-gateway")
     ;;
   tester-reg-b)
     MOUNTS+=("type=bind,source=$REPO/tests/qa-suite/regression-powsybl,target=/workspace/tests/qa-suite/regression-powsybl")
     MOUNTS+=("type=bind,source=$REPO/script,target=/workspace/script,readonly")
+    EXTRA_ARGS+=(--add-host "host.docker.internal:host-gateway")
     ;;
   scrum-master)
     MOUNTS+=("type=bind,source=$REPO/reports,target=/workspace/reports")
@@ -126,7 +136,7 @@ case "$ROLE" in
     ;;
 esac
 
-ARGS=(run --rm)
+ARGS=(run --rm "${EXTRA_ARGS[@]}")
 for mount in "${MOUNTS[@]}"; do
   ARGS+=(--mount "$mount")
 done

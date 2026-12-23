@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Protect main from direct commits (docs/03-process/流程与配置管理手册.md §0).
+# Clean merges into main (--no-ff) and conflict-resolution merges (MERGE_HEAD present)
+# remain allowed; direct commits on main are rejected.
+set -euo pipefail
+
+branch="$(git symbolic-ref --short HEAD 2>/dev/null || true)"
+git_dir="$(git rev-parse --git-dir)"
+
+if [[ "$branch" == "main" && ! -f "$git_dir/MERGE_HEAD" ]]; then
+  echo "ERROR: Direct commits to 'main' are forbidden." >&2
+  echo "Create a feature branch first: git checkout -b feature/<id>" >&2
+  echo "Then merge back via PR or 'git merge --no-ff feature/<id>'." >&2
+  exit 1
+fi
+
+# Reject accidental src/test/ files under deliverable/ (all module tests live under deliverable/<module>/test/).
+bad_test_paths="$(git diff --cached --name-only --diff-filter=ACMR | grep -E '^deliverable/[^/]+/src/(.*/)?src/test/' || true)"
+if [[ -n "$bad_test_paths" ]]; then
+  echo "ERROR: Forbidden src/test/ path(s) staged (doc/modules.md requires tests under deliverable/<module>/test/):" >&2
+  printf '%s\n' "$bad_test_paths" >&2
+  exit 1
+fi

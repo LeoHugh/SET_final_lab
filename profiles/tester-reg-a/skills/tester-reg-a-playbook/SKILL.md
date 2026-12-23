@@ -18,7 +18,7 @@ metadata:
 
 ## Checklist
 
-1. 仅写 `tests/qa-suite/regression-sconnect/`；不修改 `deliverable/` 与融合测试目录。
+1. 仅写 `tests/qa-suite/regression-sconnect/` 与 `tests/qa-suite/ec1/`；不修改 `deliverable/` 与融合测试目录。
 2. 回归范围：设备接入、遥测、规则链、告警、登录、基础接口与原有控制台。
 3. EC1 冒烟（手册表 2）：容器健康 + 登录 + `SIMULATION_ENGINEER` 入口 + IEEE 14 AC 潮流端到端。
 4. EC1 脚本一键执行、秒级完成；优先只读复用 `script/test/` 与 `script/deploy/scenarios.py`。
