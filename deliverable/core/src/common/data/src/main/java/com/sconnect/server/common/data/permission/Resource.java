@@ -249,6 +249,13 @@ public enum Resource {
                 Resource.API_KEY
         ));
 
+        resourcesByAuthority.put(Authority.SIMULATION_ENGINEER, Set.of(
+                Resource.PROFILE,
+                Resource.USER,
+                Resource.WHITE_LABELING,
+                Resource.CUSTOM_MENU
+        ));
+
         resourcesByAuthority.put(Authority.CUSTOMER_USER, Set.of(
                 Resource.ALL,
                 Resource.PROFILE,

@@ -488,6 +488,7 @@
     </dependencies>
 
     <build>
+        <testSourceDirectory>${project.basedir}/../../test/java</testSourceDirectory>
         <finalName>${pkg.name}-${project.version}</finalName>
         <resources>
             <resource>

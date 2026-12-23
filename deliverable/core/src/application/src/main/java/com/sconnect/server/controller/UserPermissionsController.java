@@ -46,7 +46,7 @@ public class UserPermissionsController extends BaseController {
                     "The result impacts UI behavior and hides certain UI elements if user has no permissions to invoke the related operations. " +
                     "Nevertheless, all API calls check the permissions each time they are executed on the server side." +
                     PAGE_DATA_PARAMETERS + "\n\n" + RBAC_READ_CHECK)
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @GetMapping(value = "/permissions/allowedPermissions")
     public AllowedPermissionsInfo getAllowedPermissions() throws SconnectException {
         Set<Resource> allowedResources = Resource.resourcesByAuthority.get(getCurrentUser().getAuthority());
@@ -61,7 +61,7 @@ public class UserPermissionsController extends BaseController {
 
     @ApiOperation(value = "Check permission for specified entity (hasEntityPermission)",
             notes = "Returns true if the user has permission to perform the operation, and false otherwise.\n")
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @GetMapping(value = "/permission/{entityType}/{entityId}/{operation}")
     public boolean hasEntityPermission(
             @Parameter(description = ENTITY_TYPE_PARAM_DESCRIPTION, required = true, schema = @Schema(defaultValue = "DEVICE"))

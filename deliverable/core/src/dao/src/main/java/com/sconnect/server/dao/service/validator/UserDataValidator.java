@@ -106,6 +106,13 @@ public class UserDataValidator extends DataValidator<User> {
                     throw new DataValidationException("Customer user should be assigned to customer!");
                 }
                 break;
+            case SIMULATION_ENGINEER:
+                if (tenantId.getId().equals(ModelConstants.NULL_UUID)) {
+                    throw new DataValidationException("Simulation engineer should be assigned to tenant!");
+                } else if (!customerId.getId().equals(ModelConstants.NULL_UUID)) {
+                    throw new DataValidationException("Simulation engineer can't be assigned to customer!");
+                }
+                break;
             default:
                 break;
         }

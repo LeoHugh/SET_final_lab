@@ -52,6 +52,7 @@ public class DefaultUserService extends AbstractScEntityService implements ScUse
                      HttpServletRequest request, List<EntityGroup> entityGroups, User user) throws SconnectException {
         ActionType actionType = scUser.getId() == null ? ActionType.ADDED : ActionType.UPDATED;
         try {
+            validateSimulationEngineerAssignment(tenantId, authority, scUser);
             boolean sendEmail = scUser.getId() == null && sendActivationMail;
             User savedUser = checkNotNull(userService.saveUser(tenantId, scUser));
 
@@ -86,6 +87,23 @@ public class DefaultUserService extends AbstractScEntityService implements ScUse
         } catch (Exception e) {
             logEntityActionService.logEntityAction(tenantId, emptyId(EntityType.USER), scUser, actionType, user, e);
             throw e;
+        }
+    }
+
+    private void validateSimulationEngineerAssignment(TenantId tenantId, Authority callerAuthority, User scUser) throws SconnectException {
+        if (!Authority.SIMULATION_ENGINEER.equals(scUser.getAuthority())) {
+            return;
+        }
+        if (callerAuthority != Authority.SYS_ADMIN && callerAuthority != Authority.TENANT_ADMIN) {
+            throw new SconnectException("Only system or tenant administrator can assign SIMULATION_ENGINEER authority!",
+                    SconnectErrorCode.PERMISSION_DENIED);
+        }
+        if (callerAuthority == Authority.TENANT_ADMIN) {
+            TenantId targetTenantId = scUser.getTenantId();
+            if (targetTenantId == null || targetTenantId.isNullUid() || !targetTenantId.equals(tenantId)) {
+                throw new SconnectException("Cross-tenant SIMULATION_ENGINEER assignment is not allowed!",
+                        SconnectErrorCode.PERMISSION_DENIED);
+            }
         }
     }
 

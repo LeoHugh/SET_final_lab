@@ -151,6 +151,9 @@ public class SetupDataService {
             installScripts.loadDemoRuleChains(tenantId);
         });
         createUser(Authority.TENANT_ADMIN, demoTenant.getId(), null, "tenant@sconnect.org", "tenant");
+        if (userService.findUserByEmail(TenantId.SYS_TENANT_ID, "sim@sconnect.org") == null) {
+            createUser(Authority.SIMULATION_ENGINEER, demoTenant.getId(), null, "sim@sconnect.org", "simulation");
+        }
 
         Customer customerA = new Customer();
         customerA.setTenantId(demoTenant.getId());

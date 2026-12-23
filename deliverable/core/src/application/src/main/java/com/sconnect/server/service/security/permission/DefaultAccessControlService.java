@@ -35,10 +35,12 @@ public class DefaultAccessControlService implements AccessControlService {
     public DefaultAccessControlService(SysAdminPermissions sysAdminPermissions,
                                        TenantAdminPermissions tenantAdminPermissions,
                                        CustomerUserPermissions customerUserPermissions,
-                                       MfaConfigurationPermissions mfaConfigurationPermissions) {
+                                       MfaConfigurationPermissions mfaConfigurationPermissions,
+                                       SimulationEngineerPermissions simulationEngineerPermissions) {
         authorityPermissions.put(Authority.SYS_ADMIN, sysAdminPermissions);
         authorityPermissions.put(Authority.TENANT_ADMIN, tenantAdminPermissions);
         authorityPermissions.put(Authority.CUSTOMER_USER, customerUserPermissions);
+        authorityPermissions.put(Authority.SIMULATION_ENGINEER, simulationEngineerPermissions);
         authorityPermissions.put(Authority.MFA_CONFIGURATION_TOKEN, mfaConfigurationPermissions);
     }
 

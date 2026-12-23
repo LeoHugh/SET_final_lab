@@ -36,6 +36,7 @@ import com.sconnect.server.common.data.UserActivationLink;
 import com.sconnect.server.common.data.UserEmailInfo;
 import com.sconnect.server.common.data.UserInfo;
 import com.sconnect.server.common.data.alarm.Alarm;
+import com.sconnect.server.common.data.audit.ActionType;
 import com.sconnect.server.common.data.exception.SconnectErrorCode;
 import com.sconnect.server.common.data.exception.SconnectException;
 import com.sconnect.server.common.data.group.EntityGroup;
@@ -137,7 +138,7 @@ public class UserController extends BaseController {
                     "If the user has the authority of 'SYS_ADMIN', the server does not perform additional checks. " +
                     "If the user has the authority of 'TENANT_ADMIN', the server checks that the requested user is owned by the same tenant. " +
                     "If the user has the authority of 'CUSTOMER_USER', the server checks that the requested user is owned by the same customer.\n\n" + RBAC_READ_CHECK)
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @GetMapping(value = "/user/{userId}")
     public User getUserById(
             @Parameter(description = USER_ID_PARAM_DESCRIPTION)
@@ -154,7 +155,7 @@ public class UserController extends BaseController {
                     "If the user has the authority of 'SYS_ADMIN', the server does not perform additional checks. " +
                     "If the user has the authority of 'TENANT_ADMIN', the server checks that the requested user is owned by the same tenant. " +
                     "If the user has the authority of 'CUSTOMER_USER', the server checks that the requested user is owned by the same customer.\n\n" + RBAC_READ_CHECK)
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @GetMapping(value = "/user/info/{userId}")
     public UserInfo getUserInfoById(
             @Parameter(description = USER_ID_PARAM_DESCRIPTION)
@@ -219,8 +220,24 @@ public class UserController extends BaseController {
             @Parameter(description = "A list of entity group ids, separated by comma ','", array = @ArraySchema(schema = @Schema(type = "string")))
             @RequestParam(name = "entityGroupIds", required = false) String[] strEntityGroupIds,
             HttpServletRequest request) throws SconnectException {
-        if (!Authority.SYS_ADMIN.equals(getCurrentUser().getAuthority())) {
-            user.setTenantId(getCurrentUser().getTenantId());
+        SecurityUser currentUser = getCurrentUser();
+        Authority currentAuthority = currentUser.getAuthority();
+        if (!Authority.SYS_ADMIN.equals(currentAuthority)) {
+            boolean crossTenantSimulationEngineerAssignment =
+                    Authority.SIMULATION_ENGINEER.equals(user.getAuthority())
+                            && user.getTenantId() != null
+                            && !user.getTenantId().isNullUid()
+                            && !currentUser.getTenantId().equals(user.getTenantId());
+            if (crossTenantSimulationEngineerAssignment) {
+                SconnectException e = new SconnectException(
+                        "Cross-tenant SIMULATION_ENGINEER assignment is not allowed!",
+                        SconnectErrorCode.PERMISSION_DENIED);
+                logEntityActionService.logEntityAction(currentUser.getTenantId(), emptyId(EntityType.USER), user,
+                        user.getId() == null ? ActionType.ADDED : ActionType.UPDATED, currentUser, e,
+                        "tenantId", user.getTenantId().toString());
+                throw e;
+            }
+            user.setTenantId(currentUser.getTenantId());
         }
 
         List<EntityGroupId> entityGroupIds = new ArrayList<>();
@@ -689,7 +706,7 @@ public class UserController extends BaseController {
 
     @ApiOperation(value = "Save user settings (saveUserSettings)",
             notes = "Save user settings represented in json format for authorized user. ")
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @PostMapping(value = "/user/settings")
     public JsonNode saveUserSettings(@RequestBody JsonNode settings) throws SconnectException {
         SecurityUser currentUser = getCurrentUser();
@@ -702,7 +719,7 @@ public class UserController extends BaseController {
     }
 
     @Hidden
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @PutMapping(value = "/user/settings")
     public void putUserSettings(@RequestBody JsonNode settings) throws SconnectException {
         SecurityUser currentUser = getCurrentUser();
@@ -713,14 +730,14 @@ public class UserController extends BaseController {
             notes = "Update user settings for authorized user. Only specified json elements will be updated." +
                     "Example: you have such settings: {A:5, B:{C:10, D:20}}. Updating it with {B:{C:10, D:30}} will result in" +
                     "{A:5, B:{C:10, D:30}}. The same could be achieved by putting {B.D:30}")
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @PutMapping(value = "/user/settings/general")
     public void putGeneralUserSettings(@RequestBody JsonNode settings) throws SconnectException {
         putUserSettings(settings);
     }
 
     @Hidden
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @GetMapping(value = "/user/settings")
     public JsonNode getUserSettings() throws SconnectException {
         SecurityUser currentUser = getCurrentUser();
@@ -731,7 +748,7 @@ public class UserController extends BaseController {
 
     @ApiOperation(value = "Get user settings (getGeneralUserSettings)",
             notes = "Fetch the User settings based on authorized user. ")
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @GetMapping(value = "/user/settings/general")
     public JsonNode getGeneralUserSettings() throws SconnectException {
         return getUserSettings();
@@ -740,7 +757,7 @@ public class UserController extends BaseController {
     @ApiOperation(value = "Delete user settings (deleteGeneralUserSettings)",
             notes = "Delete user settings by specifying list of json element xpaths. \n " +
                     "Example: to delete B and C element in { \"A\": {\"B\": 5}, \"C\": 15} send A.B,C in jsonPaths request parameter")
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @DeleteMapping(value = "/user/settings/{paths}")
     public void deleteGeneralUserSettings(@Parameter(description = PATHS)
                                           @PathVariable(PATHS) String paths) throws SconnectException {
@@ -754,7 +771,7 @@ public class UserController extends BaseController {
             notes = "Update user settings for authorized user. Only specified json elements will be updated." +
                     "Example: you have such settings: {A:5, B:{C:10, D:20}}. Updating it with {B:{C:10, D:30}} will result in" +
                     "{A:5, B:{C:10, D:30}}. The same could be achieved by putting {B.D:30}")
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @PutMapping(value = "/user/settings/{type}")
     public void putUserSettings(@Parameter(description = "Settings type, case insensitive, one of: \"general\", \"quick_links\", \"doc_links\" or \"dashboards\".")
                                 @PathVariable("type") String strType, @RequestBody JsonNode settings) throws SconnectException {
@@ -766,7 +783,7 @@ public class UserController extends BaseController {
 
     @ApiOperation(value = "Get user settings (getUserSettings)",
             notes = "Fetch the User settings based on authorized user. ")
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @GetMapping(value = "/user/settings/{type}")
     public JsonNode getUserSettings(@Parameter(description = "Settings type, case insensitive, one of: \"general\", \"quick_links\", \"doc_links\" or \"dashboards\".")
                                     @PathVariable("type") String strType) throws SconnectException {
@@ -780,7 +797,7 @@ public class UserController extends BaseController {
     @ApiOperation(value = "Delete user settings by type (deleteUserSettingsByType)",
             notes = "Delete user settings by specifying list of json element xpaths. \n " +
                     "Example: to delete B and C element in { \"A\": {\"B\": 5}, \"C\": 15} send A.B,C in jsonPaths request parameter")
-    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER')")
+    @PreAuthorize("hasAnyAuthority('SYS_ADMIN', 'TENANT_ADMIN', 'CUSTOMER_USER', 'SIMULATION_ENGINEER')")
     @DeleteMapping(value = "/user/settings/{type}/{paths}")
     public void deleteUserSettingsByType(@Parameter(description = PATHS)
                                          @PathVariable(PATHS) String paths,

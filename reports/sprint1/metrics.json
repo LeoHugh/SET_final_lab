@@ -383,6 +383,75 @@
         "first_seen": 1798026169.1146472,
         "last_seen": 1798026300.9129505
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T13:29:52Z",
+      "role": "dev",
+      "label": "stage3-slice1-dev",
+      "branch": "feature/pbi-01-role-migration",
+      "changed_files": [
+        "deliverable/core/src/application/pom.xml",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/controller/AuthController.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/controller/CustomMenuController.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/controller/UserController.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/controller/UserPermissionsController.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/controller/WhiteLabelingController.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/service/entitiy/user/DefaultUserService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/service/security/permission/DefaultAccessControlService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/service/security/permission/DefaultUserPermissionsService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/service/setup/SetupDataService.java",
+        "deliverable/core/src/common/data/src/main/java/com/sconnect/server/common/data/permission/Resource.java",
+        "deliverable/core/src/common/data/src/main/java/com/sconnect/server/common/data/security/Authority.java",
+        "deliverable/core/src/dao/src/main/java/com/sconnect/server/dao/service/validator/UserDataValidator.java",
+        "deliverable/core/src/dao/src/main/resources/sql/schema-entities.sql",
+        "deliverable/core/src/application/src/main/data/upgrade/lts/4.4.2.0/schema_update.sql",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/service/install/lts/V4_4_2_0Migration.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/service/security/permission/SimulationEngineerPermissions.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/service/setup/SimulationSchemaMigrationService.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/AuthoritySimulationTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/DefaultUserServiceSimulationTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationAccessAnnotationsTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationEngineerPermissionsTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationSchemaMigrationServiceTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/UserDataValidatorSimulationTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-c84852d24630ed387e9ac55fe7040f835e6fc9d59d5c4a9d7b5e876139e6f2f6",
+        "model": "deepseek-flash",
+        "api_call_count": 28,
+        "input_tokens": 267438,
+        "output_tokens": 61544,
+        "cache_read_tokens": 5566976,
+        "reasoning_tokens": 31365,
+        "estimated_cost_usd": 0.09374302799999998,
+        "cost_status": "estimated",
+        "first_seen": 1798030685.1987479,
+        "last_seen": 1798031880.5693545
+      }
     }
   ]
 }
