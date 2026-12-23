@@ -201,7 +201,10 @@ group_b1() {
   # TC-REGA-003 三个既有角色登录与 authority
   local role
   for role in "SYS_ADMIN:$sysadmin_user:$sysadmin_pass" "TENANT_ADMIN:$tenant_user:$tenant_pass" "CUSTOMER_USER:$customer_user:$customer_pass"; do
-    local want="${role%%:*}" rest="${role#*:}" u="${rest%%:*}" p="${rest#*:}"
+    local want="${role%%:*}"
+    local rest="${role#*:}"
+    local u="${rest%%:*}"
+    local p="${rest#*:}"
     local t
     t="$(login_token "$u" "$p")"
     local auth=""

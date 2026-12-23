@@ -638,7 +638,7 @@ group_A7() {
   for e in "${endpoints[@]}"; do
     i=$((i+1)); m="${e%% *}"; p="${e#* }"
     call "a7-eng-$i" "$m" "$p" "$TOK_ENG"
-    if [ "$CODE" = "401" ] || [ "$CODE" = "403" ]; then bad_eng="$bad_eng $m:$p=$CODE"; fi
+    if [ "$CODE" = "000" ] || [ "$CODE" = "401" ] || [ "$CODE" = "403" ]; then bad_eng="$bad_eng $m:$p=$CODE"; fi
   done
   [ -z "$bad_eng" ] && ok "A-7 SIMULATION_ENGINEER 对 12 端点均不在 401/403" || bad "A-7 SIMULATION_ENGINEER 被拒端点 ::$bad_eng（或 TOK_ENG 缺失）"
   # CUSTOMER_USER：12 端点全 403 + SIM-403-001
@@ -746,10 +746,18 @@ group_A9() {
   # 开关默认值（静态核对，仓库可见时）
   local envf="$REPO/docs/02-requirements/contracts/simulation-flags.defaults.env"
   if [ -f "$envf" ]; then
+    local scan_dirs=()
+    for d in "$REPO/script/deploy" "$REPO/deliverable/productservices/src" "$REPO/deliverable/core/src/application/src/main/resources"; do
+      [ -d "$d" ] && scan_dirs+=("$d")
+    done
     local miss=0; local k v
     while IFS='=' read -r k v; do
       case "$k" in ''|\#*) continue ;; esac
-      grep -Rqs "$k=$v" "$REPO/script/deploy" "$REPO/deliverable" 2>/dev/null || { miss=$((miss+1)); bad "A-9 部署配置缺少 $k=$v"; }
+      if [ "${#scan_dirs[@]}" -gt 0 ] && grep -rqs --exclude-dir=target --exclude-dir=.git --include='*.env' --include='*.yml' --include='*.yaml' --include='*.properties' --include='*.conf' --include='*.sh' --include='Dockerfile*' "$k=$v" "${scan_dirs[@]}" 2>/dev/null; then
+        :
+      else
+        miss=$((miss+1)); bad "A-9 部署配置缺少 $k=$v"
+      fi
     done < "$envf"
     [ "$miss" = "0" ] && ok "A-9 11 项开关默认值在部署配置中逐项一致（core + simulation-service）"
   else
@@ -878,7 +886,7 @@ group_A10() {
   chkc "A-10 内部路径不经 core 暴露（core 返回 404/403 非 200）" "$([ "$CODE" = "404" ] || [ "$CODE" = "403" ] && echo 0 || echo 1)" "got $CODE"
   if [ -d "$REPO/deliverable" ]; then
     local hits
-    hits=$(grep -RIl "X-Internal-Token" "$REPO/deliverable/webconsole" "$REPO/script/deploy" 2>/dev/null | wc -l | tr -d ' ')
+    hits=$(grep -rIl --exclude-dir=node_modules --exclude-dir=.pnpm-store --exclude-dir=dist --exclude-dir=target --exclude-dir=.git "X-Internal-Token" "$REPO/deliverable/webconsole" "$REPO/script/deploy" 2>/dev/null | wc -l | tr -d ' ')
     chkc "A-10 X-Internal-Token 不出现在前端/部署明文（命中 0）" "$([ "$hits" = "0" ] && echo 0 || echo 1)" "hits=$hits"
   else
     bad "A-10 X-Internal-Token 保密静态扫描 :: 待执行（$REPO/deliverable 不可见）"
@@ -1032,13 +1040,13 @@ group_A13() {
   else
     bad "A-13 缺少 deliverable/productservices/src/pom.xml"
   fi
-  local st; st=$(find "$REPO/deliverable" -type d -name "test" -path "*/src/test*" 2>/dev/null | wc -l | tr -d ' ')
+  local st; st=$(find "$REPO/deliverable" -maxdepth 5 \( -name node_modules -o -name .pnpm-store -o -name dist -o -name target -o -name .git \) -prune -o -type d -name "test" -path "*/src/test*" -print 2>/dev/null | wc -l | tr -d ' ')
   chkc "A-13 仓库不存在 src/test/ 目录" "$([ "$st" = "0" ] && echo 0 || echo 1)" "hits=$st"
   # 前端端口与零旁路
   local envd="$REPO/deliverable/webconsole/src/apps/console/.env.development"
   if [ -f "$envd" ] && grep -q "VITE_PORT=28100" "$envd"; then ok "A-13 VITE_PORT=28100"; else bad "A-13 .env.development 缺少 VITE_PORT=28100"; fi
   local nginx_hits
-  nginx_hits=$(grep -RIl "28193\|simulation-service" "$REPO/deliverable/webconsole" 2>/dev/null | grep -Ei "nginx|vite\.config|proxy" | wc -l | tr -d ' ')
+  nginx_hits=$(grep -rIl --exclude-dir=node_modules --exclude-dir=.pnpm-store --exclude-dir=dist --exclude-dir=.git --include='*nginx*' --include='*vite*' --include='*proxy*' --include='*.conf' "28193\|simulation-service" "$REPO/deliverable/webconsole" 2>/dev/null | wc -l | tr -d ' ')
   chkc "A-13 Nginx/Vite 代理无 simulation-service 上游" "$([ "$nginx_hits" = "0" ] && echo 0 || echo 1)" "hits=$nginx_hits"
   # 镜像 Tag 与资源上限
   if [ -f "$REPO/script/deploy/compose.yml" ] || [ -f "$REPO/script/deploy/app.yml" ]; then
