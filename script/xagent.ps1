@@ -86,37 +86,40 @@ $mounts = @(
     "type=bind,source=$repo\templates,target=/workspace/templates,readonly",
     "type=bind,source=$repo\AGENTS.md,target=/workspace/AGENTS.md,readonly"
 )
-$extraArgs = @()
+$extraArgs = @('--name', "hermes-$Role")
 
 switch ($Role) {
     'ba' {
         $mounts += "type=bind,source=$repo\docs\02-requirements,target=/workspace/docs/02-requirements"
+        $extraArgs += @('-e', 'HERMES_WRITE_SAFE_ROOT=/opt/data:/workspace/docs/02-requirements')
     }
     'dev' {
         $mounts += "type=volume,source=$devM2Volume,target=/opt/data/.m2"
         $mounts += "type=bind,source=$repo\deliverable,target=/workspace/deliverable"
         $mounts += "type=bind,source=$repo\deliverable\connectivity,target=/workspace/deliverable/connectivity,readonly"
+        $extraArgs += @('-e', 'HERMES_WRITE_SAFE_ROOT=/opt/data:/workspace/deliverable')
     }
     'tester-int' {
         $mounts += "type=bind,source=$repo\tests\qa-suite\integration,target=/workspace/tests/qa-suite/integration"
         $mounts += "type=bind,source=$repo\script,target=/workspace/script,readonly"
-        $extraArgs += @('--add-host', 'host.docker.internal:host-gateway')
+        $extraArgs += @('--add-host', 'host.docker.internal:host-gateway', '-e', 'HERMES_WRITE_SAFE_ROOT=/opt/data:/workspace/tests/qa-suite/integration')
     }
     'tester-reg-a' {
         $mounts += "type=bind,source=$repo\tests\qa-suite\regression-sconnect,target=/workspace/tests/qa-suite/regression-sconnect"
         $mounts += "type=bind,source=$repo\tests\qa-suite\ec1,target=/workspace/tests/qa-suite/ec1"
         $mounts += "type=bind,source=$repo\script,target=/workspace/script,readonly"
-        $extraArgs += @('--add-host', 'host.docker.internal:host-gateway')
+        $extraArgs += @('--add-host', 'host.docker.internal:host-gateway', '-e', 'HERMES_WRITE_SAFE_ROOT=/opt/data:/workspace/tests/qa-suite/regression-sconnect:/workspace/tests/qa-suite/ec1')
     }
     'tester-reg-b' {
         $mounts += "type=bind,source=$repo\tests\qa-suite\regression-powsybl,target=/workspace/tests/qa-suite/regression-powsybl"
         $mounts += "type=bind,source=$repo\script,target=/workspace/script,readonly"
-        $extraArgs += @('--add-host', 'host.docker.internal:host-gateway')
+        $extraArgs += @('--add-host', 'host.docker.internal:host-gateway', '-e', 'HERMES_WRITE_SAFE_ROOT=/opt/data:/workspace/tests/qa-suite/regression-powsybl')
     }
     'scrum-master' {
         $mounts += "type=bind,source=$repo\reports,target=/workspace/reports"
         $mounts += "type=bind,source=$repo\tests\qa-suite,target=/workspace/tests/qa-suite,readonly"
         $mounts += "type=bind,source=$repo\docs\04-baseline,target=/workspace/docs/04-baseline"
+        $extraArgs += @('-e', 'HERMES_WRITE_SAFE_ROOT=/opt/data:/workspace/reports:/workspace/docs/04-baseline')
     }
 }
 

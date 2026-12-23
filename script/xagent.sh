@@ -102,37 +102,40 @@ MOUNTS=(
   "type=bind,source=$REPO/templates,target=/workspace/templates,readonly"
   "type=bind,source=$REPO/AGENTS.md,target=/workspace/AGENTS.md,readonly"
 )
-EXTRA_ARGS=()
+EXTRA_ARGS=(--name "hermes-$ROLE")
 
 case "$ROLE" in
   ba)
     MOUNTS+=("type=bind,source=$REPO/docs/02-requirements,target=/workspace/docs/02-requirements")
+    EXTRA_ARGS+=(-e "HERMES_WRITE_SAFE_ROOT=/opt/data:/workspace/docs/02-requirements")
     ;;
   dev)
     MOUNTS+=("type=volume,source=$DEV_M2_VOLUME,target=/opt/data/.m2")
     MOUNTS+=("type=bind,source=$REPO/deliverable,target=/workspace/deliverable")
     MOUNTS+=("type=bind,source=$REPO/deliverable/connectivity,target=/workspace/deliverable/connectivity,readonly")
+    EXTRA_ARGS+=(-e "HERMES_WRITE_SAFE_ROOT=/opt/data:/workspace/deliverable")
     ;;
   tester-int)
     MOUNTS+=("type=bind,source=$REPO/tests/qa-suite/integration,target=/workspace/tests/qa-suite/integration")
     MOUNTS+=("type=bind,source=$REPO/script,target=/workspace/script,readonly")
-    EXTRA_ARGS+=(--add-host "host.docker.internal:host-gateway")
+    EXTRA_ARGS+=(--add-host "host.docker.internal:host-gateway" -e "HERMES_WRITE_SAFE_ROOT=/opt/data:/workspace/tests/qa-suite/integration")
     ;;
   tester-reg-a)
     MOUNTS+=("type=bind,source=$REPO/tests/qa-suite/regression-sconnect,target=/workspace/tests/qa-suite/regression-sconnect")
     MOUNTS+=("type=bind,source=$REPO/tests/qa-suite/ec1,target=/workspace/tests/qa-suite/ec1")
     MOUNTS+=("type=bind,source=$REPO/script,target=/workspace/script,readonly")
-    EXTRA_ARGS+=(--add-host "host.docker.internal:host-gateway")
+    EXTRA_ARGS+=(--add-host "host.docker.internal:host-gateway" -e "HERMES_WRITE_SAFE_ROOT=/opt/data:/workspace/tests/qa-suite/regression-sconnect:/workspace/tests/qa-suite/ec1")
     ;;
   tester-reg-b)
     MOUNTS+=("type=bind,source=$REPO/tests/qa-suite/regression-powsybl,target=/workspace/tests/qa-suite/regression-powsybl")
     MOUNTS+=("type=bind,source=$REPO/script,target=/workspace/script,readonly")
-    EXTRA_ARGS+=(--add-host "host.docker.internal:host-gateway")
+    EXTRA_ARGS+=(--add-host "host.docker.internal:host-gateway" -e "HERMES_WRITE_SAFE_ROOT=/opt/data:/workspace/tests/qa-suite/regression-powsybl")
     ;;
   scrum-master)
     MOUNTS+=("type=bind,source=$REPO/reports,target=/workspace/reports")
     MOUNTS+=("type=bind,source=$REPO/tests/qa-suite,target=/workspace/tests/qa-suite,readonly")
     MOUNTS+=("type=bind,source=$REPO/docs/04-baseline,target=/workspace/docs/04-baseline")
+    EXTRA_ARGS+=(-e "HERMES_WRITE_SAFE_ROOT=/opt/data:/workspace/reports:/workspace/docs/04-baseline")
     ;;
 esac
 
