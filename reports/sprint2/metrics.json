@@ -753,6 +753,53 @@
         "first_seen": 1798055173.0339532,
         "last_seen": 1798055193.7093067
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T23:02:41Z",
+      "role": "scrum-master",
+      "label": "stage2-sm-gate-final",
+      "branch": "feature/sprint2-tdd-red",
+      "changed_files": [
+        "reports/sprint2/audit/stage2-tdd-audit.json",
+        "reports/sprint2/stage2-tdd-gate.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-fae0bc38a6f7567ecf70bc11966596deb3f286d4ee0a6a82184f5d0432d3104b",
+        "model": "deepseek-flash",
+        "api_call_count": 13,
+        "input_tokens": 25744,
+        "output_tokens": 13124,
+        "cache_read_tokens": 378624,
+        "reasoning_tokens": 2634,
+        "estimated_cost_usd": 0.012871872000000001,
+        "cost_status": "estimated",
+        "first_seen": 1798066885.885866,
+        "last_seen": 1798066936.4789476
+      }
     }
   ]
 }

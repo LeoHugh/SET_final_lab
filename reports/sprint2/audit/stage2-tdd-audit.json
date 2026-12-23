@@ -64,7 +64,7 @@
     },
     "rega-s2": {
       "path": "/workspace/tests/qa-suite/regression-sconnect/test-cases-sprint2.md",
-      "bytes": 32118,
+      "bytes": 32130,
       "cr_bytes": 0,
       "total_lines": 110,
       "table_rows": 85,
@@ -406,11 +406,9 @@
     "extra_in": [],
     "out_mismatch": [],
     "dangling": [],
-    "unlinked": [
-      "TC-EC1-024"
-    ],
+    "unlinked": [],
     "s3_leak": [],
-    "all_s2_tc_linked": false
+    "all_s2_tc_linked": true
   },
   "hygiene": {
     "integration-s2": {
@@ -577,12 +575,6 @@
     "script_count_int_tc": 297,
     "match": true
   },
-  "findings": [
-    {
-      "severity": "MAJOR",
-      "code": "TRACE_UNLINKED",
-      "detail": "用例未被任何矩阵行回链: ['TC-EC1-024'] (n=1)"
-    }
-  ],
-  "gate": "NO-GO"
+  "findings": [],
+  "gate": "GO"
 }
