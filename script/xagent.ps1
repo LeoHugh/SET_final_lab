@@ -9,6 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $volume = 'hermes-exp01-data-v2'
+$devM2Volume = 'sconnect-dev-m2'
 if ($Role -eq 'dev') { $image = 'hermes-dev:4.4' } else { $image = 'hermes-agent:exp01' }
 $profileDir = Join-Path $repo "profiles\$Role"
 
@@ -70,6 +71,11 @@ if [ -f /opt/data/.env ]; then chown 10000:10000 /opt/data/.env; chmod 600 /opt/
 if ($LASTEXITCODE -ne 0) { throw "Profile initialization failed for $Role" }
 
 if ($Role -eq 'dev') {
+    & docker run --rm `
+        --mount "type=volume,source=$devM2Volume,target=/m2_seed" `
+        --entrypoint sh hermes-agent:exp01 -lc 'chown 10000:10000 /m2_seed && chmod 700 /m2_seed'
+    if ($LASTEXITCODE -ne 0) { throw "Maven cache volume initialization failed ($devM2Volume)" }
+
     & docker run --rm --entrypoint sh $image -lc 'java -version >/dev/null 2>&1 && mvn -v >/dev/null 2>&1 && node -v >/dev/null 2>&1 && pnpm -v >/dev/null 2>&1'
     if ($LASTEXITCODE -ne 0) { throw "Dev preflight failed: $image lacks JDK 25/Maven/Node/pnpm. Rebuild script/agents/dev.Dockerfile." }
 }
@@ -80,26 +86,32 @@ $mounts = @(
     "type=bind,source=$repo\templates,target=/workspace/templates,readonly",
     "type=bind,source=$repo\AGENTS.md,target=/workspace/AGENTS.md,readonly"
 )
+$extraArgs = @()
 
 switch ($Role) {
     'ba' {
         $mounts += "type=bind,source=$repo\docs\02-requirements,target=/workspace/docs/02-requirements"
     }
     'dev' {
+        $mounts += "type=volume,source=$devM2Volume,target=/opt/data/.m2"
         $mounts += "type=bind,source=$repo\deliverable,target=/workspace/deliverable"
         $mounts += "type=bind,source=$repo\deliverable\connectivity,target=/workspace/deliverable/connectivity,readonly"
     }
     'tester-int' {
         $mounts += "type=bind,source=$repo\tests\qa-suite\integration,target=/workspace/tests/qa-suite/integration"
         $mounts += "type=bind,source=$repo\script,target=/workspace/script,readonly"
+        $extraArgs += @('--add-host', 'host.docker.internal:host-gateway')
     }
     'tester-reg-a' {
         $mounts += "type=bind,source=$repo\tests\qa-suite\regression-sconnect,target=/workspace/tests/qa-suite/regression-sconnect"
+        $mounts += "type=bind,source=$repo\tests\qa-suite\ec1,target=/workspace/tests/qa-suite/ec1"
         $mounts += "type=bind,source=$repo\script,target=/workspace/script,readonly"
+        $extraArgs += @('--add-host', 'host.docker.internal:host-gateway')
     }
     'tester-reg-b' {
         $mounts += "type=bind,source=$repo\tests\qa-suite\regression-powsybl,target=/workspace/tests/qa-suite/regression-powsybl"
         $mounts += "type=bind,source=$repo\script,target=/workspace/script,readonly"
+        $extraArgs += @('--add-host', 'host.docker.internal:host-gateway')
     }
     'scrum-master' {
         $mounts += "type=bind,source=$repo\reports,target=/workspace/reports"
@@ -108,7 +120,7 @@ switch ($Role) {
     }
 }
 
-$dockerArgs = @('run', '--rm')
+$dockerArgs = @('run', '--rm') + $extraArgs
 foreach ($mount in $mounts) { $dockerArgs += @('--mount', $mount) }
 $dockerArgs += @('--workdir', '/workspace', $image, 'hermes', '-p', $Role, '-z', $Task, '--yolo')
 

@@ -3,7 +3,7 @@
 你只负责 `sconnect-4.4.1` 原功能回归与 EC1 冒烟。
 
 ## 写入边界
-- 只写 `tests/qa-suite/regression-sconnect/` 与回归结果；不得改 `deliverable/`、`tests/qa-suite/integration/`。
+- 只写 `tests/qa-suite/regression-sconnect/`、`tests/qa-suite/ec1/` 与回归结果；不得改 `deliverable/`、`tests/qa-suite/integration/`。
 - 不得修改 `deliverable/connectivity/` 或任何实现代码。
 
 ## 必做
