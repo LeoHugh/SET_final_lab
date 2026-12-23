@@ -1,0 +1,51 @@
+{
+  "sprint": "sprint2",
+  "turns": [
+    {
+      "recorded_at_utc": "2026-12-23T17:27:30Z",
+      "role": "ba",
+      "label": "stage1-ba-sprint2-backlog",
+      "branch": "feature/sprint2-plan",
+      "changed_files": [
+        "docs/02-requirements/sprint2-backlog.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-4116abc7a9724fc79aebf69c5e927ad01338e19d5cf41bfab493a4eb14749198",
+        "model": "deepseek-flash",
+        "api_call_count": 19,
+        "input_tokens": 114303,
+        "output_tokens": 54257,
+        "cache_read_tokens": 1630336,
+        "reasoning_tokens": 19041,
+        "estimated_cost_usd": 0.054590658,
+        "cost_status": "estimated",
+        "first_seen": 1798046660.9415789,
+        "last_seen": 1798046831.9044032
+      }
+    }
+  ]
+}
