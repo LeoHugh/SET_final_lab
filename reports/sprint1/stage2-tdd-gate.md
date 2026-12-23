@@ -2,7 +2,8 @@
 
 > 报告位置：`reports/sprint1/stage2-tdd-gate.md`
 > 审核角色：`scrum-master`（流程与门禁）
-> 审核日期：2026-12-23（UTC）
+> 审核日期：2026-12-23（UTC）｜轨迹：首轮 11:40 UTC（NO-GO）→ 退回修复 11:41 UTC → 复审 11:44 UTC（GO）
+> 复审轨迹：首轮结论 **NO-GO**（D-1 轨道 B 2 行 9 列；D-2 轨道 C 优先级自报不符）→ `tester-reg-a`、`tester-reg-b` 修正落盘（相关文件 mtime `11:41:39 UTC`）→ 本轮 `scrum-master` 重跑独立核查脚本并复跑 2 条离线夹具（4.1.3 #5~#8，退出码均为 `0`），两项 100% 闭环 → 最终判定 **GO**。
 > 核查输入：`docs/02-requirements/sprint1-backlog.md`（v1.0）；三轨用例集与脚本（`tests/qa-suite/integration/`、`regression-sconnect/`、`regression-powsybl/`、`ec1/`）；`reports/sprint1/red-light/*.log`（6 份）；`reports/sprint1/metrics.json`；`reports/sprint1/agent-logs/*.log`
 > 写入边界：本次审核只写本文件；未修改 `tests/`、`deliverable/`、`docs/02-requirements/`；未执行 git 命令。
 > 报告结构：按 `templates/交付与度量模板集.md` 第 4 节三级报告体系输出（4.1 客观数据收集 → 4.2 客观数据分析 → 4.3 主观质量判定与过程改进）。
@@ -19,7 +20,7 @@
 | 阶段 | Stage 2 — TDD 测试先行门禁（用例 + 失败红灯脚本先于 `dev` 实现落盘） |
 | 周期 | 2026-12-23（Stage 1 冻结 10:30 UTC；Stage 2 三轨资产 10:51 ~ 11:35 UTC） |
 | 负责人 | `scrum-master` |
-| 门禁执行事实 | EC1：未执行（EC1 属合入后准入门禁，Stage 2 不执行）；EC2：未执行（Sprint 1 准出门禁）。本次 Stage 2 门禁核查命令：`python3 /opt/data/profiles/scrum-master/cache/scratch/audit_stage2.py`，退出码 `0`，输出归档 `/opt/data/profiles/scrum-master/cache/scratch/audit_stage2.out`；另复跑 2 条离线夹具命令，退出码均为 `0`（见 4.1.7） |
+| 门禁执行事实 | EC1：未执行（EC1 属合入后准入门禁，Stage 2 不执行）；EC2：未执行（Sprint 1 准出门禁）。本次 Stage 2 门禁核查命令：`python3 /opt/data/profiles/scrum-master/cache/scratch/audit_stage2.py`，退出码 `0`，输出归档 `/opt/data/profiles/scrum-master/cache/scratch/audit_stage2.out`；另复跑 2 条离线夹具命令，退出码均为 `0`（见 4.1.7）；**复审命令**：`python3 /opt/data/profiles/scrum-master/cache/scratch/audit_stage2_recheck.py`，退出码 `0`，输出归档 `/opt/data/profiles/scrum-master/cache/scratch/audit_stage2_recheck.out`（`FAILURES=0`、`VERDICT=GO`） |
 | 交付清单（Stage 2 落盘） | 需求输入：`docs/02-requirements/sprint1-backlog.md`；轨道 A：`tests/qa-suite/integration/{test-cases-sprint1.md,README.md,run.sh}`；轨道 B：`tests/qa-suite/regression-sconnect/{test-cases-sprint1.md,README.md,run.sh}`、`tests/qa-suite/ec1/{smoke.sh,smoke.ps1}`；轨道 C：`tests/qa-suite/regression-powsybl/{test-cases-sprint1.md,README.md,run.sh,compare_baseline.py}`；归档证据：`reports/sprint1/red-light/`（6 份日志）、`reports/sprint1/metrics.json`、`reports/sprint1/agent-logs/`（5 份运行日志） |
 | 本阶段未产生 | `deliverable/` 实现代码与模块顶层 `test/` 单测（按闭环应由 Stage 3 `dev` 交付；当前工作区 `/workspace/deliverable` 不存在，符合“测试先行于实现”） |
 
@@ -30,8 +31,8 @@
 | **代码** | 新增/修改业务代码行数、JaCoCo 覆盖率、静态扫描 Blocker/Critical、1:1 单测 | — | 未执行 | — | Stage 2 尚未进入实现，无业务代码与覆盖率数据 |
 | **Bug** | 新增/修复/遗留数、Blocker/Critical 数、Detection Stage 分布 | — | 0（尚无缺陷单） | — | 执行阶段尚未开始，未提交 `BUG-*` 单 |
 | **性能** | 登录/菜单、AC、N-1、SVG 的 P95；CPU/RAM 峰值 | — | 未执行 | — | 仅用例定义（`TC-SIMINT-125~128`、`TC-REGA-*` 待执行），无实测样本 |
-| **流程** | TC 总数与编号唯一性；7 列格式符合率；6N+1/Pairwise/非连续边界核查；UC(MF/AF) 覆盖 Gap/Blocked；红灯日志退出码 | `python3` 统计脚本（见 4.1.3） | 三轨 TC 合计 320（唯一 320）；7 列符合 318/320；6N+1 37/37；Pairwise 二因子对 37/37；Sprint 1 路径 17/17 Covered，Gap=0，Blocked=0；6 份日志：2 份夹具 exit=0、4 份红灯 exit=1（无 124） | `reports/sprint1/red-light/*.log`；`/opt/data/profiles/scrum-master/cache/scratch/audit_stage2.out` | — |
-| **团队** | 回合数、Token/费用、`max_turns` 截断、串行性 | `reports/sprint1/metrics.json` + `agent-logs` 首行 | Stage 1+2 共 6 回合；api 调用 90 次；input 613,311 / output 279,484 / cache_read 6,718,848 / reasoning 97,201 tokens；估算费用 USD 0.279843594；3 个 part1 回合 `EXIT=2`（api 调用 16 次，等于 `max_turns:16`），其后 part2 回合 `EXIT=0`；相邻回合间隔 105.9~782.7 s（无重叠，串行） | `reports/sprint1/metrics.json`；`reports/sprint1/agent-logs/*.log` | `metrics.json` 无截断标志字段，“截断次数”以 `agent-logs` 首行 `EXIT=2` 记 3 次（推断与 `max_turns=16` 上限一致，见 4.1.8） |
+| **流程** | TC 总数与编号唯一性；7 列格式符合率；6N+1/Pairwise/非连续边界核查；UC(MF/AF) 覆盖 Gap/Blocked；红灯日志退出码 | `python3` 统计脚本（见 4.1.3） | 三轨 TC 合计 320（唯一 320）；7 列符合 **320/320（100%，复审后）**；6N+1 37/37；Pairwise 二因子对 37/37；Sprint 1 路径 17/17 Covered，Gap=0，Blocked=0；6 份日志：2 份夹具 exit=0、4 份红灯 exit=1（无 124），复审 SHA-256 6/6 未变 | `reports/sprint1/red-light/*.log`；`/opt/data/profiles/scrum-master/cache/scratch/audit_stage2.out`；`/opt/data/profiles/scrum-master/cache/scratch/audit_stage2_recheck.out` | — |
+| **团队** | 回合数、Token/费用、`max_turns` 截断、串行性 | `reports/sprint1/metrics.json` + `agent-logs` 首行 | **最新快照 7 回合**（Stage 1+2 交付 6 回合 + 首轮门禁 1 回合）；api 调用 106 次；input 770,600 / output 309,104 / cache_read 8,547,328 / reasoning 108,423 tokens；估算费用 USD 0.326694384；3 个 part1 回合 `EXIT=2`（api 调用 16 次，等于 `max_turns:16`），其后 part2 回合 `EXIT=0`；相邻回合间隔 105.9~782.7 s（无重叠，串行）；**修复轮（11:41 文件写入）与本轮复审尚未出现在 `metrics.json` 回合列表** | `reports/sprint1/metrics.json`；`reports/sprint1/agent-logs/*.log` | `metrics.json` 无截断标志字段，“截断次数”以 `agent-logs` 首行 `EXIT=2` 记 3 次（推断与 `max_turns=16` 上限一致，见 4.1.8） |
 
 ### 4.1.3 Stage 2 核查命令（真实执行）
 
@@ -41,20 +42,24 @@
 | 2 | `bash tests/qa-suite/ec1/smoke.sh --fixtures-only` | `0` | `ec1-smoke: fixtures ok (10/10)`；输出归档 `/opt/data/profiles/scrum-master/cache/scratch/ec1-fixtures-recheck.log` |
 | 3 | `REGB_LOG_DIR=/opt/data/profiles/scrum-master/cache/scratch/regb-logs bash tests/qa-suite/regression-powsybl/run.sh --group fixtures` | `0` | `VERIFY_MANIFEST PASS ... files=10 checks=65 failures=0`；`=== regb result=PASS exit=0`；输出归档 `/opt/data/profiles/scrum-master/cache/scratch/powsybl-fixtures-recheck.log` |
 | 4 | `find /workspace -type d -path '*/src/test' \| wc -l` | `0` | 输出 `0`（当前工作区不存在 `src/test/`；`/workspace/deliverable` 当前不存在） |
+| 5 | `python3 /opt/data/profiles/scrum-master/cache/scratch/audit_stage2_recheck.py`（**复审**） | `0` | `TOTAL TC=320 全局唯一=320 全局重复={}`；`7列合规合计 = 320/320`；三轨 `rows_not_7_cols=[]`；`FAILURES=0`；`VERDICT=GO`；输出归档 `/opt/data/profiles/scrum-master/cache/scratch/audit_stage2_recheck.out` |
+| 6 | `bash tests/qa-suite/ec1/smoke.sh --fixtures-only`（**复审复跑**） | `0` | `ec1-smoke: fixtures ok (10/10)`；输出归档 `/opt/data/profiles/scrum-master/cache/scratch/ec1-fixtures-recheck-r2.log` |
+| 7 | `REGB_LOG_DIR=/opt/data/profiles/scrum-master/cache/scratch/regb-logs-r2 bash tests/qa-suite/regression-powsybl/run.sh --group fixtures`（**复审复跑**） | `0` | `manifest: 10 files SHA-256 + topology counts verified`；`=== regb result=PASS exit=0`；输出归档 `/opt/data/profiles/scrum-master/cache/scratch/powsybl-fixtures-recheck-r2.log` |
+| 8 | `find /workspace -newermt '-2 minutes' -type f`（复审复跑后仓库写入检查） | `0` | 无输出（复跑未在仓库内写入新文件） |
 
 ### 4.1.4 三轨用例集统计（7 列与编号唯一性）
 
 | 轨道 | 用例文件 | TC 行数 | 编号范围 | 轨道内唯一 | 7 列格式合规 | 类型分布（测试类型首段） | 优先级实际分布 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A `tester-int` | `tests/qa-suite/integration/test-cases-sprint1.md` | **227** | `TC-SIMINT-001` ~ `TC-SIMINT-227`（连续） | 227 | 227/227 | 功能 66 / 异常 49 / 边界 66 / 安全 41 / 性能 4 / 回归 1 | P0 154 / P1 73 |
-| B `tester-reg-a` | `tests/qa-suite/regression-sconnect/test-cases-sprint1.md` | **48** | `TC-REGA-001`~`031`（31）+ `TC-EC1-001`~`017`（17） | 48 | **46/48**（2 行 9 列，见 4.1.9 D-1） | 回归 30 / 异常 1 / 冒烟 17 | P0 32 / P1 15 / P2 1（按行尾优先级列还原） |
-| C `tester-reg-b` | `tests/qa-suite/regression-powsybl/test-cases-sprint1.md` | **45** | `TC-REGB-001` ~ `TC-REGB-045`（连续） | 45 | 45/45 | 功能 17 / 边界 9 / 回归 16 / 异常 2 / 安全 1 | P0 34 / P1 11（文件自报 P0=26/P1=19，见 4.1.9 D-2） |
-| **合计** | 三轨合并 | **320** | 四种前缀全局唯一 | **320**（全局重复 = 0） | **318/320（99.38%）** | — | — |
+| B `tester-reg-a` | `tests/qa-suite/regression-sconnect/test-cases-sprint1.md` | **48** | `TC-REGA-001`~`031`（31）+ `TC-EC1-001`~`017`（17） | 48 | **48/48（复审后；首轮 46/48，见 4.1.9 D-1）** | 回归 30 / 异常 1 / 冒烟 17 | P0 32 / P1 15 / P2 1 |
+| C `tester-reg-b` | `tests/qa-suite/regression-powsybl/test-cases-sprint1.md` | **45** | `TC-REGB-001` ~ `TC-REGB-045`（连续） | 45 | 45/45 | 功能 17 / 边界 9 / 回归 16 / 异常 2 / 安全 1 | P0 34 / P1 11（与用例表/README 自报一致，复审确认） |
+| **合计** | 三轨合并 | **320** | 四种前缀全局唯一（`TC-SIMINT` 227 / `TC-REGA` 31 / `TC-EC1` 17 / `TC-REGB` 45） | **320**（全局重复 = 0） | **320/320（100%，复审后）** | — | — |
 
 补充核查事实：
 
 - 全部 320 行 TC 的第 2 列均含 `UC-xx` 与 `PBI-0x` 回链（无未回链用例；无 `PBI-07+` 越界引用）。
-- 全部 320 个 TC ID 符合 `TC-<模块>-<三位序号>` 正则；优先级列仅出现 `P0/P1/P2`（还原 B 轨 2 个错位行后）。
+- 全部 320 个 TC ID 符合 `TC-<模块>-<三位序号>` 正则；优先级列仅出现 `P0/P1/P2`（复审后无需还原错位行，320/320 行严格 7 列且有 0 个空单元格）。
 - 三轨矩阵中引用的 TC ID 全部存在于用例表（悬空引用 = 0）。
 - Track A 报 227 条与文件内分布表一致（A-1~A-14 共 128 + 6N+1 37 + 非连续/耦合 36 + 生命周期 6 + Pairwise 9 + PBI-01/门户 11 = 227）。
 
@@ -119,11 +124,13 @@
 
 | 编号 | 偏差/缺漏事实 | 证据（路径:行 / 命令输出） | 违反条款 |
 | --- | --- | --- | --- |
-| **D-1** | 轨道 B 有 **2 行用例表不符合 7 列格式**：`TC-REGA-009`（文件第 23 行）预期结果含 `\|actual-42\|`，`TC-EC1-013`（文件第 63 行）预期结果含 `\|totalLossMw - 13.393272\|`，未转义的 `\|` 被解析为列分隔符，两行各被拆成 **9 列**，第 7 列错位为 `actual-42` / `totalLossMw - 13.393272`（真实优先级 `P0` 落到第 9 列） | `tests/qa-suite/regression-sconnect/test-cases-sprint1.md:23,63`；统计脚本输出 `rows_not_7_cols: [(23, 9), (63, 9)]` | backlog §4.1 #4 与模板第 1 节“7 列用例表” |
-| **D-2** | 轨道 C 自报优先级统计与表格实际不符：用例表第 60 行与 README 第 17 行写 `P0 = 26，P1 = 19，P2 = 0`，逐行统计实际为 `P0 = 34，P1 = 11，P2 = 0` | `tests/qa-suite/regression-powsybl/test-cases-sprint1.md:60`；`tests/qa-suite/regression-powsybl/README.md:17`；统计输出 `Counter({'P0': 34, 'P1': 11})` | 诚实红线（报告数字须与实测一致）/ 用例表统计一致性 |
+| **D-1** | 轨道 B 有 **2 行用例表不符合 7 列格式**：`TC-REGA-009`（文件第 23 行）预期结果含 `\|actual-42\|`，`TC-EC1-013`（文件第 63 行）预期结果含 `\|totalLossMw - 13.393272\|`，未转义的 `\|` 被解析为列分隔符，两行各被拆成 **9 列**，第 7 列错位为 `actual-42` / `totalLossMw - 13.393272`（真实优先级 `P0` 落到第 9 列） | `tests/qa-suite/regression-sconnect/test-cases-sprint1.md:23,63`；统计脚本输出 `rows_not_7_cols: [(23, 9), (63, 9)]` | backlog §4.1 #4 与模板第 1 节“7 列用例表”｜**复审闭环**：第 23/63 行改为 `abs(actual - 42)` / `abs(totalLossMw - 13.393272)`，复审脚本 `rows_not_7_cols=[]`、B 轨 48/48 行严格 7 列 |
+| **D-2** | 轨道 C 自报优先级统计与表格实际不符：用例表第 60 行与 README 第 17 行写 `P0 = 26，P1 = 19，P2 = 0`，逐行统计实际为 `P0 = 34，P1 = 11，P2 = 0` | `tests/qa-suite/regression-powsybl/test-cases-sprint1.md:60`；`tests/qa-suite/regression-powsybl/README.md:17`；统计输出 `Counter({'P0': 34, 'P1': 11})` | 诚实红线（报告数字须与实测一致）/ 用例表统计一致性｜**复审闭环**：用例表第 60 行与 README 第 17 行均为 `P0 = 34，P1 = 11，P2 = 0`，与表内实测 `Counter({'P0': 34, 'P1': 11})` 一致，全文无 `P0 = 26` / `P1 = 19` 残留 |
 | D-3 | 轨道 A `run.sh` 的 A-13 资源上限断言仅做 `mem_limit\|memory:` 关键字存在性检查（日志文本标注“需人工核对 ≤1.5GB”），未做数值化断言 `≤2 vCPU / ≤1.5GB`；`TC-SIMINT-122` 预期为数值判定 | `tests/qa-suite/integration/run.sh:1056`；`reports/sprint1/red-light/tester-int-red.log:122` | `TC-SIMINT-122` / NFR-02 断言可执行性（非本次门禁阻塞项，列为改进项） |
 | D-4 | `tester-int-red.log` 的 A-13 `src/test` 命中 `hits=6` 与语义“仓库不存在 src/test/”相反；当前工作区实测命中 0，疑为沙箱 `deliverable` 挂载造成的误判/环境差异 | `reports/sprint1/red-light/tester-int-red.log:118`；`find /workspace -type d -path '*/src/test' \| wc -l` = 0 | 断言日志可读性（非本次门禁阻塞项，Stage 3 复跑需确认） |
 | D-5 | 轨道 B README 第 107 行记录 `smoke.sh` 完整模式“wall-clock 0s”、第 108 行记录 `--fixtures-only` 在沙箱 `exit 1`；归档的 `ec1-fixtures.log` 为 `exit 0`、`ELAPSED_SEC 5.83`，`ec1-smoke-red.log` wall-clock 24s。差异可由执行环境不同（夹具未挂载 vs 挂载完整仓库）解释，但 README 未同时列出归档日志口径 | `tests/qa-suite/regression-sconnect/README.md:107-109`；`reports/sprint1/red-light/ec1-fixtures.log:2-3`；`reports/sprint1/red-light/ec1-smoke-red.log:64` | 证据口径一致性（非阻塞项） |
+
+**复审闭环登记（2026-12-23 11:44 UTC）**：D-1、D-2 均由复审脚本 `audit_stage2_recheck.py`（exit `0`）逐项验证闭环——三轨 `rows_not_7_cols=[]`、`7列合规合计 = 320/320`、`FAILURES=0`、`VERDICT=GO`；轨道 C 两处自报（`test-cases-sprint1.md:60`、`README.md:17`）与实测 `P0=34 / P1=11 / P2=0` 完全一致。6 份归档日志 SHA-256 与首轮基线逐一比对 6/6 `SAME`，退出码分布 `exit0=2`（`ec1-fixtures.log`、`powsybl-fixtures.log`）+ `exit1=4`（`tester-int-red.log`、`tester-reg-a-red.log`、`tester-reg-b-red.log`、`ec1-smoke-red.log`），无 `124`。D-3/D-4/D-5 未在本轮处理，仍为非阻塞改进项。
 
 ---
 
@@ -136,7 +143,7 @@
 | **代码** | 覆盖率、静态扫描 Blocker/Critical、1:1 单测完成率 | 覆盖率 ≥75%；零 Blocker/Critical；1:1 = 100% | 未执行（无实现代码） | 不适用（Stage 2 仅测试先行资产） | 未执行 | — |
 | **Bug** | 遗留缺陷、Blocker/Critical 数 | 遗留 Blocker/Critical = 0 | 0（尚无缺陷单） | 无偏差（执行尚未开始） | 达标（空基线） | — |
 | **性能** | 登录/菜单、AC 潮流 P95；并发/429；资源峰值 | 手册表 5 阈值（500 ms / 2 s / 180 s 等） | 未执行（仅用例定义 `TC-SIMINT-125~128`、`TC-EC1-017`） | 无实测样本，不可判定 | 未执行 | `tests/qa-suite/integration/test-cases-sprint1.md` |
-| **流程** | 三轨 TC 数与格式；6N+1 / Pairwise / 非连续边界；Sprint 1 UC(MF/AF) 覆盖；红灯脚本退出码 | TC 7 列 100%；6N+1 = 37；Pairwise 二因子全覆盖；Gap = 0、Blocked = 0；2 份夹具 exit=0、4 份红灯 exit!=0 非 124 | TC 320 条、全局唯一 320；7 列合规 318/320 = **99.38%**（偏差 2 行 = 0.62%）；6N+1 37/37 = 100%；Pairwise 37/37 = 100%；非连续/耦合 36 条全项命中；17/17 路径 Covered、Gap=0、Blocked=0；6/6 日志退出码符合判据（2×0，4×1，0×124） | 唯一流程格式偏差 = D-1 两行 9 列；其余全部达标；D-2 统计文本与实测偏差（P0 26→34、P1 19→11） | **风险（未全达标）** | `audit_stage2.out`；`reports/sprint1/red-light/*.log` |
+| **流程** | 三轨 TC 数与格式；6N+1 / Pairwise / 非连续边界；Sprint 1 UC(MF/AF) 覆盖；红灯脚本退出码 | TC 7 列 100%；6N+1 = 37；Pairwise 二因子全覆盖；Gap = 0、Blocked = 0；2 份夹具 exit=0、4 份红灯 exit!=0 非 124 | TC 320 条、全局唯一 320；7 列合规 **320/320 = 100%**（复审后）；6N+1 37/37 = 100%；Pairwise 37/37 = 100%；非连续/耦合 36 条全项命中；17/17 路径 Covered、Gap=0、Blocked=0；6/6 日志退出码符合判据（2×0，4×1，0×124）且 SHA-256 6/6 未变 | 首轮偏差 D-1（2 行 9 列）与 D-2（优先级自报 26/19 vs 34/11）均已在复审闭环；其余全部达标 | **达标（复审后）** | `audit_stage2.out`；`reports/sprint1/red-light/*.log` |
 | **团队** | 回合数、Token/费用、截断、串行性 | 单机串行；`max_turns=16`；费用可追溯 | 6 回合（Stage1 1 + Stage2 5）；api 90 次；input 613,311 / output 279,484 tokens；cache_read 6,718,848；reasoning 97,201；费用 USD 0.279843594；相邻回合间隔 > 0 无重叠；`agent-logs` 3 个 part1 回合 `EXIT=2`（api 调用 16 = 上限），2 个 part2 回合 `EXIT=0` | 截断事实可追溯（3 次 `EXIT=2` 推断触达 `max_turns`，无字段直接证明）；串行执行达标 | 达标（附截断推断说明） | `reports/sprint1/metrics.json`；`reports/sprint1/agent-logs/*.log` |
 
 ### 4.2.2 关键偏差因果分析
@@ -157,34 +164,38 @@
 
 | # | 因子 | 观察点 / 度量依据 | 权重 | 评分（1–5） | 证据与改进项 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 正确性 Correctness | 三轨契约断言与 backlog §3/§4 一致度；Gap/Blocked = 0 | 0.15 | 4 | 断言口径/错误码/容差与契约一致；D-2 自报统计错误扣分 |
+| 1 | 正确性 Correctness | 三轨契约断言与 backlog §3/§4 一致度；Gap/Blocked = 0 | 0.15 | 5 | 断言口径/错误码/容差与契约一致；D-2 优先级自报已在复审闭环（34/11/0 与实测一致） |
 | 2 | 可靠性 Reliability | 红灯脚本退出码与阻断性；未测项如实标“待执行” | 0.12 | 4 | 4 份红灯均 exit=1 阻断；缺环境项记 `[FAIL]` 不造假 |
 | 3 | 效率 Efficiency | 红灯耗时；执行环境依赖（psql/ss/mvn） | 0.12 | 4 | 红灯 13~69 s 快速失败；B-7 缺 `psql`、A-13 缺 `mvn` 记阻塞 |
-| 4 | 完整性 Integrity | 6N+1 37 条、Pairwise 37 对、非连续/耦合 36 条、501/开关/判优覆盖 | 0.10 | 4 | 边界与优先级 P1~P6 全覆盖；D-1 格式破坏扣分 |
-| 5 | 可用性 Usability | 用例可读性、README 运行说明、环境变量表 | 0.06 | 3 | README 详尽；D-1/D-2/D-5 文档一致性降低可读性 |
+| 4 | 完整性 Integrity | 6N+1 37 条、Pairwise 37 对、非连续/耦合 36 条、501/开关/判优覆盖 | 0.10 | 5 | 边界与优先级 P1~P6 全覆盖；D-1 格式破坏已在复审闭环（320/320 严格 7 列） |
+| 5 | 可用性 Usability | 用例可读性、README 运行说明、环境变量表 | 0.06 | 4 | README 详尽；D-1/D-2 已闭环，D-5 环境口径仍待补注 |
 | 6 | 可维护性 Maintainability | 编号连续、追溯矩阵齐全、脚本按组分批 | 0.10 | 4 | TC 编号连续、矩阵可回链；无悬空引用 |
 | 7 | 灵活性 Flexibility | `--group` 分批、环境变量可覆盖、夹具隔离 | 0.05 | 4 | A/B/C 三轨脚本均支持分组与 `--list` |
 | 8 | 可测试性 Testability | 用例可复现、红灯可重跑、离线夹具自检 | 0.10 | 5 | 2 条夹具命令本次复跑 exit 0；6 份日志可复查 |
 | 9 | 可移植性 Portability | 端口/环境变量覆盖、LF 换行、跨平台入口（`smoke.ps1`） | 0.05 | 4 | 端口与镜像 Tag 可配置；`ec1` 提供 sh/ps1 |
-| 10 | 复用性 Reusability | 三轨共享契约夹具、比较器复用 | 0.08 | 3 | `compare_baseline.py` 可复用；三轨部分 README/统计口径重复且不同步（D-2） |
+| 10 | 复用性 Reusability | 三轨共享契约夹具、比较器复用 | 0.08 | 4 | `compare_baseline.py` 可复用；三轨 README/统计口径已同步（D-2 闭环） |
 | 11 | 互操作性 Interoperability | OpenAPI/AsyncAPI 契约锚点、Kafka/WS 字段、XIIDM 基准 | 0.07 | 4 | A-3/A-10/A-11/A-12 与 C 轨数值基线锚点明确 |
 
-- 加权平均：`Σ(权重×评分) = 3.96`（权重合计 = 1.00）。
+- 加权平均：`Σ(权重×评分) = 4.35`（权重合计 = 1.00）；首轮同口径为 `3.96`，复审后因 D-1/D-2 闭环提升正确性/完整性/可用性/复用性各 1 分。
 
 ### 4.3.2 门禁、缺陷与下阶段行动
 
 | 项 | 内容 |
 | --- | --- |
-| **门禁判定** | **NO-GO（暂缓放行进入 Stage 3）**。依据：`python3 /opt/data/profiles/scrum-master/cache/scratch/audit_stage2.py`（exit `0`）核查显示三轨 320 条 TC 编号全局唯一、Sprint 1 17/17 路径 Covered（Gap=0、Blocked=0）、6N+1 37/37、Pairwise 37/37、6 份日志退出码全部符合判据；但 **7 列格式符合率为 318/320（99.38%），未达到 100%**：轨道 B `TC-REGA-009`（第 23 行）与 `TC-EC1-013`（第 63 行）因未转义 `\|` 被解析为 9 列（违反 backlog §4.1 #4 与模板第 1 节 7 列格式）。同时轨道 C 自报优先级统计与表格实测不一致（D-2）。门禁放行依据为真实命令、退出码与归档日志，不设人工签表环节 |
-| **放行前置条件（退回清单）** | 1) **退回 `tester-reg-a`**：修正 `tests/qa-suite/regression-sconnect/test-cases-sprint1.md` 第 23 行（`TC-REGA-009`）与第 63 行（`TC-EC1-013`），将单元格内的 `\|actual-42\|`、`\|totalLossMw - 13.393272\|` 改为转义 `\|actual-42\|` / `\|totalLossMw - 13.393272\|`（或改用 `abs(...)` 等不含竖线的等价写法），确保两行严格 7 列；只改用例格式，不改断言语义；无需重跑红灯脚本，但需同步用例文件后重新统计确认 48/48 行 7 列。<br>2) **退回 `tester-reg-b`**：修正 `tests/qa-suite/regression-powsybl/test-cases-sprint1.md:60` 与 `README.md:17` 的优先级统计为与实际一致（`P0 = 34，P1 = 11，P2 = 0`），或按实际优先级调整后同步两处文档。<br>3) **复审**：`scrum-master` 重跑 `audit_stage2.py` 确认 7 列合规 320/320（100%）、D-2 消除后，即可改判 **GO**；本报告当前结论保持 **NO-GO**，Stage 3 不得启动 |
+| **门禁判定（最终）** | **GO（复审通过，放行进入 Stage 3：Slice 1 → Slice 2 → Slice 3 → Slice 4）**。复审依据：`python3 /opt/data/profiles/scrum-master/cache/scratch/audit_stage2_recheck.py`（exit `0`，输出 `FAILURES=0`、`VERDICT=GO`）实测——三轨 320 条 TC 全局唯一（`TC-SIMINT` 227 / `TC-REGA` 31 / `TC-EC1` 17 / `TC-REGB` 45）、**7 列严格合规 320/320（100%）**、三轨 `rows_not_7_cols=[]`、0 空单元格、0 CRLF；轨道 C 表内优先级 `P0=34 / P1=11 / P2=0` 与用例表第 60 行、README 第 17 行自报完全一致且无旧值残留；6 份归档日志 SHA-256 6/6 未变、退出码 2×0 + 4×1、无 124；两条离线夹具复跑 exit `0`，复跑未向仓库写入新文件。Sprint 1 17/17 路径 Covered（Gap=0、Blocked=0）、6N+1 37/37、Pairwise 37/37 与首轮核查一致 |
+| **首轮判定（审计轨迹）** | **NO-GO（2026-12-23 11:40 UTC，已撤销）**。依据：`python3 .../audit_stage2.py`（exit `0`）首轮核查 7 列符合率 318/320（99.38%），轨道 B `TC-REGA-009`（第 23 行）与 `TC-EC1-013`（第 63 行）因未转义 `\|` 被解析为 9 列；轨道 C 自报优先级（P0=26/P1=19）与实测（P0=34/P1=11）不一致。两项均按退回清单由 `tester-reg-a`、`tester-reg-b` 修复并经本轮复审验证闭环，故首轮 NO-GO 撤销、改判 GO |
+| **退回清单闭环情况** | 1) **`tester-reg-a`（已闭环）**：`tests/qa-suite/regression-sconnect/test-cases-sprint1.md` 第 23 行（`TC-REGA-009`）改为 `abs(actual - 42) ≤ 1e-4`、第 63 行（`TC-EC1-013`）改为 `abs(totalLossMw - 13.393272) ≤ 1e-4`，断言语义不变；复审实测 B 轨 48/48 行严格 7 列、`rows_not_7_cols=[]`（文件 mtime 11:41:39 UTC）。<br>2) **`tester-reg-b`（已闭环）**：`test-cases-sprint1.md:60` 与 `README.md:17` 优先级统计已同步为 `P0 = 34，P1 = 11，P2 = 0`，与表内实测一致，无 `P0 = 26` / `P1 = 19` 残留（文件 mtime 11:41:39 UTC）。<br>3) **复审（已完成）**：`audit_stage2_recheck.py` exit `0`、`FAILURES=0`、`VERDICT=GO`；归档日志未变且退出码达标，故改判 GO |
 | **非阻塞改进项（建议随 Stage 3 处理）** | D-3：`integration/run.sh:1056` 将资源上限断言升级为数值解析（Compose `cpus/mem_limit` 解析后比较 `≤2 vCPU / ≤1.5GB`）；D-4：在挂载 `deliverable/` 的环境复跑确认 A-13 `src/test` 命中 0 且日志语义正确；D-5：在轨道 B README 中补注“沙箱无夹具 vs 完整仓库有夹具”的环境口径，避免与归档日志数字混淆 |
-| **Stage 3 四个切片串行执行顺序（解禁后生效，当前未放行）** | 按 `docs/02-requirements/sprint1-backlog.md` §1.2/§1.3，解禁后由 `dev` 单机串行执行：**Slice 1 角色与迁移**（PBI-01：幂等迁移 + `Authority.SIMULATION_ENGINEER` + 顶层 `test/` 单测；放行条件：迁移连续两次 exit 0）→ **Slice 2 仿真服务引擎与 Kafka**（PBI-03/04/05 服务端：`deliverable/productservices/src/pom.xml` `artifactId=simulation`、内置 IEEE 资源、`/internal/simulation/v1/**`、Kafka 闭环、共享存储；放行条件：独立 `mvn -B package` exit 0、`core` 依赖树无 `powsybl`、`/actuator/health=UP` 含 KLU 自检）→ **Slice 3 core 编排与鉴权代理**（PBI-02/03/04/05：12 路径、WS、状态机、本地消息表、501 Stub、RBAC/租户隔离；放行条件：12 路径返回码与错误码符合 OpenAPI）→ **Slice 4 webconsole 门户与单机部署接入**（PBI-02/06：`VITE_PORT=28100`、角色显隐、Compose 单副本 `sconnect/simulation:4.4.2`、EC1 冒烟无 `[skip]`；放行条件：EC1 冒烟全通）。每个切片完成后由 `scrum-master` 核对契约 Mapping，并保持 `dev` 不挂载 `tests/qa-suite/` 的公平性边界 |
-| **风险与行动** | 风险 1（D-1 修复遗漏导致 7 列仍不达标）→ 责任人 `tester-reg-a` → 截止 Stage 2 复审 → 验证方式：重跑 `audit_stage2.py` 断言 `rows_not_7_cols=[]`；风险 2（D-2 统计再次不同步）→ 责任人 `tester-reg-b` → 截止 Stage 2 复审 → 验证方式：脚本输出 `Counter({'P0': 34, 'P1': 11})` 与文档一致；风险 3（Stage 3 环境依赖 `psql/ss/mvn` 与 `deliverable/` 挂载）→ 责任人 `scrum-master`/`tester-*` → 截止 Stage 3 首次执行 → 验证方式：真实环境变量清单与红灯复跑日志归档；风险 4（`max_turns=16` 导致 part1 回合 `EXIT=2`）→ 责任人 `scrum-master` → 截止 Stage 3 → 验证方式：`agent-logs` 首行与 `metrics.json` 对照记录，必要时按任务拆分回合 |
+| **Stage 3 四个切片串行执行顺序（已解禁，自本 GO 生效）** | 按 `docs/02-requirements/sprint1-backlog.md` §1.2/§1.3，由 `dev` 单机串行执行：**Slice 1 角色与迁移**（PBI-01：幂等迁移 + `Authority.SIMULATION_ENGINEER` + 顶层 `test/` 单测；放行条件：迁移连续两次 exit 0）→ **Slice 2 仿真服务引擎与 Kafka**（PBI-03/04/05 服务端：`deliverable/productservices/src/pom.xml` `artifactId=simulation`、内置 IEEE 资源、`/internal/simulation/v1/**`、Kafka 闭环、共享存储；放行条件：独立 `mvn -B package` exit 0、`core` 依赖树无 `powsybl`、`/actuator/health=UP` 含 KLU 自检）→ **Slice 3 core 编排与鉴权代理**（PBI-02/03/04/05：12 路径、WS、状态机、本地消息表、501 Stub、RBAC/租户隔离；放行条件：12 路径返回码与错误码符合 OpenAPI）→ **Slice 4 webconsole 门户与单机部署接入**（PBI-02/06：`VITE_PORT=28100`、角色显隐、Compose 单副本 `sconnect/simulation:4.4.2`、EC1 冒烟无 `[skip]`；放行条件：EC1 冒烟全通）。每个切片完成后由 `scrum-master` 核对契约 Mapping，并保持 `dev` 不挂载 `tests/qa-suite/` 的公平性边界 |
+| **风险与行动** | 风险 1（D-1 修复遗漏导致 7 列仍不达标）→ **已关闭**（复审 `rows_not_7_cols=[]`、320/320）→ 责任人 `tester-reg-a`；风险 2（D-2 统计再次不同步）→ **已关闭**（复审实测 34/11/0 与两处自报一致）→ 责任人 `tester-reg-b`；风险 3（Stage 3 环境依赖 `psql/ss/mvn` 与 `deliverable/` 挂载）→ 责任人 `scrum-master`/`tester-*` → 截止 Stage 3 首次执行 → 验证方式：真实环境变量清单与红灯复跑日志归档；风险 4（`max_turns=16` 导致 part1 回合 `EXIT=2`）→ 责任人 `scrum-master` → 截止 Stage 3 → 验证方式：`agent-logs` 首行与 `metrics.json` 对照记录，必要时按任务拆分回合 |
 
 ### 4.3.3 本次核查证据索引
 
-- 核查统计脚本：`/opt/data/profiles/scrum-master/cache/scratch/audit_stage2.py`（命令 `python3 ...`，退出码 `0`）
-- 统计输出：`/opt/data/profiles/scrum-master/cache/scratch/audit_stage2.out`
+- 首轮核查统计脚本：`/opt/data/profiles/scrum-master/cache/scratch/audit_stage2.py`（命令 `python3 ...`，退出码 `0`）
+- 首轮统计输出：`/opt/data/profiles/scrum-master/cache/scratch/audit_stage2.out`
+- **复审核查脚本**：`/opt/data/profiles/scrum-master/cache/scratch/audit_stage2_recheck.py`（命令 `python3 ...`，退出码 `0`，`FAILURES=0`、`VERDICT=GO`）
+- **复审统计输出**：`/opt/data/profiles/scrum-master/cache/scratch/audit_stage2_recheck.out`
+- **复审夹具复跑输出**：`/opt/data/profiles/scrum-master/cache/scratch/ec1-fixtures-recheck-r2.log`（exit `0`）、`/opt/data/profiles/scrum-master/cache/scratch/powsybl-fixtures-recheck-r2.log`（exit `0`）
 - 夹具复跑输出：`/opt/data/profiles/scrum-master/cache/scratch/ec1-fixtures-recheck.log`（exit `0`）、`/opt/data/profiles/scrum-master/cache/scratch/powsybl-fixtures-recheck.log`（exit `0`）
 - 归档日志：`reports/sprint1/red-light/{ec1-fixtures.log,powsybl-fixtures.log,tester-int-red.log,tester-reg-a-red.log,tester-reg-b-red.log,ec1-smoke-red.log}`
 - 运行度量：`reports/sprint1/metrics.json`；运行日志：`reports/sprint1/agent-logs/*.log`
