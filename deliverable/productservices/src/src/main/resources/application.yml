@@ -1,0 +1,59 @@
+server:
+  port: 28193
+
+spring:
+  application:
+    name: simulation-service
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:28154}
+    consumer:
+      group-id: simulation-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      enable-auto-commit: false
+    listener:
+      ack-mode: record
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+
+sc:
+  sim:
+    # --- Sprint capability switches (§10.1), defaults mirror simulation-flags.defaults.env ---
+    custom-model-enabled: ${SC_SIM_CUSTOM_MODEL_ENABLED:false}
+    adjustments-enabled: ${SC_SIM_ADJUSTMENTS_ENABLED:false}
+    n1-enabled: ${SC_SIM_N1_ENABLED:false}
+    diagram-enabled: ${SC_SIM_DIAGRAM_ENABLED:false}
+    cancel-enabled: ${SC_SIM_CANCEL_ENABLED:false}
+    timeout-enabled: ${SC_SIM_TIMEOUT_ENABLED:false}
+    alert-stub: ${SC_SIM_ALERT_STUB:true}
+    rate-limit-enabled: ${SC_SIM_RATE_LIMIT_ENABLED:false}
+    # --- Concurrency & timeout baseline (RB-13) ---
+    max-concurrent: ${SC_SIM_MAX_CONCURRENT:2}
+    queue-capacity: ${SC_SIM_QUEUE_CAPACITY:10}
+    task-timeout-seconds: ${SC_SIM_TASK_TIMEOUT_SECONDS:60}
+    # --- Runtime settings ---
+    storage-dir: ${SC_SIM_STORAGE_DIR:/var/lib/sconnect/simulation}
+    internal-token: ${SC_SIM_INTERNAL_TOKEN:}
+    kafka:
+      enabled: ${SC_SIM_KAFKA_ENABLED:true}
+      request-topic: sim.task.req
+      response-topic: sim.task.res
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.sconnect.simulation: INFO

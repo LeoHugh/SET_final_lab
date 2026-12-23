@@ -6,6 +6,10 @@ module_name="$(basename "$module_dir")"
 
 echo "[$module_name] test"
 
+if [[ -f "$module_dir/src/pom.xml" ]]; then
+  exec mvn -f "$module_dir/src/pom.xml" test
+fi
+
 if [[ -f "$module_dir/pom.xml" ]]; then
   exec mvn -f "$module_dir/pom.xml" test
 fi
