@@ -3,6 +3,7 @@ import type { UserInfo } from '@vben/types';
 import type { ScUser } from '#/types/console';
 
 import { requestClient } from '#/api/request';
+import { Authority } from '#/enums';
 
 /** 携带 SConnect 原始用户实体的 UserInfo */
 export type ScUserInfo = UserInfo & { scUser: ScUser };
@@ -19,7 +20,8 @@ export async function getUserInfoApi(): Promise<ScUserInfo> {
   return {
     avatar: user.additionalInfo?.avatar ?? '',
     desc: user.additionalInfo?.description ?? '',
-    homePath: '/home',
+    homePath:
+      user.authority === Authority.SIMULATION_ENGINEER ? '/simulation' : '/home',
     realName,
     roles: [user.authority],
     scUser: user,

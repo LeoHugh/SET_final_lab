@@ -32,7 +32,10 @@ x-app-service: &app-service
   # it can see in /proc/meminfo (which used to give core/edge a ~5 GB heap each).
   environment:
     JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75 -XX:InitialRAMPercentage=25"
-  networks: [app]
+  volumes:
+  simulation_storage:
+
+networks: [app]
 
 x-app-health: &app-health
   interval: 10s
@@ -54,6 +57,8 @@ services:
       # from `*app-service`, which would otherwise drop the heap flag.
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75 -XX:InitialRAMPercentage=25"
     mem_limit: 2048m
+    volumes:
+      - simulation_storage:/var/sconnect/simulation-storage
     ports:
       - "${CORE_HTTP_PORT:-28080}:${CORE_HTTP_PORT:-28080}"
     healthcheck:
@@ -141,6 +146,24 @@ services:
     ports:
       - "${REPORT_HTTP_PORT:-28092}:${REPORT_HTTP_PORT:-28092}"
 
+  simulation-service:
+    image: ${SIMULATION_IMAGE:-sconnect/simulation:4.4.2}
+    restart: "no"
+    env_file: [.generated/env/simulation-service.env]
+    environment:
+      JAVA_TOOL_OPTIONS: "-Djava.awt.headless=true -XX:MaxRAMPercentage=75 -XX:InitialRAMPercentage=25"
+    mem_limit: 1536m
+    cpus: 2
+    volumes:
+      - simulation_storage:/var/sconnect/simulation-storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/28193'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks: [app]
+
   webconsole:
     image: ${WEBCONSOLE_IMAGE:-sconnect/webconsole:local}
     restart: "no"
@@ -154,7 +177,10 @@ services:
       CORE_HTTP_PORT: "${CORE_HTTP_PORT:-28080}"
     ports:
       - "${WEBCONSOLE_PORT:-28000}:80"
-    networks: [app]
+    volumes:
+  simulation_storage:
+
+networks: [app]
 
   # API documentation, one entry per module group published by core. Kept in the
   # application layer because every URL points at core.
@@ -188,7 +214,13 @@ services:
       TRY_IT_OUT_ENABLED: "true"
     ports:
       - "${SWAGGER_PORT:-28088}:8080"
-    networks: [app]
+    volumes:
+  simulation_storage:
+
+networks: [app]
+
+volumes:
+  simulation_storage:
 
 networks:
   # External: created and owned by infrastructure (script/deploy/infra.yml), so
