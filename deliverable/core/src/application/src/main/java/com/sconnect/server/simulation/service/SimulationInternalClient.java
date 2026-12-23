@@ -10,6 +10,7 @@ import com.sconnect.server.simulation.model.CoreSimulationContracts.BuiltInCaseD
 import com.sconnect.server.simulation.model.CoreSimulationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -40,6 +41,7 @@ public class SimulationInternalClient {
     private final CoreSimulationProperties properties;
     private final HttpClient httpClient;
 
+    @Autowired
     public SimulationInternalClient(CoreSimulationProperties properties) {
         this(properties, HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
     }
