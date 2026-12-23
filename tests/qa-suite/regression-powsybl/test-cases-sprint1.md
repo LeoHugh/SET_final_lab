@@ -57,7 +57,7 @@
 | TC-REGB-044 | UC-04 MF；PBI-05；§4.4 C-6 | 回归 / 证据格式 | 仓库 `ieee/` 冻结基线可读；`compare_baseline.py` 可执行 | 1) 运行 `python3 compare_baseline.py --self-test-evidence --ieee-dir ieee/`（将 IEEE14 AC 基线 `voltagePu` 故意偏移 `+0.01`）；2) 检查 stdout 的 `MISMATCH` 行 | 工具返回非零；`MISMATCH` 行同时包含 `actual=`、`expected=`、`diff=`、`traceId=`、`resultPath=` 五要素，差值 `diff` 与偏移量一致 | P0 |
 | TC-REGB-045 | UC-04 MF；PBI-05；§4.4 C-6 | 回归 / 偏差可定位 | 同 TC-REGB-044（在线失败时取自 C-5 的 `MISMATCH` 输出） | 1) 读取 `MISMATCH` 行的 `path=` 字段；2) 核对路径可映射到具体母线/支路/汇总字段 | `path` 精确到字段（如 `buses[VL1_0].voltagePu`、`branches[L1-2-1].pFromMw`、`loadFlow.summary.totalLossMw`），并附 `actual`/`expected`/`diff`/`traceId`/`resultPath` 可直接粘贴 BUG 单作为证据 | P1 |
 
-**用例统计**：共 45 条（P0 = 26，P1 = 19，P2 = 0）；按组：C-1 = 7（TC-REGB-001..007）、C-2 = 3（008..010）、C-3 = 4（011..014）、C-4 = 4（015..018）、C-5 = 25（019..043）、C-6 = 2（044..045）。
+**用例统计**：共 45 条（P0 = 34，P1 = 11，P2 = 0）；按组：C-1 = 7（TC-REGB-001..007）、C-2 = 3（008..010）、C-3 = 4（011..014）、C-4 = 4（015..018）、C-5 = 25（019..043）、C-6 = 2（044..045）。
 **红灯基线说明**：Stage 2 在 `4.4.1` 基线（无 `simulation-service`、`/api/simulation/**` 未交付）上，`run.sh --group C-1..C-6` 的在线断言应真实失败（`exit 1`），离线 `--group fixtures` 与 C-6 自检应真实 `exit 0`；当前尚未对运行中 `4.4.2` 服务执行任何断言，状态均为“待红灯/待执行”。
 
 ## 第 2 节 UC (MF/AF) × TC 覆盖追溯矩阵（本轨 Sprint 1）
