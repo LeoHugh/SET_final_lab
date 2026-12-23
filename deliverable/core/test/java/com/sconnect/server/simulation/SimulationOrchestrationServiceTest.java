@@ -1,0 +1,1003 @@
+// SPDX-FileCopyrightText: Copyright SConnect, Inc.
+// SPDX-License-Identifier: BUSL-1.1
+package com.sconnect.server.simulation;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.sconnect.common.util.JacksonUtil;
+import com.sconnect.server.simulation.config.CoreSimulationProperties;
+import com.sconnect.server.simulation.dao.SimulationRepository;
+import com.sconnect.server.simulation.dao.SimulationRepository.ModelRow;
+import com.sconnect.server.simulation.dao.SimulationRepository.OutboxRow;
+import com.sconnect.server.simulation.dao.SimulationRepository.PageResult;
+import com.sconnect.server.simulation.dao.SimulationRepository.TaskRow;
+import com.sconnect.server.simulation.kafka.CoreSimulationKafkaBridge;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.BuiltInCase;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.BuiltInCaseDescriptor;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.DiagramReference;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.DiagramType;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.EngineMetadata;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.Features;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.GridModelPageResponse;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.GridModelResponse;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.ModelFormat;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.ModelSourceType;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.SimTaskRequestMessage;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.SimTaskResponseMessage;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationErrorCode;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationErrorPayload;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationResult;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationTaskResponse;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationTaskStatus;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationTaskStatusView;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationTaskType;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.TaskResultReference;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.TaskResultSummary;
+import com.sconnect.server.simulation.model.CoreSimulationException;
+import com.sconnect.server.simulation.service.CoreSharedStorageService;
+import com.sconnect.server.simulation.service.CoreSharedStorageService.StoredModel;
+import com.sconnect.server.simulation.service.SimulationInternalClient;
+import com.sconnect.server.simulation.service.SimulationOrchestrationService;
+import com.sconnect.server.simulation.service.SimulationParameterValidator;
+import com.sconnect.server.simulation.service.SimulationViolationStubService;
+import com.sconnect.server.simulation.service.SimulationWsNotifier;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+/**
+ * 1:1 unit tests for {@link SimulationOrchestrationService}: built-in models, model registry,
+ * P1..P6 task submission, the five Sprint 1 501 stubs (zero DB side effects), result lookup and the
+ * {@code sim.task.res} state machine (monotonic update -> WS push -> violation stub).
+ */
+class SimulationOrchestrationServiceTest {
+
+    private static final UUID TENANT_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    private static final UUID OTHER_TENANT_ID = UUID.fromString("99999999-9999-9999-9999-999999999999");
+    private static final UUID USER_ID = UUID.fromString("22222222-2222-2222-2222-222222222222");
+    private static final UUID MODEL_ID = UUID.fromString("33333333-3333-3333-3333-333333333333");
+    private static final UUID TASK_ID = UUID.fromString("44444444-4444-4444-4444-444444444444");
+    private static final String MODEL_SHA256 = "a".repeat(64);
+    private static final long CREATED_TIME = 1_700_000_000_000L;
+    private static final long UPDATED_TIME = 1_700_000_000_500L;
+
+    private CoreSimulationProperties properties;
+    private SimulationInternalClient internalClient;
+    private CoreSharedStorageService storageService;
+    private SimulationRepository repository;
+    private SimulationParameterValidator validator;
+    private SimulationViolationStubService violationStubService;
+    private SimulationWsNotifier wsNotifier;
+    private CoreSimulationKafkaBridge kafkaBridge;
+    private SimulationOrchestrationService service;
+
+    @BeforeEach
+    void setUp() {
+        properties = new CoreSimulationProperties();
+        internalClient = mock(SimulationInternalClient.class);
+        storageService = mock(CoreSharedStorageService.class);
+        repository = mock(SimulationRepository.class);
+        validator = new SimulationParameterValidator(properties);
+        violationStubService = mock(SimulationViolationStubService.class);
+        wsNotifier = mock(SimulationWsNotifier.class);
+        kafkaBridge = mock(CoreSimulationKafkaBridge.class);
+        service = new SimulationOrchestrationService(properties, internalClient, storageService, repository,
+                validator, violationStubService, wsNotifier, kafkaBridge);
+    }
+
+    // --- fixtures & helpers ---
+
+    private static ModelRow modelRow(UUID tenantId, boolean deleted) {
+        return new ModelRow(MODEL_ID, tenantId, "IEEE 14 Bus", ModelSourceType.BUILT_IN, BuiltInCase.IEEE_14,
+                ModelFormat.XIIDM, "simulation/models/" + tenantId + "/" + MODEL_ID + "/model.xiidm",
+                MODEL_SHA256, 2048L, 14, 20, 5, deleted, USER_ID, CREATED_TIME);
+    }
+
+    private static TaskRow taskRow(UUID tenantId, SimulationTaskStatus status) {
+        return new TaskRow(
+                TASK_ID, tenantId, MODEL_ID, MODEL_SHA256, "Load flow run",
+                SimulationTaskType.LOAD_FLOW, status, 40,
+                "{\"mode\":\"AC\"}",
+                null, null, null, null, null,
+                null, null, null, null, null,
+                "trace-orig", USER_ID, CREATED_TIME,
+                null, null, null, UPDATED_TIME,
+                ModelSourceType.BUILT_IN, ModelFormat.XIIDM);
+    }
+
+    private static TaskRow taskRowWithResult(UUID tenantId, SimulationTaskStatus status,
+                                             String resultSha256, String diagramSldKey) {
+        return new TaskRow(
+                TASK_ID, tenantId, MODEL_ID, MODEL_SHA256, "Load flow run",
+                SimulationTaskType.LOAD_FLOW, status, 60,
+                "{\"mode\":\"AC\"}", "{\"converged\":true}",
+                "simulation/results/old/result.json", resultSha256,
+                diagramSldKey, null,
+                null, null, null, null, null,
+                "trace-orig", USER_ID, CREATED_TIME,
+                null, null, null, UPDATED_TIME,
+                ModelSourceType.BUILT_IN, ModelFormat.XIIDM);
+    }
+
+    private static ObjectNode validBody() {
+        ObjectNode body = JsonNodeFactory.instance.objectNode();
+        body.put("name", "Load flow run");
+        body.put("taskType", "LOAD_FLOW");
+        body.put("modelId", MODEL_ID.toString());
+        ObjectNode parameters = body.putObject("parameters");
+        parameters.put("mode", "AC");
+        return body;
+    }
+
+    private static SimTaskResponseMessage responseMessage(String tenantId, String taskId,
+                                                          SimulationTaskStatus status, int progressPercent,
+                                                          TaskResultReference result,
+                                                          SimulationErrorPayload error) {
+        return new SimTaskResponseMessage("1.0", "msg-1", taskId, tenantId, "trace-abc", 1, status,
+                progressPercent, "2026-12-23T00:00:02Z", null, null, null, null, result, error);
+    }
+
+    private static void assertCoreException(ThrowingCallable call, int httpStatus, SimulationErrorCode errorCode) {
+        assertThatThrownBy(call).isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+            assertThat(e.getHttpStatus()).isEqualTo(httpStatus);
+            assertThat(e.getSimulationErrorCode()).isEqualTo(errorCode);
+            assertThat(e.getSimulationErrorCode().getCode()).isEqualTo(errorCode.getCode());
+        });
+    }
+
+    private static void assertFeatureNotAvailable(ThrowingCallable call, String expectedField) {
+        assertThatThrownBy(call).isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+            assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.FEATURE_NOT_AVAILABLE);
+            assertThat(e.getSimulationErrorCode().getCode()).isEqualTo("SIM-501-001");
+            assertThat(e.getHttpStatus()).isEqualTo(501);
+            assertThat(e.getMessage()).contains("not available");
+            assertThat(e.getDetails()).containsEntry("field", expectedField);
+        });
+    }
+
+    private void assertNoWriteSideEffects() {
+        verify(repository, never()).insertModel(any());
+        verify(repository, never()).softDeleteModel(any(), any());
+        verify(repository, never()).insertTaskWithOutbox(any(), any());
+        verify(repository, never()).updateOutboxStatus(any(), anyString(), anyInt());
+        verify(repository, never()).updateStatusMonotonic(any());
+        verifyNoInteractions(kafkaBridge, wsNotifier, violationStubService, storageService);
+    }
+
+    // --- features & built-in cases ---
+
+    @Test
+    void featuresReflectCapabilitySwitches() {
+        Features defaults = service.getFeatures();
+        assertThat(defaults.customModelUpload()).isFalse();
+        assertThat(defaults.loadFlow()).isTrue();
+        assertThat(defaults.n1SecurityAnalysis()).isFalse();
+        assertThat(defaults.diagram()).isFalse();
+        assertThat(defaults.cancel()).isFalse();
+
+        properties.setCustomModelEnabled(true);
+        properties.setN1Enabled(true);
+        properties.setDiagramEnabled(true);
+        properties.setCancelEnabled(true);
+
+        Features enabled = service.getFeatures();
+        assertThat(enabled.customModelUpload()).isTrue();
+        assertThat(enabled.loadFlow()).isTrue();
+        assertThat(enabled.n1SecurityAnalysis()).isTrue();
+        assertThat(enabled.diagram()).isTrue();
+        assertThat(enabled.cancel()).isTrue();
+    }
+
+    @Test
+    void listBuiltInCasesDelegatesToEngine() {
+        BuiltInCaseDescriptor descriptor = new BuiltInCaseDescriptor(BuiltInCase.IEEE_14,
+                "IEEE 14-Bus Test System", ModelFormat.XIIDM, 14, 20, 5, MODEL_SHA256, 2048L);
+        when(internalClient.listBuiltIn()).thenReturn(List.of(descriptor));
+
+        assertThat(service.listBuiltInCases()).containsExactly(descriptor);
+        verify(internalClient).listBuiltIn();
+    }
+
+    @Test
+    void getBuiltInXiidmUsesCanonicalCaseNameAndRejectsUnknownCase() {
+        byte[] xiidm = "<network id=\"ieee14\"/>".getBytes(StandardCharsets.UTF_8);
+        when(internalClient.fetchBuiltInXiidm("IEEE_14")).thenReturn(xiidm);
+
+        assertThat(service.getBuiltInXiidm("IEEE_14")).isEqualTo(xiidm);
+        verify(internalClient).fetchBuiltInXiidm("IEEE_14");
+
+        assertCoreException(() -> service.getBuiltInXiidm("IEEE_99"), 404, SimulationErrorCode.MODEL_NOT_FOUND);
+        assertCoreException(() -> service.getBuiltInXiidm("  "), 404, SimulationErrorCode.MODEL_NOT_FOUND);
+        assertCoreException(() -> service.getBuiltInXiidm(null), 404, SimulationErrorCode.MODEL_NOT_FOUND);
+        verify(internalClient, times(1)).fetchBuiltInXiidm(anyString());
+    }
+
+    // --- instantiate built-in ---
+
+    @Test
+    void instantiateBuiltInWritesXiidmToSharedStorageAndPersistsModel() {
+        byte[] xiidm = "<network id=\"ieee14\"/>".getBytes(StandardCharsets.UTF_8);
+        String sha = CoreSharedStorageService.sha256Hex(xiidm);
+        BuiltInCaseDescriptor descriptor = new BuiltInCaseDescriptor(BuiltInCase.IEEE_14,
+                "IEEE 14-Bus Test System", ModelFormat.XIIDM, 14, 20, 5, sha, xiidm.length);
+        String objectKey = "simulation/models/" + TENANT_ID + "/generated/model.xiidm";
+        when(internalClient.listBuiltIn()).thenReturn(List.of(descriptor));
+        when(internalClient.fetchBuiltInXiidm("IEEE_14")).thenReturn(xiidm);
+        when(storageService.writeModel(eq(TENANT_ID), any(UUID.class), eq(xiidm)))
+                .thenReturn(new StoredModel(objectKey, sha, xiidm.length));
+
+        GridModelResponse response = service.instantiateBuiltIn(TENANT_ID, USER_ID, "IEEE_14");
+
+        UUID generatedId = UUID.fromString(response.id());
+        assertThat(response.tenantId()).isEqualTo(TENANT_ID.toString());
+        assertThat(response.name()).isEqualTo("IEEE 14-Bus Test System");
+        assertThat(response.sourceType()).isEqualTo(ModelSourceType.BUILT_IN);
+        assertThat(response.builtInCase()).isEqualTo(BuiltInCase.IEEE_14);
+        assertThat(response.format()).isEqualTo(ModelFormat.XIIDM);
+        assertThat(response.objectKey()).isEqualTo(objectKey);
+        assertThat(response.sha256()).isEqualTo(sha);
+        assertThat(response.sizeBytes()).isEqualTo(xiidm.length);
+        assertThat(response.busCount()).isEqualTo(14);
+        assertThat(response.branchCount()).isEqualTo(20);
+        assertThat(response.generatorCount()).isEqualTo(5);
+        assertThat(response.deleted()).isFalse();
+        assertThat(response.createdAt()).isNotBlank();
+
+        ArgumentCaptor<ModelRow> modelCaptor = ArgumentCaptor.forClass(ModelRow.class);
+        verify(repository).insertModel(modelCaptor.capture());
+        ModelRow persisted = modelCaptor.getValue();
+        assertThat(persisted.id()).isEqualTo(generatedId);
+        assertThat(persisted.tenantId()).isEqualTo(TENANT_ID);
+        assertThat(persisted.sourceType()).isEqualTo(ModelSourceType.BUILT_IN);
+        assertThat(persisted.builtInCase()).isEqualTo(BuiltInCase.IEEE_14);
+        assertThat(persisted.format()).isEqualTo(ModelFormat.XIIDM);
+        assertThat(persisted.objectKey()).isEqualTo(objectKey);
+        assertThat(persisted.sha256()).isEqualTo(sha);
+        assertThat(persisted.sizeBytes()).isEqualTo(xiidm.length);
+        assertThat(persisted.deleted()).isFalse();
+        assertThat(persisted.createdBy()).isEqualTo(USER_ID);
+        assertThat(persisted.createdTime()).isGreaterThan(0L);
+
+        verify(storageService).writeModel(eq(TENANT_ID), eq(generatedId), eq(xiidm));
+    }
+
+    @Test
+    void instantiateBuiltInFallsBackToCaseCodeWhenDescriptorIsSparse() {
+        byte[] xiidm = "<network/>".getBytes(StandardCharsets.UTF_8);
+        String sha = CoreSharedStorageService.sha256Hex(xiidm);
+        BuiltInCaseDescriptor sparse = new BuiltInCaseDescriptor(BuiltInCase.IEEE_14, null, null,
+                14, 20, 5, null, xiidm.length);
+        when(internalClient.listBuiltIn()).thenReturn(List.of(sparse));
+        when(internalClient.fetchBuiltInXiidm("IEEE_14")).thenReturn(xiidm);
+        when(storageService.writeModel(eq(TENANT_ID), any(UUID.class), eq(xiidm)))
+                .thenReturn(new StoredModel("simulation/models/key/model.xiidm", sha, xiidm.length));
+
+        GridModelResponse response = service.instantiateBuiltIn(TENANT_ID, USER_ID, "IEEE_14");
+
+        assertThat(response.name()).isEqualTo("IEEE_14");
+        assertThat(response.format()).isEqualTo(ModelFormat.XIIDM);
+        assertThat(response.sha256()).isEqualTo(sha);
+    }
+
+    @Test
+    void instantiateBuiltInRejectsSha256Mismatch() {
+        byte[] xiidm = "<network/>".getBytes(StandardCharsets.UTF_8);
+        BuiltInCaseDescriptor tampered = new BuiltInCaseDescriptor(BuiltInCase.IEEE_14, "IEEE 14",
+                ModelFormat.XIIDM, 14, 20, 5, "0".repeat(64), xiidm.length);
+        when(internalClient.listBuiltIn()).thenReturn(List.of(tampered));
+        when(internalClient.fetchBuiltInXiidm("IEEE_14")).thenReturn(xiidm);
+
+        assertCoreException(() -> service.instantiateBuiltIn(TENANT_ID, USER_ID, "IEEE_14"),
+                400, SimulationErrorCode.INVALID_MODEL_FILE);
+        verify(storageService, never()).writeModel(any(), any(), any());
+        verify(repository, never()).insertModel(any());
+    }
+
+    @Test
+    void instantiateBuiltInRejectsUnknownCaseAndMissingDescriptor() {
+        assertCoreException(() -> service.instantiateBuiltIn(TENANT_ID, USER_ID, "IEEE_999"),
+                404, SimulationErrorCode.MODEL_NOT_FOUND);
+        verify(internalClient, never()).listBuiltIn();
+        verify(internalClient, never()).fetchBuiltInXiidm(anyString());
+        verify(storageService, never()).writeModel(any(), any(), any());
+        verify(repository, never()).insertModel(any());
+
+        when(internalClient.listBuiltIn()).thenReturn(List.of());
+        assertCoreException(() -> service.instantiateBuiltIn(TENANT_ID, USER_ID, "IEEE_14"),
+                404, SimulationErrorCode.MODEL_NOT_FOUND);
+        verify(internalClient, never()).fetchBuiltInXiidm(anyString());
+        verify(storageService, never()).writeModel(any(), any(), any());
+        verify(repository, never()).insertModel(any());
+    }
+
+    // --- model registry ---
+
+    @Test
+    void listModelsClampsPageSizeAndValidatesFilters() {
+        when(repository.listModels(eq(TENANT_ID), eq(0), eq(100), isNull(), isNull(), eq(true)))
+                .thenReturn(new PageResult<>(List.of(modelRow(TENANT_ID, false)), 1L));
+
+        GridModelPageResponse page = service.listModels(TENANT_ID, -1, 500, null, null, true);
+
+        assertThat(page.page()).isEqualTo(0);
+        assertThat(page.size()).isEqualTo(100);
+        assertThat(page.total()).isEqualTo(1L);
+        assertThat(page.items()).hasSize(1);
+        GridModelResponse item = page.items().get(0);
+        assertThat(item.id()).isEqualTo(MODEL_ID.toString());
+        assertThat(item.tenantId()).isEqualTo(TENANT_ID.toString());
+        assertThat(item.sourceType()).isEqualTo(ModelSourceType.BUILT_IN);
+        assertThat(item.builtInCase()).isEqualTo(BuiltInCase.IEEE_14);
+        assertThat(item.deleted()).isFalse();
+
+        assertThatThrownBy(() -> service.listModels(TENANT_ID, 0, 20, "BOGUS", null, false))
+                .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                    assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.INVALID_ARGUMENT);
+                    assertThat(e.getHttpStatus()).isEqualTo(400);
+                    assertThat(e.getDetails()).containsEntry("field", "sourceType");
+                });
+        assertThatThrownBy(() -> service.listModels(TENANT_ID, 0, 20, null, "BOGUS", false))
+                .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                    assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.INVALID_ARGUMENT);
+                    assertThat(e.getDetails()).containsEntry("field", "format");
+                });
+    }
+
+    @Test
+    void getModelHidesForeignTenantWith403AndMissingOrDeletedWith404() {
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(OTHER_TENANT_ID, false)));
+        assertCoreException(() -> service.getModel(TENANT_ID, MODEL_ID), 403, SimulationErrorCode.TENANT_ACCESS_DENIED);
+
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.empty());
+        assertCoreException(() -> service.getModel(TENANT_ID, MODEL_ID), 404, SimulationErrorCode.MODEL_NOT_FOUND);
+
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(TENANT_ID, true)));
+        assertCoreException(() -> service.getModel(TENANT_ID, MODEL_ID), 404, SimulationErrorCode.MODEL_NOT_FOUND);
+
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(TENANT_ID, false)));
+        GridModelResponse response = service.getModel(TENANT_ID, MODEL_ID);
+        assertThat(response.id()).isEqualTo(MODEL_ID.toString());
+        assertThat(response.name()).isEqualTo("IEEE 14 Bus");
+        assertThat(response.sha256()).isEqualTo(MODEL_SHA256);
+    }
+
+    @Test
+    void deleteModelSoftDeletesVisibleModel() {
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(TENANT_ID, false)));
+
+        service.deleteModel(TENANT_ID, MODEL_ID);
+
+        verify(repository).softDeleteModel(MODEL_ID, TENANT_ID);
+    }
+
+    @Test
+    void deleteModelRejectsForeignAndDeletedModels() {
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(OTHER_TENANT_ID, false)));
+        assertCoreException(() -> service.deleteModel(TENANT_ID, MODEL_ID), 403, SimulationErrorCode.TENANT_ACCESS_DENIED);
+
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(TENANT_ID, true)));
+        assertCoreException(() -> service.deleteModel(TENANT_ID, MODEL_ID), 404, SimulationErrorCode.MODEL_NOT_FOUND);
+
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.empty());
+        assertCoreException(() -> service.deleteModel(TENANT_ID, MODEL_ID), 404, SimulationErrorCode.MODEL_NOT_FOUND);
+
+        verify(repository, never()).softDeleteModel(any(), any());
+    }
+
+    // --- task submission P1..P6 ---
+
+    @Test
+    void submitTaskRejectsCrossTenantModelBeforeFeatureGates() {
+        ObjectNode body = validBody();
+        ((ObjectNode) body.get("parameters")).putArray("adjustments").addObject()
+                .put("elementType", "LOAD")
+                .put("elementId", "LOAD-1")
+                .put("targetPMw", 10.0);
+        when(repository.countActiveTasks(TENANT_ID)).thenReturn(0L);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(OTHER_TENANT_ID, false)));
+
+        assertCoreException(() -> service.submitTask(TENANT_ID, USER_ID, body, "trace-1"),
+                403, SimulationErrorCode.TENANT_ACCESS_DENIED);
+
+        verify(internalClient, never()).assertHealthy();
+        verify(repository, never()).insertTaskWithOutbox(any(), any());
+        verifyNoInteractions(kafkaBridge, wsNotifier, storageService, violationStubService);
+    }
+
+    @Test
+    void submitTaskRejectsWhenTenantCapacityExceeded() {
+        when(repository.countActiveTasks(TENANT_ID)).thenReturn(12L);
+
+        assertCoreException(() -> service.submitTask(TENANT_ID, USER_ID, validBody(), "trace-1"),
+                429, SimulationErrorCode.CAPACITY_EXCEEDED);
+
+        verify(repository, never()).findModelById(any());
+        verify(internalClient, never()).assertHealthy();
+        verifyNoInteractions(kafkaBridge, wsNotifier, storageService, violationStubService);
+    }
+
+    @Test
+    void submitTaskRejectsWith503WhenEngineIsUnhealthy() {
+        when(repository.countActiveTasks(TENANT_ID)).thenReturn(0L);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(TENANT_ID, false)));
+        doThrow(CoreSimulationException.serviceUnavailable()).when(internalClient).assertHealthy();
+
+        assertCoreException(() -> service.submitTask(TENANT_ID, USER_ID, validBody(), "trace-1"),
+                503, SimulationErrorCode.SERVICE_UNAVAILABLE);
+
+        verify(repository, never()).insertTaskWithOutbox(any(), any());
+        verifyNoInteractions(kafkaBridge, wsNotifier, storageService, violationStubService);
+    }
+
+    @Test
+    void submitTaskPersistsPendingTaskOutboxAndPublishesRequest() {
+        when(repository.countActiveTasks(TENANT_ID)).thenReturn(0L);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(TENANT_ID, false)));
+        when(kafkaBridge.publishTaskRequest(any())).thenReturn(true);
+        ObjectNode body = validBody();
+        body.put("name", "  Load flow run  ");
+
+        SimulationTaskResponse response = service.submitTask(TENANT_ID, USER_ID, body, "trace-abc");
+
+        UUID taskId = UUID.fromString(response.id());
+        assertThat(response.tenantId()).isEqualTo(TENANT_ID.toString());
+        assertThat(response.name()).isEqualTo("Load flow run");
+        assertThat(response.taskType()).isEqualTo(SimulationTaskType.LOAD_FLOW);
+        assertThat(response.status()).isEqualTo(SimulationTaskStatus.PENDING);
+        assertThat(response.progressPercent()).isEqualTo(0);
+        assertThat(response.modelId()).isEqualTo(MODEL_ID.toString());
+        assertThat(response.modelSourceType()).isEqualTo(ModelSourceType.BUILT_IN);
+        assertThat(response.modelFormat()).isEqualTo(ModelFormat.XIIDM);
+        assertThat(response.modelSha256()).isEqualTo(MODEL_SHA256);
+        assertThat(response.createdBy()).isEqualTo(USER_ID.toString());
+        assertThat(response.traceId()).isEqualTo("trace-abc");
+        assertThat(response.error()).isNull();
+        assertThat(response.engine()).isNull();
+        assertThat(response.parameters().get("mode").asText()).isEqualTo("AC");
+
+        ArgumentCaptor<TaskRow> taskCaptor = ArgumentCaptor.forClass(TaskRow.class);
+        ArgumentCaptor<OutboxRow> outboxCaptor = ArgumentCaptor.forClass(OutboxRow.class);
+        verify(repository).insertTaskWithOutbox(taskCaptor.capture(), outboxCaptor.capture());
+
+        TaskRow task = taskCaptor.getValue();
+        assertThat(task.id()).isEqualTo(taskId);
+        assertThat(task.tenantId()).isEqualTo(TENANT_ID);
+        assertThat(task.modelId()).isEqualTo(MODEL_ID);
+        assertThat(task.modelSha256()).isEqualTo(MODEL_SHA256);
+        assertThat(task.name()).isEqualTo("Load flow run");
+        assertThat(task.taskType()).isEqualTo(SimulationTaskType.LOAD_FLOW);
+        assertThat(task.status()).isEqualTo(SimulationTaskStatus.PENDING);
+        assertThat(task.progressPercent()).isEqualTo(0);
+        assertThat(task.parametersJson()).contains("\"mode\":\"AC\"");
+        assertThat(task.createdBy()).isEqualTo(USER_ID);
+        assertThat(task.traceId()).isEqualTo("trace-abc");
+        assertThat(task.modelSourceType()).isEqualTo(ModelSourceType.BUILT_IN);
+        assertThat(task.modelFormat()).isEqualTo(ModelFormat.XIIDM);
+        assertThat(task.resultObjectKey()).isNull();
+        assertThat(task.errorCode()).isNull();
+
+        OutboxRow outbox = outboxCaptor.getValue();
+        assertThat(outbox.id()).isNotNull();
+        assertThat(outbox.taskId()).isEqualTo(taskId);
+        assertThat(outbox.topic()).isEqualTo("sim.task.req");
+        assertThat(outbox.messageKey()).isEqualTo(taskId.toString());
+        assertThat(outbox.status()).isEqualTo("PENDING");
+        assertThat(outbox.attempt()).isEqualTo(0);
+        JsonNode outboxPayload = JacksonUtil.toJsonNode(outbox.payloadJson());
+        assertThat(outboxPayload.get("schemaVersion").asText()).isEqualTo("1.0");
+        assertThat(outboxPayload.get("taskId").asText()).isEqualTo(taskId.toString());
+
+        verify(repository).updateOutboxStatus(taskId, "SENT", 1);
+
+        ArgumentCaptor<SimTaskRequestMessage> requestCaptor = ArgumentCaptor.forClass(SimTaskRequestMessage.class);
+        verify(kafkaBridge).publishTaskRequest(requestCaptor.capture());
+        SimTaskRequestMessage request = requestCaptor.getValue();
+        assertThat(request.schemaVersion()).isEqualTo("1.0");
+        assertThat(UUID.fromString(request.messageId())).isNotNull();
+        assertThat(request.taskId()).isEqualTo(taskId.toString());
+        assertThat(request.tenantId()).isEqualTo(TENANT_ID.toString());
+        assertThat(request.requestedBy()).isEqualTo(USER_ID.toString());
+        assertThat(request.traceId()).isEqualTo("trace-abc");
+        assertThat(request.attempt()).isEqualTo(1);
+        assertThat(Instant.parse(request.createdAt())).isNotNull();
+        assertThat(request.taskType()).isEqualTo(SimulationTaskType.LOAD_FLOW);
+        assertThat(request.parameters().get("mode").asText()).isEqualTo("AC");
+        assertThat(request.model().modelId()).isEqualTo(MODEL_ID.toString());
+        assertThat(request.model().sourceType()).isEqualTo(ModelSourceType.BUILT_IN);
+        assertThat(request.model().format()).isEqualTo(ModelFormat.XIIDM);
+        assertThat(request.model().builtInCase()).isEqualTo(BuiltInCase.IEEE_14);
+        assertThat(request.model().objectKey()).isEqualTo(modelRow(TENANT_ID, false).objectKey());
+        assertThat(request.model().sha256()).isEqualTo(MODEL_SHA256);
+        assertThat(request.model().sizeBytes()).isEqualTo(2048L);
+
+        verifyNoInteractions(wsNotifier, violationStubService);
+    }
+
+    @Test
+    void submitTaskReturns503WhenKafkaPublishFails() {
+        when(repository.countActiveTasks(TENANT_ID)).thenReturn(0L);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(TENANT_ID, false)));
+        when(kafkaBridge.publishTaskRequest(any())).thenReturn(false);
+
+        assertCoreException(() -> service.submitTask(TENANT_ID, USER_ID, validBody(), "trace-1"),
+                503, SimulationErrorCode.DEPENDENCY_UNAVAILABLE);
+
+        ArgumentCaptor<TaskRow> taskCaptor = ArgumentCaptor.forClass(TaskRow.class);
+        verify(repository).insertTaskWithOutbox(taskCaptor.capture(), any());
+        verify(repository).updateOutboxStatus(taskCaptor.getValue().id(), "PENDING", 1);
+        verifyNoInteractions(wsNotifier, violationStubService);
+    }
+
+    @Test
+    void submitTaskSkipsPublishWhenKafkaDisabledAndGeneratesTraceId() {
+        properties.getKafka().setEnabled(false);
+        when(repository.countActiveTasks(TENANT_ID)).thenReturn(0L);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(TENANT_ID, false)));
+
+        SimulationTaskResponse response = service.submitTask(TENANT_ID, USER_ID, validBody(), null);
+
+        assertThat(response.status()).isEqualTo(SimulationTaskStatus.PENDING);
+        assertThat(UUID.fromString(response.traceId())).isNotNull();
+        verify(repository).insertTaskWithOutbox(any(), any());
+        verify(kafkaBridge, never()).publishTaskRequest(any());
+        verify(repository, never()).updateOutboxStatus(any(), anyString(), anyInt());
+        verifyNoInteractions(wsNotifier, violationStubService);
+    }
+
+    @Test
+    void submitTaskRejectsMalformedBody() {
+        ObjectNode missingModelId = validBody();
+        missingModelId.remove("modelId");
+        assertCoreException(() -> service.submitTask(TENANT_ID, USER_ID, missingModelId, "trace-1"),
+                400, SimulationErrorCode.INVALID_ARGUMENT);
+
+        assertCoreException(() -> service.submitTask(TENANT_ID, USER_ID, JsonNodeFactory.instance.arrayNode(), "trace-1"),
+                400, SimulationErrorCode.INVALID_ARGUMENT);
+
+        verifyNoInteractions(repository, internalClient, kafkaBridge, storageService, wsNotifier, violationStubService);
+    }
+
+    // --- five Sprint 1 501 stubs with zero DB side effects ---
+
+    @Test
+    void uploadModelStubReturns501WithoutSideEffects() {
+        assertFeatureNotAvailable(() -> service.uploadModel(), "customModelUpload");
+
+        verifyNoInteractions(repository, internalClient, kafkaBridge, storageService, wsNotifier, violationStubService);
+    }
+
+    @Test
+    void cancelTaskStubReturns501WithoutSideEffects() {
+        when(repository.findTaskById(TASK_ID)).thenReturn(Optional.of(taskRow(TENANT_ID, SimulationTaskStatus.PENDING)));
+
+        assertFeatureNotAvailable(() -> service.cancelTask(TENANT_ID, TASK_ID), "cancelEnabled");
+
+        verifyNoInteractions(internalClient, kafkaBridge, storageService, wsNotifier, violationStubService);
+        verify(repository, never()).insertTaskWithOutbox(any(), any());
+        verify(repository, never()).updateOutboxStatus(any(), anyString(), anyInt());
+        verify(repository, never()).updateStatusMonotonic(any());
+        verify(repository, never()).insertModel(any());
+        verify(repository, never()).softDeleteModel(any(), any());
+    }
+
+    @Test
+    void getTaskDiagramStubReturns501WithoutSideEffects() {
+        when(repository.findTaskById(TASK_ID)).thenReturn(Optional.of(taskRow(TENANT_ID, SimulationTaskStatus.SUCCEEDED)));
+
+        assertFeatureNotAvailable(() -> service.getTaskDiagram(TENANT_ID, TASK_ID), "diagramEnabled");
+
+        verifyNoInteractions(internalClient, kafkaBridge, storageService, wsNotifier, violationStubService);
+        verify(repository, never()).insertTaskWithOutbox(any(), any());
+        verify(repository, never()).updateOutboxStatus(any(), anyString(), anyInt());
+        verify(repository, never()).updateStatusMonotonic(any());
+        verify(repository, never()).insertModel(any());
+        verify(repository, never()).softDeleteModel(any(), any());
+    }
+
+    @Test
+    void submitN1TaskStubReturns501WithoutSideEffects() {
+        ObjectNode body = validBody();
+        body.put("taskType", "N1_SECURITY_ANALYSIS");
+        ((ObjectNode) body.get("parameters")).putArray("contingencies").addObject()
+                .put("contingencyId", "C-1")
+                .put("elementId", "LINE-1")
+                .put("elementType", "BRANCH");
+        when(repository.countActiveTasks(TENANT_ID)).thenReturn(0L);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(TENANT_ID, false)));
+
+        assertFeatureNotAvailable(() -> service.submitTask(TENANT_ID, USER_ID, body, "trace-1"), "n1Enabled");
+
+        verify(internalClient, never()).assertHealthy();
+        verifyNoInteractions(kafkaBridge, storageService, wsNotifier, violationStubService);
+        verify(repository, never()).insertTaskWithOutbox(any(), any());
+        verify(repository, never()).updateOutboxStatus(any(), anyString(), anyInt());
+        verify(repository, never()).updateStatusMonotonic(any());
+        verify(repository, never()).insertModel(any());
+        verify(repository, never()).softDeleteModel(any(), any());
+    }
+
+    @Test
+    void submitAdjustmentsTaskStubReturns501WithoutSideEffects() {
+        ObjectNode body = validBody();
+        ((ObjectNode) body.get("parameters")).putArray("adjustments").addObject()
+                .put("elementType", "LOAD")
+                .put("elementId", "LOAD-1")
+                .put("targetPMw", 10.0)
+                .putNull("targetQMvar");
+        when(repository.countActiveTasks(TENANT_ID)).thenReturn(0L);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(TENANT_ID, false)));
+
+        assertFeatureNotAvailable(() -> service.submitTask(TENANT_ID, USER_ID, body, "trace-1"), "adjustments");
+
+        verify(internalClient, never()).assertHealthy();
+        verifyNoInteractions(kafkaBridge, storageService, wsNotifier, violationStubService);
+        verify(repository, never()).insertTaskWithOutbox(any(), any());
+        verify(repository, never()).updateOutboxStatus(any(), anyString(), anyInt());
+        verify(repository, never()).updateStatusMonotonic(any());
+        verify(repository, never()).insertModel(any());
+        verify(repository, never()).softDeleteModel(any(), any());
+    }
+
+    // --- task reads & result lookup ---
+
+    @Test
+    void listTasksRejectsInvalidStatusAndClampsPaging() {
+        assertThatThrownBy(() -> service.listTasks(TENANT_ID, 0, 20, "BOGUS", null))
+                .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                    assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.INVALID_ARGUMENT);
+                    assertThat(e.getHttpStatus()).isEqualTo(400);
+                    assertThat(e.getDetails()).containsEntry("field", "status");
+                });
+
+        when(repository.listTasks(eq(TENANT_ID), eq(0), eq(20), isNull(), isNull()))
+                .thenReturn(new PageResult<>(List.of(taskRow(TENANT_ID, SimulationTaskStatus.PENDING)), 1L));
+        when(repository.listTasks(eq(TENANT_ID), eq(5), eq(100), eq(SimulationTaskStatus.SUCCEEDED), eq(MODEL_ID)))
+                .thenReturn(new PageResult<>(List.of(), 0L));
+
+        var defaultPage = service.listTasks(TENANT_ID, -3, 0, null, null);
+        assertThat(defaultPage.page()).isEqualTo(0);
+        assertThat(defaultPage.size()).isEqualTo(20);
+        assertThat(defaultPage.total()).isEqualTo(1L);
+        assertThat(defaultPage.items()).hasSize(1);
+        assertThat(defaultPage.items().get(0).id()).isEqualTo(TASK_ID.toString());
+        assertThat(defaultPage.items().get(0).status()).isEqualTo(SimulationTaskStatus.PENDING);
+
+        var clamped = service.listTasks(TENANT_ID, 5, 500, "SUCCEEDED", MODEL_ID);
+        assertThat(clamped.page()).isEqualTo(5);
+        assertThat(clamped.size()).isEqualTo(100);
+        assertThat(clamped.total()).isEqualTo(0L);
+        assertThat(clamped.items()).isEmpty();
+    }
+
+    @Test
+    void getTaskAndStatusExposePersistedState() {
+        when(repository.findTaskById(TASK_ID)).thenReturn(Optional.of(taskRow(TENANT_ID, SimulationTaskStatus.RUNNING)));
+
+        SimulationTaskResponse response = service.getTask(TENANT_ID, TASK_ID);
+        assertThat(response.id()).isEqualTo(TASK_ID.toString());
+        assertThat(response.status()).isEqualTo(SimulationTaskStatus.RUNNING);
+        assertThat(response.progressPercent()).isEqualTo(40);
+        assertThat(response.name()).isEqualTo("Load flow run");
+        assertThat(response.result()).isNull();
+        assertThat(response.error()).isNull();
+
+        SimulationTaskStatusView view = service.getTaskStatus(TENANT_ID, TASK_ID);
+        assertThat(view.taskId()).isEqualTo(TASK_ID.toString());
+        assertThat(view.status()).isEqualTo(SimulationTaskStatus.RUNNING);
+        assertThat(view.progressPercent()).isEqualTo(40);
+        assertThat(view.updatedAt()).isEqualTo(Instant.ofEpochMilli(UPDATED_TIME).toString());
+        assertThat(view.error()).isNull();
+    }
+
+    @Test
+    void getTaskResultReturns409WhenTaskNotSucceeded() {
+        for (SimulationTaskStatus status : List.of(SimulationTaskStatus.PENDING, SimulationTaskStatus.RUNNING,
+                SimulationTaskStatus.FAILED, SimulationTaskStatus.TIMEOUT, SimulationTaskStatus.CANCELLED)) {
+            when(repository.findTaskById(TASK_ID)).thenReturn(Optional.of(taskRow(TENANT_ID, status)));
+
+            assertThatThrownBy(() -> service.getTaskResult(TENANT_ID, TASK_ID))
+                    .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                        assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.TASK_STATE_CONFLICT);
+                        assertThat(e.getSimulationErrorCode().getCode()).isEqualTo("SIM-409-001");
+                        assertThat(e.getHttpStatus()).isEqualTo(409);
+                        assertThat(e.getDetails())
+                                .containsEntry("taskId", TASK_ID.toString())
+                                .containsEntry("status", status.name());
+                    });
+        }
+        verify(storageService, never()).readResult(anyString());
+    }
+
+    @Test
+    void getTaskResultReturnsParsedResultWhenSucceeded() {
+        when(repository.findTaskById(TASK_ID))
+                .thenReturn(Optional.of(taskRow(TENANT_ID, SimulationTaskStatus.SUCCEEDED)));
+        ObjectNode loadFlow = JsonNodeFactory.instance.objectNode();
+        loadFlow.put("converged", true);
+        loadFlow.put("iterationCount", 4);
+        SimulationResult expected = new SimulationResult("1.0", TASK_ID.toString(), SimulationTaskType.LOAD_FLOW,
+                MODEL_ID.toString(), MODEL_SHA256, "2026-12-23T00:00:05Z",
+                new EngineMetadata("7.5.0", "open-loadflow", "3.0.2", "25"), loadFlow, null, List.of(), null);
+        when(storageService.readResult(TASK_ID.toString()))
+                .thenReturn(JacksonUtil.writeValueAsString(expected).getBytes(StandardCharsets.UTF_8));
+
+        SimulationResult actual = service.getTaskResult(TENANT_ID, TASK_ID);
+
+        assertThat(actual.schemaVersion()).isEqualTo("1.0");
+        assertThat(actual.taskId()).isEqualTo(TASK_ID.toString());
+        assertThat(actual.taskType()).isEqualTo(SimulationTaskType.LOAD_FLOW);
+        assertThat(actual.modelId()).isEqualTo(MODEL_ID.toString());
+        assertThat(actual.modelSha256()).isEqualTo(MODEL_SHA256);
+        assertThat(actual.generatedAt()).isEqualTo("2026-12-23T00:00:05Z");
+        assertThat(actual.engine().solverName()).isEqualTo("open-loadflow");
+        assertThat(actual.loadFlow().get("converged").asBoolean()).isTrue();
+        assertThat(actual.loadFlow().get("iterationCount").asInt()).isEqualTo(4);
+        assertThat(actual.violations()).isEmpty();
+        assertThat(actual.diagram()).isNull();
+    }
+
+    @Test
+    void getTaskResultPropagates404WhenResultFileIsMissing(@TempDir Path storageRoot) {
+        CoreSharedStorageService realStorage = new CoreSharedStorageService(storageRoot);
+        SimulationOrchestrationService realService = new SimulationOrchestrationService(properties, internalClient,
+                realStorage, repository, validator, violationStubService, wsNotifier, kafkaBridge);
+        when(repository.findTaskById(TASK_ID))
+                .thenReturn(Optional.of(taskRow(TENANT_ID, SimulationTaskStatus.SUCCEEDED)));
+
+        assertCoreException(() -> realService.getTaskResult(TENANT_ID, TASK_ID),
+                404, SimulationErrorCode.RESULT_NOT_FOUND);
+        assertThat(storageRoot.resolve("simulation/results/" + TASK_ID + "/result.json")).doesNotExist();
+    }
+
+    @Test
+    void getTaskResultReturns500WhenResultPayloadIsCorrupt() {
+        when(repository.findTaskById(TASK_ID))
+                .thenReturn(Optional.of(taskRow(TENANT_ID, SimulationTaskStatus.SUCCEEDED)));
+        when(storageService.readResult(TASK_ID.toString())).thenReturn("{broken".getBytes(StandardCharsets.UTF_8));
+
+        assertCoreException(() -> service.getTaskResult(TENANT_ID, TASK_ID), 500, SimulationErrorCode.INTERNAL_ERROR);
+    }
+
+    @Test
+    void getTaskResultHidesForeignAndUnknownTasks() {
+        when(repository.findTaskById(TASK_ID))
+                .thenReturn(Optional.of(taskRow(OTHER_TENANT_ID, SimulationTaskStatus.SUCCEEDED)));
+        assertCoreException(() -> service.getTaskResult(TENANT_ID, TASK_ID),
+                403, SimulationErrorCode.TENANT_ACCESS_DENIED);
+        verify(storageService, never()).readResult(anyString());
+
+        when(repository.findTaskById(TASK_ID)).thenReturn(Optional.empty());
+        assertCoreException(() -> service.getTaskResult(TENANT_ID, TASK_ID),
+                404, SimulationErrorCode.TASK_NOT_FOUND);
+        verify(storageService, never()).readResult(anyString());
+    }
+
+    // --- sim.task.res state machine ---
+
+    @Test
+    void handleTaskResponseAppliesSucceededUpdatePushesWsAndTriggersViolationStub() {
+        when(repository.findTaskById(TASK_ID))
+                .thenReturn(Optional.of(taskRow(TENANT_ID, SimulationTaskStatus.RUNNING)));
+        when(repository.updateStatusMonotonic(any())).thenReturn(true);
+        String resultJson = "{\"schemaVersion\":\"1.0\",\"violations\":[]}";
+        when(storageService.readResultText(TASK_ID.toString())).thenReturn(resultJson);
+
+        String resultObjectKey = "simulation/results/" + TASK_ID + "/result.json";
+        TaskResultReference reference = new TaskResultReference(resultObjectKey, "result-sha-256",
+                new DiagramReference(DiagramType.NAD, "simulation/results/" + TASK_ID + "/diagram-nad.svg",
+                        "diagram-sha-256"),
+                new TaskResultSummary(true, 4, 272.39, 259.0, 13.39, 14, 20, 0, 0, 0));
+        SimTaskResponseMessage message = new SimTaskResponseMessage("1.0", "msg-1", TASK_ID.toString(),
+                TENANT_ID.toString(), "trace-abc", 1, SimulationTaskStatus.SUCCEEDED, 100,
+                "2026-12-23T00:00:02Z", "2026-12-23T00:00:01Z", "2026-12-23T00:00:02Z", 1000L,
+                new EngineMetadata("7.5.0", "open-loadflow", "3.0.2", "25"), reference, null);
+
+        assertThat(service.handleTaskResponse(message)).isTrue();
+
+        ArgumentCaptor<TaskRow> updateCaptor = ArgumentCaptor.forClass(TaskRow.class);
+        verify(repository).updateStatusMonotonic(updateCaptor.capture());
+        TaskRow updated = updateCaptor.getValue();
+        assertThat(updated.id()).isEqualTo(TASK_ID);
+        assertThat(updated.tenantId()).isEqualTo(TENANT_ID);
+        assertThat(updated.modelId()).isEqualTo(MODEL_ID);
+        assertThat(updated.modelSha256()).isEqualTo(MODEL_SHA256);
+        assertThat(updated.name()).isEqualTo("Load flow run");
+        assertThat(updated.taskType()).isEqualTo(SimulationTaskType.LOAD_FLOW);
+        assertThat(updated.status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
+        assertThat(updated.progressPercent()).isEqualTo(100);
+        assertThat(updated.parametersJson()).isEqualTo("{\"mode\":\"AC\"}");
+        assertThat(updated.resultObjectKey()).isEqualTo(resultObjectKey);
+        assertThat(updated.resultSha256()).isEqualTo("result-sha-256");
+        assertThat(updated.diagramSldKey()).isNull();
+        assertThat(updated.diagramNadKey()).isEqualTo("simulation/results/" + TASK_ID + "/diagram-nad.svg");
+        assertThat(updated.errorCode()).isNull();
+        assertThat(updated.errorReason()).isNull();
+        assertThat(updated.errorMessage()).isNull();
+        assertThat(updated.errorRetryable()).isNull();
+        assertThat(updated.engineJson()).contains("\"solverName\":\"open-loadflow\"");
+        assertThat(updated.traceId()).isEqualTo("trace-abc");
+        assertThat(updated.createdBy()).isEqualTo(USER_ID);
+        assertThat(updated.createdTime()).isEqualTo(CREATED_TIME);
+        assertThat(updated.startedTime()).isEqualTo(Instant.parse("2026-12-23T00:00:01Z").toEpochMilli());
+        assertThat(updated.finishedTime()).isEqualTo(Instant.parse("2026-12-23T00:00:02Z").toEpochMilli());
+        assertThat(updated.durationMs()).isEqualTo(1000L);
+        assertThat(updated.updatedTime()).isGreaterThan(0L);
+        assertThat(updated.modelSourceType()).isEqualTo(ModelSourceType.BUILT_IN);
+        assertThat(updated.modelFormat()).isEqualTo(ModelFormat.XIIDM);
+
+        JsonNode summary = JacksonUtil.toJsonNode(updated.summaryJson());
+        assertThat(summary.get("resultObjectKey").asText()).isEqualTo(resultObjectKey);
+        assertThat(summary.get("resultSha256").asText()).isEqualTo("result-sha-256");
+        assertThat(summary.get("diagram").get("type").asText()).isEqualTo("NAD");
+        assertThat(summary.get("summary").get("converged").asBoolean()).isTrue();
+        assertThat(summary.get("summary").get("busCount").asInt()).isEqualTo(14);
+
+        verify(wsNotifier).notifyStatus(TENANT_ID.toString(), TASK_ID.toString(), SimulationTaskStatus.SUCCEEDED,
+                100, Instant.ofEpochMilli(updated.updatedTime()).toString(), null, "trace-abc");
+        verify(storageService).readResultText(TASK_ID.toString());
+        verify(violationStubService).recordViolations(TENANT_ID.toString(), TASK_ID.toString(),
+                MODEL_ID.toString(), resultJson);
+    }
+
+    @Test
+    void handleTaskResponsePersistsFailureErrorAndSkipsViolationStub() {
+        when(repository.findTaskById(TASK_ID))
+                .thenReturn(Optional.of(taskRow(TENANT_ID, SimulationTaskStatus.RUNNING)));
+        when(repository.updateStatusMonotonic(any())).thenReturn(true);
+        SimulationErrorPayload error = new SimulationErrorPayload(SimulationErrorCode.LOAD_FLOW_NOT_CONVERGED,
+                "Load flow did not converge", false, "NON_CONVERGED", Map.of("iterations", 30));
+        SimTaskResponseMessage message = responseMessage(TENANT_ID.toString(), TASK_ID.toString(),
+                SimulationTaskStatus.FAILED, 75, null, error);
+
+        assertThat(service.handleTaskResponse(message)).isTrue();
+
+        ArgumentCaptor<TaskRow> updateCaptor = ArgumentCaptor.forClass(TaskRow.class);
+        verify(repository).updateStatusMonotonic(updateCaptor.capture());
+        TaskRow updated = updateCaptor.getValue();
+        assertThat(updated.status()).isEqualTo(SimulationTaskStatus.FAILED);
+        assertThat(updated.progressPercent()).isEqualTo(75);
+        assertThat(updated.errorCode()).isEqualTo("SIM-422-001");
+        assertThat(updated.errorReason()).isEqualTo("NON_CONVERGED");
+        assertThat(updated.errorMessage()).isEqualTo("Load flow did not converge");
+        assertThat(updated.errorRetryable()).isFalse();
+        assertThat(updated.traceId()).isEqualTo("trace-abc");
+        assertThat(updated.summaryJson()).isNull();
+        assertThat(updated.resultObjectKey()).isNull();
+        assertThat(updated.engineJson()).isNull();
+        assertThat(updated.startedTime()).isNull();
+        assertThat(updated.finishedTime()).isNull();
+        assertThat(updated.durationMs()).isNull();
+
+        verify(wsNotifier).notifyStatus(TENANT_ID.toString(), TASK_ID.toString(), SimulationTaskStatus.FAILED,
+                75, Instant.ofEpochMilli(updated.updatedTime()).toString(), "SIM-422-001", "trace-abc");
+        verify(storageService, never()).readResultText(anyString());
+        verifyNoInteractions(violationStubService);
+    }
+
+    @Test
+    void handleTaskResponseDoesNotRegressTerminalTask() {
+        when(repository.findTaskById(TASK_ID))
+                .thenReturn(Optional.of(taskRow(TENANT_ID, SimulationTaskStatus.SUCCEEDED)));
+        when(repository.updateStatusMonotonic(any())).thenReturn(false);
+
+        assertThat(service.handleTaskResponse(responseMessage(TENANT_ID.toString(), TASK_ID.toString(),
+                SimulationTaskStatus.RUNNING, 80, null, null))).isFalse();
+        assertThat(service.handleTaskResponse(responseMessage(TENANT_ID.toString(), TASK_ID.toString(),
+                SimulationTaskStatus.SUCCEEDED, 100, null, null))).isFalse();
+
+        ArgumentCaptor<TaskRow> updateCaptor = ArgumentCaptor.forClass(TaskRow.class);
+        verify(repository, times(2)).updateStatusMonotonic(updateCaptor.capture());
+        List<TaskRow> updates = updateCaptor.getAllValues();
+        assertThat(updates.get(0).status()).isEqualTo(SimulationTaskStatus.RUNNING);
+        assertThat(updates.get(0).progressPercent()).isEqualTo(80);
+        assertThat(updates.get(1).status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
+        assertThat(updates.get(1).progressPercent()).isEqualTo(100);
+
+        verifyNoInteractions(wsNotifier, violationStubService, storageService);
+    }
+
+    @Test
+    void handleTaskResponseIgnoresInvalidOrMismatchedMessages() {
+        assertThat(service.handleTaskResponse((SimTaskResponseMessage) null)).isFalse();
+        assertThat(service.handleTaskResponse((String) null)).isFalse();
+        assertThat(service.handleTaskResponse("   ")).isFalse();
+        assertThat(service.handleTaskResponse("{broken")).isFalse();
+        assertThat(service.handleTaskResponse(responseMessage(TENANT_ID.toString(), "not-a-uuid",
+                SimulationTaskStatus.RUNNING, 10, null, null))).isFalse();
+        verifyNoInteractions(repository);
+
+        when(repository.findTaskById(TASK_ID)).thenReturn(Optional.empty());
+        assertThat(service.handleTaskResponse(responseMessage(TENANT_ID.toString(), TASK_ID.toString(),
+                SimulationTaskStatus.RUNNING, 10, null, null))).isFalse();
+
+        when(repository.findTaskById(TASK_ID))
+                .thenReturn(Optional.of(taskRow(TENANT_ID, SimulationTaskStatus.RUNNING)));
+        assertThat(service.handleTaskResponse(responseMessage(OTHER_TENANT_ID.toString(), TASK_ID.toString(),
+                SimulationTaskStatus.SUCCEEDED, 100, null, null))).isFalse();
+
+        verify(repository, never()).updateStatusMonotonic(any());
+        verifyNoInteractions(wsNotifier, violationStubService, storageService);
+    }
+
+    @Test
+    void handleTaskResponseSkipsViolationStubWhenAlertStubDisabled() {
+        properties.setAlertStub(false);
+        when(repository.findTaskById(TASK_ID))
+                .thenReturn(Optional.of(taskRow(TENANT_ID, SimulationTaskStatus.RUNNING)));
+        when(repository.updateStatusMonotonic(any())).thenReturn(true);
+
+        assertThat(service.handleTaskResponse(responseMessage(TENANT_ID.toString(), TASK_ID.toString(),
+                SimulationTaskStatus.SUCCEEDED, 100, null, null))).isTrue();
+
+        ArgumentCaptor<TaskRow> updateCaptor = ArgumentCaptor.forClass(TaskRow.class);
+        verify(repository).updateStatusMonotonic(updateCaptor.capture());
+        verify(wsNotifier).notifyStatus(TENANT_ID.toString(), TASK_ID.toString(), SimulationTaskStatus.SUCCEEDED,
+                100, Instant.ofEpochMilli(updateCaptor.getValue().updatedTime()).toString(), null, "trace-abc");
+        verifyNoInteractions(storageService, violationStubService);
+    }
+
+    @Test
+    void handleTaskResponseSwallowsViolationStubReadFailure() {
+        when(repository.findTaskById(TASK_ID))
+                .thenReturn(Optional.of(taskRow(TENANT_ID, SimulationTaskStatus.RUNNING)));
+        when(repository.updateStatusMonotonic(any())).thenReturn(true);
+        when(storageService.readResultText(TASK_ID.toString()))
+                .thenThrow(CoreSimulationException.resultNotFound(TASK_ID));
+
+        assertThat(service.handleTaskResponse(responseMessage(TENANT_ID.toString(), TASK_ID.toString(),
+                SimulationTaskStatus.SUCCEEDED, 100, null, null))).isTrue();
+
+        verify(wsNotifier).notifyStatus(eq(TENANT_ID.toString()), eq(TASK_ID.toString()),
+                eq(SimulationTaskStatus.SUCCEEDED), eq(100), anyString(), isNull(), eq("trace-abc"));
+        verifyNoInteractions(violationStubService);
+    }
+
+    @Test
+    void handleTaskResponseKeepsExistingResultShaAndUpdatesSldDiagram() {
+        when(repository.findTaskById(TASK_ID)).thenReturn(Optional.of(
+                taskRowWithResult(TENANT_ID, SimulationTaskStatus.RUNNING, "existing-sha",
+                        "simulation/results/old/diagram-sld.svg")));
+        when(repository.updateStatusMonotonic(any())).thenReturn(true);
+        TaskResultReference reference = new TaskResultReference("simulation/results/new/result.json", null,
+                new DiagramReference(DiagramType.SLD, "simulation/results/new/diagram-sld.svg", null), null);
+        SimTaskResponseMessage message = responseMessage(TENANT_ID.toString(), TASK_ID.toString(),
+                SimulationTaskStatus.SUCCEEDED, 100, reference, null);
+
+        assertThat(service.handleTaskResponse(message)).isTrue();
+
+        ArgumentCaptor<TaskRow> updateCaptor = ArgumentCaptor.forClass(TaskRow.class);
+        verify(repository).updateStatusMonotonic(updateCaptor.capture());
+        TaskRow updated = updateCaptor.getValue();
+        assertThat(updated.resultObjectKey()).isEqualTo("simulation/results/new/result.json");
+        assertThat(updated.resultSha256()).isEqualTo("existing-sha");
+        assertThat(updated.diagramSldKey()).isEqualTo("simulation/results/new/diagram-sld.svg");
+        assertThat(updated.diagramNadKey()).isNull();
+        assertThat(updated.summaryJson()).contains("simulation/results/new/result.json");
+    }
+}

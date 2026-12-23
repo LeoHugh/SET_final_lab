@@ -22,7 +22,7 @@ public class RestAwareAuthenticationFailureHandler implements AuthenticationFail
 
     @Override
     public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response, AuthenticationException e) {
-        errorResponseHandler.handle(e, response);
+        errorResponseHandler.handle(e, request, response);
     }
 
 }

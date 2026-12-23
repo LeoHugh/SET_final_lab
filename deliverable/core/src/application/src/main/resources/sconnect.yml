@@ -2883,3 +2883,29 @@ iot-hub:
   max-uncompressed-entry-bytes: "${IOT_HUB_MAX_UNCOMPRESSED_ENTRY_BYTES:52428800}" # maximum uncompressed size in bytes for any single entry inside a solution template archive.
   max-archive-entry-count: "${IOT_HUB_MAX_ARCHIVE_ENTRY_COUNT:10000}" # maximum number of entries allowed inside a solution template archive.
   max-install-timeout-ms: "${IOT_HUB_MAX_INSTALL_TIMEOUT_MS:60000}" # upper clamp in milliseconds for the post-install wait declared in a solution template's solution.json. Prevents a malicious or misconfigured template from pinning an HTTP worker thread.
+
+# Simulation engine integration (Sprint 1 / 4.4.2)
+simulation:
+  # Sprint capability switches (contract §10.1)
+  custom-model-enabled: "${SC_SIM_CUSTOM_MODEL_ENABLED:false}"
+  adjustments-enabled: "${SC_SIM_ADJUSTMENTS_ENABLED:false}"
+  n1-enabled: "${SC_SIM_N1_ENABLED:false}"
+  diagram-enabled: "${SC_SIM_DIAGRAM_ENABLED:false}"
+  cancel-enabled: "${SC_SIM_CANCEL_ENABLED:false}"
+  timeout-enabled: "${SC_SIM_TIMEOUT_ENABLED:false}"
+  alert-stub: "${SC_SIM_ALERT_STUB:true}"
+  rate-limit-enabled: "${SC_SIM_RATE_LIMIT_ENABLED:false}"
+  # Concurrency & timeout baseline (RB-13)
+  max-concurrent: "${SC_SIM_MAX_CONCURRENT:2}"
+  queue-capacity: "${SC_SIM_QUEUE_CAPACITY:10}"
+  task-timeout-seconds: "${SC_SIM_TASK_TIMEOUT_SECONDS:60}"
+  # Runtime settings
+  internal-url: "${SC_SIM_INTERNAL_URL:http://simulation-service:28193}"
+  internal-token: "${SC_SIM_INTERNAL_TOKEN:}"
+  storage-dir: "${SC_SIM_STORAGE_DIR:/var/lib/sconnect/simulation}"
+  kafka:
+    enabled: "${SC_SIM_KAFKA_ENABLED:true}"
+    bootstrap-servers: "${SC_KAFKA_SERVERS:localhost:28154}"
+    request-topic: "${SC_SIM_KAFKA_REQUEST_TOPIC:sim.task.req}"
+    response-topic: "${SC_SIM_KAFKA_RESPONSE_TOPIC:sim.task.res}"
+    consumer-group: "${SC_SIM_KAFKA_CONSUMER_GROUP:core-simulation-result}"

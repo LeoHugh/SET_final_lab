@@ -571,6 +571,240 @@
         "first_seen": 1798034982.826627,
         "last_seen": 1798035311.8056784
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T14:31:12Z",
+      "role": "dev",
+      "label": "stage3-slice3-dev",
+      "branch": "feature/pbi-02-05-core-sim-api",
+      "changed_files": [
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/health/KluHealthIndicator.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/PowSyBlLoadFlowSolverTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-63abf457667273a3f9ef62ecc00e1321c7ced0278481360688b91aa6431bf7b5",
+        "model": "deepseek-flash",
+        "api_call_count": 28,
+        "input_tokens": 111623,
+        "output_tokens": 16698,
+        "cache_read_tokens": 2899584,
+        "reasoning_tokens": 12717,
+        "estimated_cost_usd": 0.035461002000000005,
+        "cost_status": "estimated",
+        "first_seen": 1798035853.0772102,
+        "last_seen": 1798036246.3250396
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T14:53:25Z",
+      "role": "dev",
+      "label": "stage3-slice3-dev-part2",
+      "branch": "feature/pbi-02-05-core-sim-api",
+      "changed_files": [
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/health/KluHealthIndicator.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/PowSyBlLoadFlowSolverTest.java",
+        "reports/sprint1/metrics.json",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/config/CoreSimulationProperties.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/model/CoreSimulationContracts.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/model/CoreSimulationException.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationParameterValidator.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-37fa84c504817f7c3694a5427973ac6824a2e0da8fae34289086b8f5929a3bef",
+        "model": "deepseek-flash",
+        "api_call_count": 28,
+        "input_tokens": 147049,
+        "output_tokens": 58362,
+        "cache_read_tokens": 3305600,
+        "reasoning_tokens": 40389,
+        "estimated_cost_usd": 0.06699135,
+        "cost_status": "estimated",
+        "first_seen": 1798036339.6338897,
+        "last_seen": 1798037563.8096108
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T15:09:07Z",
+      "role": "dev",
+      "label": "stage3-slice3-dev-part3",
+      "branch": "feature/pbi-02-05-core-sim-api",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/controller/plugin/ScWebSocketHandler.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/exception/SconnectErrorResponseHandler.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/service/security/auth/AuthExceptionHandler.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/service/security/auth/rest/RestAwareAuthenticationFailureHandler.java",
+        "deliverable/core/src/application/src/main/resources/sconnect.yml",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/health/KluHealthIndicator.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/PowSyBlLoadFlowSolverTest.java",
+        "reports/sprint1/metrics.json",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/config/CoreSimulationProperties.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/dao/SimulationRepository.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/kafka/CoreSimulationKafkaBridge.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/model/CoreSimulationContracts.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/model/CoreSimulationException.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/CoreSharedStorageService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationInternalClient.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationOrchestrationService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationParameterValidator.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationViolationStubService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationWsNotifier.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationController.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationExceptionHandler.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-bd2592d1c03a952ec0473ea476bdbb1d5a98a224a6a9af17f2eeff9de1a5a128",
+        "model": "deepseek-flash",
+        "api_call_count": 26,
+        "input_tokens": 99207,
+        "output_tokens": 69001,
+        "cache_read_tokens": 2186752,
+        "reasoning_tokens": 41290,
+        "estimated_cost_usd": 0.062841906,
+        "cost_status": "estimated",
+        "first_seen": 1798037675.5745277,
+        "last_seen": 1798038526.859551
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T15:22:02Z",
+      "role": "dev",
+      "label": "stage3-slice3-dev-part4",
+      "branch": "feature/pbi-02-05-core-sim-api",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/controller/plugin/ScWebSocketHandler.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/exception/SconnectErrorResponseHandler.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/service/security/auth/AuthExceptionHandler.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/service/security/auth/rest/RestAwareAuthenticationFailureHandler.java",
+        "deliverable/core/src/application/src/main/resources/sconnect.yml",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/health/KluHealthIndicator.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/PowSyBlLoadFlowSolverTest.java",
+        "reports/sprint1/metrics.json",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/config/CoreSimulationProperties.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/dao/SimulationRepository.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/kafka/CoreSimulationKafkaBridge.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/model/CoreSimulationContracts.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/model/CoreSimulationException.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/CoreSharedStorageService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationInternalClient.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationOrchestrationService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationParameterValidator.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationViolationStubService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationWsNotifier.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationController.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationExceptionHandler.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationOrchestrationServiceTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationParameterValidatorTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationViolationStubServiceTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-95368a85658be94dcca1f43f0f2dfe277ea3ec5a5126e3018c3330e1130ee611",
+        "model": "deepseek-flash",
+        "api_call_count": 28,
+        "input_tokens": 74563,
+        "output_tokens": 83104,
+        "cache_read_tokens": 2158976,
+        "reasoning_tokens": 56401,
+        "estimated_cost_usd": 0.06752377799999999,
+        "cost_status": "estimated",
+        "first_seen": 1798038715.0412219,
+        "last_seen": 1798039288.7064066
+      }
     }
   ]
 }
