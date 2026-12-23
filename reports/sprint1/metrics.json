@@ -144,6 +144,104 @@
         "first_seen": 1798023133.4354048,
         "last_seen": 1798023217.9871347
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T10:59:19Z",
+      "role": "tester-reg-a",
+      "label": "stage2-tester-reg-a",
+      "branch": "feature/sprint1-tdd-red",
+      "changed_files": [
+        "tests/qa-suite/regression-sconnect/run.sh",
+        "tests/qa-suite/regression-sconnect/test-cases-sprint1.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-d720e00a721198934471265dd01d8f9e9c904a5ea9551b5a482cc8698fa0aad4",
+        "model": "deepseek-flash",
+        "api_call_count": 16,
+        "input_tokens": 110210,
+        "output_tokens": 33432,
+        "cache_read_tokens": 1185920,
+        "reasoning_tokens": 13634,
+        "estimated_cost_usd": 0.040148460000000004,
+        "cost_status": "estimated",
+        "first_seen": 1798023350.4506865,
+        "last_seen": 1798023526.7835455
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T11:03:37Z",
+      "role": "tester-reg-a",
+      "label": "stage2-tester-reg-a-part2",
+      "branch": "feature/sprint1-tdd-red",
+      "changed_files": [
+        "reports/sprint1/metrics.json",
+        "tests/qa-suite/ec1/smoke.ps1",
+        "tests/qa-suite/ec1/smoke.sh",
+        "tests/qa-suite/regression-sconnect/README.md",
+        "tests/qa-suite/regression-sconnect/run.sh",
+        "tests/qa-suite/regression-sconnect/test-cases-sprint1.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-98ec5e3f5c1a98abab641cfc0cefb3d013b6b77c562a1b851feb0e5766ac2a82",
+        "model": "deepseek-flash",
+        "api_call_count": 15,
+        "input_tokens": 74886,
+        "output_tokens": 27803,
+        "cache_read_tokens": 946176,
+        "reasoning_tokens": 11080,
+        "estimated_cost_usd": 0.030753228,
+        "cost_status": "estimated",
+        "first_seen": 1798023636.4287567,
+        "last_seen": 1798023796.0857553
+      }
     }
   ]
 }
