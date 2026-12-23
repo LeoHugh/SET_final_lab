@@ -16,14 +16,23 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $guard = Join-Path $repo 'script\check\turn_guard.py'
 
 $py = $null
-foreach ($cand in @('python3', 'python')) {
-    $cmd = Get-Command $cand -ErrorAction SilentlyContinue
-    if ($cmd) {
-        & $cmd.Source --version *> $null
-        if ($LASTEXITCODE -eq 0) { $py = $cmd.Source; break }
+foreach ($cand in @('python', 'python3', 'py')) {
+    $cmds = @(Get-Command $cand -All -ErrorAction SilentlyContinue | Where-Object { $_.CommandType -eq 'Application' -and $_.Source -notmatch 'WindowsApps' })
+    foreach ($cmd in $cmds) {
+        $prevEap = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            & $cmd.Source --version *> $null
+            if ($LASTEXITCODE -eq 0) { $py = $cmd.Source; break }
+        } catch {
+            # ignore broken stubs
+        } finally {
+            $ErrorActionPreference = $prevEap
+        }
     }
+    if ($py) { break }
 }
-if (-not $py) { throw 'xcheck-turn: working python3/python not found on PATH' }
+if (-not $py) { throw 'xcheck-turn: working python/python3 not found on PATH' }
 
 $pyArgs = @($guard, '--role', $Role, '--sprint', $Sprint, '--label', $Label)
 if ($AllowMain) { $pyArgs += '--allow-main' }
