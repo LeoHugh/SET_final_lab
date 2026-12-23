@@ -1,9 +1,12 @@
 package com.sconnect.simulation.service;
 
+import com.powsybl.commons.datasource.ResourceDataSource;
+import com.powsybl.commons.datasource.ResourceSet;
+import com.powsybl.ieeecdf.converter.IeeeCdfImporter;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.NetworkFactory;
 import com.powsybl.iidm.serde.ExportOptions;
 import com.powsybl.iidm.serde.NetworkSerDe;
-import com.powsybl.ieeecdf.converter.IeeeCdfNetworkFactory;
 import com.sconnect.simulation.model.SimulationContracts.BuiltInCaseDescriptor;
 import org.springframework.stereotype.Service;
 
@@ -16,9 +19,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Properties;
 
 /**
- * Exports the built-in IEEE 14/30/118 cases as stable XIIDM snapshots and exposes topology metadata.
+ * Exports the built-in IEEE 14/30/118 cases from standard UW IEEE CDF archives via
+ * {@link IeeeCdfImporter} as stable XIIDM snapshots and exposes topology metadata.
  */
 @Service
 public class BuiltInCaseService {
@@ -30,13 +35,17 @@ public class BuiltInCaseService {
     private final Map<String, BuiltInCase> cases = new LinkedHashMap<>();
 
     public BuiltInCaseService() {
-        register(CASE_IEEE_14, "IEEE 14-bus test case", IeeeCdfNetworkFactory::create14);
-        register(CASE_IEEE_30, "IEEE 30-bus test case", IeeeCdfNetworkFactory::create30);
-        register(CASE_IEEE_118, "IEEE 118-bus test case", IeeeCdfNetworkFactory::create118);
+        register(CASE_IEEE_14, "IEEE 14-bus test case", "ieee14cdf.txt");
+        register(CASE_IEEE_30, "IEEE 30-bus test case", "ieee30cdf.txt");
+        register(CASE_IEEE_118, "IEEE 118-bus test case", "ieee118cdf.txt");
     }
 
-    private void register(String caseCode, String name, java.util.function.Supplier<Network> factory) {
-        Network network = factory.get();
+    private void register(String caseCode, String name, String cdfFilename) {
+        IeeeCdfImporter importer = new IeeeCdfImporter();
+        ResourceDataSource dataSource = new ResourceDataSource(
+                cdfFilename.replace(".txt", ""),
+                new ResourceSet("/ieee", cdfFilename));
+        Network network = importer.importData(dataSource, NetworkFactory.findDefault(), new Properties());
         byte[] xiidmBytes = exportXiidm(network);
         String sha256 = sha256Hex(xiidmBytes);
         BuiltInCaseDescriptor descriptor = new BuiltInCaseDescriptor(

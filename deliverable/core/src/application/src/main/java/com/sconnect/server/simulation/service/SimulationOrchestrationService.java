@@ -236,6 +236,9 @@ public class SimulationOrchestrationService {
     }
 
     public CancelResponse cancelTask(UUID tenantId, UUID taskId) {
+        if (!properties.isCancelEnabled()) {
+            throw CoreSimulationException.featureNotAvailable("cancelEnabled");
+        }
         TaskRow task = requireTask(tenantId, taskId);
         log.debug("Cancel requested for task {} in status {}", task.id(), task.status());
         throw CoreSimulationException.featureNotAvailable("cancelEnabled");
@@ -258,6 +261,9 @@ public class SimulationOrchestrationService {
     }
 
     public byte[] getTaskDiagram(UUID tenantId, UUID taskId) {
+        if (!properties.isDiagramEnabled()) {
+            throw CoreSimulationException.featureNotAvailable("diagramEnabled");
+        }
         TaskRow task = requireTask(tenantId, taskId);
         log.debug("Diagram requested for task {} in status {}", task.id(), task.status());
         throw CoreSimulationException.featureNotAvailable("diagramEnabled");
