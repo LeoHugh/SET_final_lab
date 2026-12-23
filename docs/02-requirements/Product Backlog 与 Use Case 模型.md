@@ -1,6 +1,6 @@
 # Product Backlog 与 Use Case 模型
 
-> **文档位置**：`docs/02-requirements/Product_Backlog与Use_Case模型.md`（Sprint 0）
+> **文档位置**：`docs/02-requirements/Product Backlog 与 Use Case 模型.md`（Sprint 0）
 > **版本基线**：SConnect `4.4.1-SNAPSHOT` → 目标交付版本 `4.4.4`（共 3 个 Sprint）
 > **技术基线**：SConnect（JDK 25 / Spring Boot 3.5.15 / Vue 3.5.41 / Kafka / PostgreSQL） + LF Energy PowSyBl（`powsybl-core` + `powsybl-open-loadflow` + `powsybl-diagram`）
 > **当前状态**：Sprint 0 需求基线定稿；作为后续 Sprint 1–3 迭代拆分、TDD 用例生成与需求追溯的唯一输入基准。

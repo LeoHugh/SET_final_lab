@@ -24,6 +24,9 @@ jobs:
       - name: EC1 smoke skeleton (IEEE fixtures)
         run: bash tests/qa-suite/ec1/smoke.sh --fixtures-only
 
+      - name: Check simulation contracts (OpenAPI, AsyncAPI, flags, fixtures)
+        run: bash script/check/contracts.sh
+
   powershell:
     runs-on: windows-latest
     steps:

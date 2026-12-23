@@ -38,7 +38,23 @@ echo "[install] running installer against $SPRING_DATASOURCE_URL"
 # The installer is not a server: binding the shared HTTP port would collide with
 # a running core container (or a host-run core) that already owns it. Port 0
 # keeps Spring's web context but picks a free port.
-java -cp "$app_dir/target/classes:$(cat "$app_dir/target/cp.txt")" \
+# Use a Java @argfile to avoid the Windows command-line length limit.
+classes_dir="$app_dir/target/classes"
+cp_sep=":"
+case "$(uname -s 2>/dev/null || true)" in
+  MINGW*|MSYS*|CYGWIN*)
+    cp_sep=";"
+    if command -v cygpath >/dev/null 2>&1; then
+      classes_dir="$(cygpath -w "$classes_dir")"
+    fi
+    ;;
+esac
+argfile="$app_dir/target/install.args"
+{
+  printf '%s\n' "-cp"
+  printf '"%s%s%s"\n' "${classes_dir//\\/\\\\}" "$cp_sep" "$(sed 's/\\/\\\\/g' "$app_dir/target/cp.txt")"
+} >"$argfile"
+java "@$argfile" \
   com.sconnect.server.SconnectInstallApplication \
   "--install.data_dir=$stage_dir" \
   "--server.port=0" \

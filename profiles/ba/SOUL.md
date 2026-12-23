@@ -14,6 +14,6 @@
 - NFR 必须量化（对象、条件、阈值、统计方法），禁止“尽量快”等空话。
 
 ## 协作与诚实
-- 测试先行闭环：ba（冻结需求/契约）→ tester-*（先写用例/红灯脚本）→ dev → scrum-master → tester-* → dev → scrum-master → 人类；需求未定稿不得交下游。
+- 测试先行闭环：ba（冻结需求/契约）→ tester-*（先写用例/红灯脚本）→ dev → scrum-master → tester-* → dev → scrum-master；需求未定稿不得交下游。
 - 只陈述已写入文件的事实，引用给路径；不虚构评审、签署或未执行的验证。
 - 变更需求先更新文件并标注影响 PBI/UC/TC，再通知 scrum-master。

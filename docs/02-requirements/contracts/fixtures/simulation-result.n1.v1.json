@@ -1,0 +1,71 @@
+{
+  "schemaVersion": "1.0",
+  "taskId": "3c8d8d44-0d4e-4f7f-9d8e-9c0a1b2c3d4e",
+  "taskType": "N1_SECURITY_ANALYSIS",
+  "modelId": "8f1d6e2a-3a2b-4c5d-8e9f-0a1b2c3d4e5f",
+  "modelSha256": "e76397b74f6bb358bc80a6071b83265d62939c70be237a57138e6d1beded3963",
+  "generatedAt": "2026-12-22T08:05:00Z",
+  "engine": {
+    "powsyblVersion": "7.5.0",
+    "solverName": "open-loadflow",
+    "solverVersion": "3.0.2",
+    "jvmVersion": "25"
+  },
+  "loadFlow": {
+    "mode": "AC",
+    "converged": true,
+    "iterationCount": 4,
+    "summary": {
+      "totalGenerationMw": 300.951635,
+      "totalLoadMw": 283.4,
+      "totalLossMw": 17.551635,
+      "busCount": 30,
+      "branchCount": 41
+    },
+    "buses": [],
+    "branches": []
+  },
+  "securityAnalysis": {
+    "mode": "AC",
+    "baseCase": {
+      "converged": true,
+      "iterationCount": 4
+    },
+    "summary": {
+      "contingencyCount": 1,
+      "convergedCount": 1,
+      "nonConvergedCount": 0,
+      "islandedCount": 0,
+      "skippedCount": 0,
+      "violationCount": 1,
+      "maxLoadingPercent": 105.2,
+      "minVoltagePu": 0.93
+    },
+    "contingencies": [
+      {
+        "contingencyId": "C-001",
+        "elementId": "line-1-2",
+        "elementType": "BRANCH",
+        "status": "CONVERGED",
+        "iterationCount": 3,
+        "violationCount": 1,
+        "violationIds": ["CONTINGENCY:C-001:BRANCH_OVERLOAD:line-2-3"]
+      }
+    ]
+  },
+  "violations": [
+    {
+      "violationId": "CONTINGENCY:C-001:BRANCH_OVERLOAD:line-2-3",
+      "phase": "CONTINGENCY",
+      "contingencyId": "C-001",
+      "type": "BRANCH_OVERLOAD",
+      "elementId": "line-2-3",
+      "elementName": "Line 2-3",
+      "value": 105.2,
+      "limit": 100.0,
+      "unit": "%",
+      "severity": "MAJOR"
+    }
+  ],
+  "diagram": null
+}

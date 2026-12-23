@@ -6,6 +6,7 @@ node_modules/
 .pnpm-store/
 *.log
 !reports/sprint0/agent-exp-logs/*.log
+!reports/sprint0/smoke-4.4.1-docker.log
 .env
 .idea/
 .vscode/

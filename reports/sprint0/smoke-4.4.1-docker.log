@@ -1,0 +1,154 @@
+=== edge container tail log ===
+$ docker logs --tail 30 sconnect-edge-1
+exit=0
+	at org.springframework.data.repository.core.support.RepositoryMethodInvoker.doInvoke(RepositoryMethodInvoker.java:170) ~[spring-data-commons-3.5.12.jar!/:3.5.12]
+	at org.springframework.data.repository.core.support.RepositoryMethodInvoker.invoke(RepositoryMethodInvoker.java:158) ~[spring-data-commons-3.5.12.jar!/:3.5.12]
+	at org.springframework.data.repository.core.support.RepositoryComposition$RepositoryFragments.invoke(RepositoryComposition.java:515) ~[spring-data-commons-3.5.12.jar!/:3.5.12]
+	at org.springframework.data.repository.core.support.RepositoryComposition.invoke(RepositoryComposition.java:284) ~[spring-data-commons-3.5.12.jar!/:3.5.12]
+	at org.springframework.data.repository.core.support.RepositoryFactorySupport$ImplementationMethodExecutionInterceptor.invoke(RepositoryFactorySupport.java:720) ~[spring-data-commons-3.5.12.jar!/:3.5.12]
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:184) ~[spring-aop-6.2.19.jar!/:6.2.19]
+	at org.springframework.data.repository.core.support.QueryExecutorMethodInterceptor.doInvoke(QueryExecutorMethodInterceptor.java:174) ~[spring-data-commons-3.5.12.jar!/:3.5.12]
+	at org.springframework.data.repository.core.support.QueryExecutorMethodInterceptor.invoke(QueryExecutorMethodInterceptor.java:149) ~[spring-data-commons-3.5.12.jar!/:3.5.12]
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:184) ~[spring-aop-6.2.19.jar!/:6.2.19]
+	at org.springframework.data.projection.DefaultMethodInvokingMethodInterceptor.invoke(DefaultMethodInvokingMethodInterceptor.java:69) ~[spring-data-commons-3.5.12.jar!/:3.5.12]
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:184) ~[spring-aop-6.2.19.jar!/:6.2.19]
+	at org.springframework.transaction.interceptor.TransactionAspectSupport.invokeWithinTransaction(TransactionAspectSupport.java:380) ~[spring-tx-6.2.19.jar!/:6.2.19]
+	at org.springframework.transaction.interceptor.TransactionInterceptor.invoke(TransactionInterceptor.java:119) ~[spring-tx-6.2.19.jar!/:6.2.19]
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:184) ~[spring-aop-6.2.19.jar!/:6.2.19]
+	at org.springframework.dao.support.PersistenceExceptionTranslationInterceptor.invoke(PersistenceExceptionTranslationInterceptor.java:138) ~[spring-tx-6.2.19.jar!/:6.2.19]
+	... 122 common frames omitted
+Caused by: org.postgresql.util.PSQLException: ERROR: relation "queue" does not exist
+  Position: 246
+	at org.postgresql.core.v3.QueryExecutorImpl.receiveErrorResponse(QueryExecutorImpl.java:2993) ~[postgresql-42.7.14.jar!/:42.7.14]
+	at org.postgresql.core.v3.QueryExecutorImpl.processResults(QueryExecutorImpl.java:2656) ~[postgresql-42.7.14.jar!/:42.7.14]
+	at org.postgresql.core.v3.QueryExecutorImpl.execute(QueryExecutorImpl.java:446) ~[postgresql-42.7.14.jar!/:42.7.14]
+	at org.postgresql.jdbc.PgStatement.executeInternal(PgStatement.java:533) ~[postgresql-42.7.14.jar!/:42.7.14]
+	at org.postgresql.jdbc.PgStatement.execute(PgStatement.java:449) ~[postgresql-42.7.14.jar!/:42.7.14]
+	at org.postgresql.jdbc.PgPreparedStatement.executeWithFlags(PgPreparedStatement.java:197) ~[postgresql-42.7.14.jar!/:42.7.14]
+	at org.postgresql.jdbc.PgPreparedStatement.executeQuery(PgPreparedStatement.java:140) ~[postgresql-42.7.14.jar!/:42.7.14]
+	at com.zaxxer.hikari.pool.ProxyPreparedStatement.executeQuery(ProxyPreparedStatement.java:52) ~[HikariCP-6.3.3.jar!/:na]
+	at com.zaxxer.hikari.pool.HikariProxyPreparedStatement.executeQuery(HikariProxyPreparedStatement.java) ~[HikariCP-6.3.3.jar!/:na]
+	at org.hibernate.sql.results.jdbc.internal.DeferredResultSetAccess.executeQuery(DeferredResultSetAccess.java:251) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	... 155 common frames omitted
+
+
+=== first-run setup complete ===
+$ C:\Program Files\Git\bin\bash.exe -lc . script/_deploy-common.sh && load_config && use_profile containers && ensure_setup_complete
+exit=0
+[sconnect] completing first-run setup (admin@sconnect.org, loadDemo=true)
+[sconnect] setup complete
+
+=== xcontainers smoke ===
+$ C:\Program Files\Git\bin\bash.exe script/xcontainers.sh smoke
+exit=0
+[xcontainers] ok   core health
+[xcontainers] ok   http transport health
+[xcontainers] ok   web console front door
+[xcontainers] ok   swagger ui
+[xcontainers] smoke passed
+
+=== EC1 smoke full mode ===
+$ C:\Program Files\Git\bin\bash.exe tests/qa-suite/ec1/smoke.sh
+exit=0
+== IEEE fixtures (RB-17)
+  [ok]   manifest.json present
+  [ok]   ieee14cdf.txt present
+  [ok]   ieee30cdf.txt present
+  [ok]   ieee118cdf.txt present
+  [ok]   ieee14-ac-baseline.json present
+  [ok]   ieee14-dc-baseline.json present
+  [ok]   ieee30-ac-baseline.json present
+  [ok]   ieee30-dc-baseline.json present
+  [ok]   ieee118-ac-baseline.json present
+  [ok]   ieee118-dc-baseline.json present
+== core health
+  [ok]   core health endpoint
+== login
+  [ok]   tenant login (tenant@sconnect.org)
+== webconsole
+  [ok]   webconsole reachable (http://localhost:28200)
+== simulation role entry (Sprint 1 PBI-06)
+  [skip] simulation role entry check pending simulation-service API freeze
+== IEEE 14 load flow (Sprint 1 PBI-06)
+  [skip] IEEE 14 load flow check pending simulation-service API freeze
+
+ec1-smoke: all active checks passed
+
+=== 4.4.1 HTTP telemetry smoke ===
+$ python -c 
+import os, json, time, urllib.request
+core = "http://localhost:28280"
+http_t = "http://localhost:28281"
+user = os.environ.get("EC1_TENANT_USER", "tenant@sconnect.org")
+pwd = os.environ.get("EC1_TENANT_PASSWORD", "tenant")
+
+def req(url, data=None, token=None):
+    headers = {"Content-Type": "application/json"}
+    if token: headers["X-Authorization"] = f"Bearer {token}"
+    body = json.dumps(data).encode() if data is not None else None
+    r = urllib.request.Request(url, data=body, headers=headers)
+    with urllib.request.urlopen(r, timeout=15) as resp:
+        txt = resp.read().decode()
+        return resp.status, (json.loads(txt) if txt.strip() else {})
+
+st, login = req(f"{core}/api/auth/login", {"username": user, "password": pwd})
+tok = login["token"]
+print(f"[ok] login HTTP {st} as {user}")
+
+try:
+    st, dev = req(f"{core}/api/device", {"name": "sprint0-smoke-device", "type": "default"}, tok)
+except Exception:
+    st, dev = req(f"{core}/api/tenant/devices?deviceName=sprint0-smoke-device", None, tok)
+dev_id = dev["id"]["id"]
+print(f"[ok] device ready: {dev_id}")
+
+st, cred = req(f"{core}/api/device/{dev_id}/credentials", None, tok)
+access_token = cred["credentialsId"]
+print("[ok] device credentials fetched")
+
+st, _ = req(f"{http_t}/api/v1/{access_token}/telemetry", {"temperature": 42})
+print(f"[ok] HTTP transport telemetry POST HTTP {st}")
+
+val = None
+for _ in range(15):
+    time.sleep(1)
+    st, ts = req(f"{core}/api/plugins/telemetry/DEVICE/{dev_id}/values/timeseries?keys=temperature", None, tok)
+    arr = ts.get("temperature") or []
+    if arr and str(arr[0].get("value")) == "42":
+        val = arr[0]["value"]
+        break
+assert val is not None, f"timeseries readback failed: {ts}"
+print(f"[ok] timeseries read back from core: temperature={val}")
+
+exit=0
+[ok] login HTTP 200 as tenant@sconnect.org
+[ok] device ready: 8120d320-feaf-11f1-a48b-b3ee73288c39
+[ok] device credentials fetched
+[ok] HTTP transport telemetry POST HTTP 200
+[ok] timeseries read back from core: temperature=42
+
+=== xcontainers status ===
+$ C:\Program Files\Git\bin\bash.exe script/xcontainers.sh status
+exit=0
+SERVICE                STATUS                    PORTS
+cassandra              Up 32 minutes (healthy)   0.0.0.0:28253->9042/tcp, [::]:28253->9042/tcp
+core                   Up 2 minutes (healthy)    0.0.0.0:28280->28280/tcp, [::]:28280->28280/tcp
+integration-executor   Up 2 minutes              0.0.0.0:28291->28291/tcp, [::]:28291->28291/tcp
+kafka-1                Up 32 minutes             0.0.0.0:28254->9092/tcp, [::]:28254->9092/tcp
+kafka-2                Up 32 minutes             0.0.0.0:28255->9093/tcp, [::]:28255->9093/tcp
+kafka-3                Up 32 minutes             0.0.0.0:28256->9094/tcp, [::]:28256->9094/tcp
+mailpit                Up 32 minutes (healthy)   0.0.0.0:28257->1025/tcp, [::]:28257->1025/tcp, 0.0.0.0:28258->8025/tcp, [::]:28258->8025/tcp
+postgres               Up 32 minutes (healthy)   0.0.0.0:28250->5432/tcp, [::]:28250->5432/tcp
+redis                  Up 32 minutes (healthy)   0.0.0.0:28251->6379/tcp, [::]:28251->6379/tcp
+report                 Up 2 minutes              0.0.0.0:28292->28292/tcp, [::]:28292->28292/tcp
+swagger-ui             Up 2 minutes              0.0.0.0:28288->8080/tcp, [::]:28288->8080/tcp
+transport-coap         Up 2 minutes              0.0.0.0:5683->5683/udp, [::]:5683->5683/udp, 0.0.0.0:28284->28284/tcp, [::]:28284->28284/tcp
+transport-http         Up 2 minutes              0.0.0.0:28281->28281/tcp, [::]:28281->28281/tcp
+transport-lwm2m        Up 2 minutes              0.0.0.0:5685-5686->5685-5686/udp, [::]:5685-5686->5685-5686/udp, 0.0.0.0:28285->28285/tcp, [::]:28285->28285/tcp
+transport-mqtt-1       Up 2 minutes              0.0.0.0:28260->28260/tcp, [::]:28260->28260/tcp, 0.0.0.0:28282->28282/tcp, [::]:28282->28282/tcp
+transport-mqtt-2       Up 2 minutes              0.0.0.0:28261->28261/tcp, [::]:28261->28261/tcp, 0.0.0.0:28287->28287/tcp, [::]:28287->28287/tcp
+transport-snmp         Up 2 minutes              0.0.0.0:1161->1161/udp, [::]:1161->1161/udp, 0.0.0.0:28286->28286/tcp, [::]:28286->28286/tcp
+webconsole             Up 55 seconds             0.0.0.0:28200->80/tcp, [::]:28200->80/tcp
+zookeeper              Up 32 minutes (healthy)   0.0.0.0:28252->2181/tcp, [::]:28252->2181/tcp
+[xcontainers] mode file says: 
+

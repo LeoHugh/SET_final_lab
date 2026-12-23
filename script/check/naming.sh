@@ -20,10 +20,9 @@ echo "Checking forbidden names in deliverable/ and script/ ..."
 #
 # The parity test suite (`script/test/parity-*`, `test_parity.py`) and its README are
 # excluded: comparing against the upstream release means naming it and its identifiers.
-find deliverable script -type f \
-  ! -path '*/node_modules/*' \
-  ! -path '*/dist/*' \
-  ! -path '*/target/*' \
+find deliverable script \
+  \( -path '*/node_modules' -o -path '*/.pnpm-store' -o -path '*/dist' -o -path '*/target' \) -prune -o \
+  -type f \
   ! -path 'script/deploy/logs/*' \
   ! -path 'script/deploy/pids/*' \
   ! -path 'script/check/naming.sh' \

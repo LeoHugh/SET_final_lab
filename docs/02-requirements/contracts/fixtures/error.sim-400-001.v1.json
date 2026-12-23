@@ -1,0 +1,13 @@
+{
+  "status": 400,
+  "message": "Invalid load flow parameter: maxIterations must be in [1,1000]",
+  "errorCode": 30,
+  "timestamp": 1797926400000,
+  "simulationErrorCode": "SIM-400-001",
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "details": {
+    "field": "maxIterations",
+    "rejectedValue": 0,
+    "expected": "[1,1000]"
+  }
+}

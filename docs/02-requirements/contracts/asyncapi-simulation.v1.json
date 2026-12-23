@@ -1,0 +1,209 @@
+{
+  "asyncapi": "2.6.0",
+  "info": {
+    "title": "SConnect Power Grid Simulation Async API",
+    "version": "1.0.0",
+    "description": "Frozen v1.0 Kafka, WebSocket, and RuleEngine event contract derived from docs/02-requirements/团队共享术语与接口契约基线.md (§6.7-§6.9, §10.3) and RB-19."
+  },
+  "defaultContentType": "application/json",
+  "channels": {
+    "sim.task.req": {
+      "description": "core -> simulation-service asynchronous simulation request topic (Kafka Key = taskId, consumer group = simulation-service, max message < 1MB)",
+      "publish": {
+        "operationId": "publishSimTaskRequest",
+        "message": { "$ref": "#/components/messages/SimTaskRequestMessage" }
+      }
+    },
+    "sim.task.res": {
+      "description": "simulation-service -> core status/terminal result event topic (Kafka Key = taskId, consumer group = core-simulation-result, status != PENDING)",
+      "subscribe": {
+        "operationId": "consumeSimTaskResponse",
+        "message": { "$ref": "#/components/messages/SimTaskResponseMessage" }
+      }
+    },
+    "/api/ws#SIMULATION_TASK_STATUS": {
+      "description": "Existing SConnect WebSocket push channel for task progress acceleration (REST GET /api/simulation/tasks/{id} remains single source of truth; RB-19)",
+      "subscribe": {
+        "operationId": "receiveSimulationTaskStatusEvent",
+        "message": { "$ref": "#/components/messages/SimulationTaskStatusEvent" }
+      }
+    },
+    "internal.ruleengine.simulation-violation": {
+      "description": "Violation event emitted by core to RuleEngine (Sprint 1: structured log / test capturer when SC_SIM_ALERT_STUB=true; Sprint 2+: real platform alarm)",
+      "publish": {
+        "operationId": "emitSimulationViolationEvent",
+        "message": { "$ref": "#/components/messages/SimulationViolationEvent" }
+      }
+    }
+  },
+  "components": {
+    "messages": {
+      "SimTaskRequestMessage": {
+        "name": "SimTaskRequestMessage",
+        "contentType": "application/json",
+        "headers": {
+          "type": "object",
+          "properties": {
+            "x-sc-schema-version": { "type": "string", "enum": ["1.0"] },
+            "x-sc-message-id": { "type": "string", "format": "uuid" },
+            "x-sc-task-id": { "type": "string", "format": "uuid" },
+            "x-sc-tenant-id": { "type": "string", "format": "uuid" },
+            "x-sc-trace-id": { "type": "string" }
+          }
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "schemaVersion",
+            "messageId",
+            "taskId",
+            "tenantId",
+            "requestedBy",
+            "traceId",
+            "attempt",
+            "createdAt",
+            "taskType",
+            "model",
+            "parameters"
+          ],
+          "properties": {
+            "schemaVersion": { "type": "string", "enum": ["1.0"] },
+            "messageId": { "type": "string", "format": "uuid" },
+            "taskId": { "type": "string", "format": "uuid" },
+            "tenantId": { "type": "string", "format": "uuid" },
+            "requestedBy": { "type": "string", "format": "uuid" },
+            "traceId": { "type": "string" },
+            "attempt": { "type": "integer", "minimum": 1 },
+            "createdAt": { "type": "string", "format": "date-time" },
+            "taskType": { "type": "string", "enum": ["LOAD_FLOW", "N1_SECURITY_ANALYSIS"] },
+            "model": {
+              "type": "object",
+              "required": ["modelId", "sourceType", "format", "builtInCase", "objectKey", "sha256", "sizeBytes"],
+              "properties": {
+                "modelId": { "type": "string", "format": "uuid" },
+                "sourceType": { "type": "string", "enum": ["BUILT_IN", "UPLOAD"] },
+                "format": { "type": "string", "enum": ["XIIDM", "IEEE_CDF", "MATPOWER"] },
+                "builtInCase": { "type": ["string", "null"], "enum": ["IEEE_14", "IEEE_30", "IEEE_118", null] },
+                "objectKey": { "type": "string", "minLength": 1 },
+                "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+                "sizeBytes": { "type": "integer", "minimum": 1, "maximum": 20971520 }
+              }
+            },
+            "parameters": { "type": "object" }
+          }
+        }
+      },
+      "SimTaskResponseMessage": {
+        "name": "SimTaskResponseMessage",
+        "contentType": "application/json",
+        "payload": {
+          "type": "object",
+          "required": [
+            "schemaVersion",
+            "messageId",
+            "taskId",
+            "tenantId",
+            "traceId",
+            "attempt",
+            "status",
+            "progressPercent",
+            "emittedAt",
+            "startedAt",
+            "finishedAt",
+            "durationMs",
+            "engine",
+            "result",
+            "error"
+          ],
+          "properties": {
+            "schemaVersion": { "type": "string", "enum": ["1.0"] },
+            "messageId": { "type": "string", "format": "uuid" },
+            "taskId": { "type": "string", "format": "uuid" },
+            "tenantId": { "type": "string", "format": "uuid" },
+            "traceId": { "type": "string" },
+            "attempt": { "type": "integer", "minimum": 1 },
+            "status": { "type": "string", "enum": ["RUNNING", "SUCCEEDED", "FAILED", "TIMEOUT", "CANCELLED"] },
+            "progressPercent": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "emittedAt": { "type": "string", "format": "date-time" },
+            "startedAt": { "type": ["string", "null"] },
+            "finishedAt": { "type": ["string", "null"] },
+            "durationMs": { "type": ["integer", "null"], "minimum": 0 },
+            "engine": {
+              "type": "object",
+              "required": ["powsyblVersion", "solverName", "solverVersion", "jvmVersion"],
+              "properties": {
+                "powsyblVersion": { "type": "string" },
+                "solverName": { "type": "string" },
+                "solverVersion": { "type": "string" },
+                "jvmVersion": { "type": "string" }
+              }
+            },
+            "result": { "type": ["object", "null"] },
+            "error": { "type": ["object", "null"] }
+          }
+        }
+      },
+      "SimulationTaskStatusEvent": {
+        "name": "SimulationTaskStatusEvent",
+        "contentType": "application/json",
+        "payload": {
+          "type": "object",
+          "required": ["eventType", "taskId", "tenantId", "status", "progressPercent", "updatedAt", "errorCode", "traceId"],
+          "properties": {
+            "eventType": { "type": "string", "enum": ["SIMULATION_TASK_STATUS"] },
+            "taskId": { "type": "string", "format": "uuid" },
+            "tenantId": { "type": "string", "format": "uuid" },
+            "status": { "type": "string", "enum": ["PENDING", "RUNNING", "SUCCEEDED", "FAILED", "TIMEOUT", "CANCELLED"] },
+            "progressPercent": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "updatedAt": { "type": "string", "format": "date-time" },
+            "errorCode": { "type": ["string", "null"] },
+            "traceId": { "type": "string" }
+          }
+        }
+      },
+      "SimulationViolationEvent": {
+        "name": "SimulationViolationEvent",
+        "contentType": "application/json",
+        "payload": {
+          "type": "object",
+          "required": [
+            "eventId",
+            "eventType",
+            "tenantId",
+            "taskId",
+            "modelId",
+            "occurredAt",
+            "severity",
+            "violationType",
+            "phase",
+            "contingencyId",
+            "elementId",
+            "elementName",
+            "value",
+            "limit",
+            "unit",
+            "message"
+          ],
+          "properties": {
+            "eventId": { "type": "string", "format": "uuid" },
+            "eventType": { "type": "string", "enum": ["SIMULATION_VIOLATION"] },
+            "tenantId": { "type": "string", "format": "uuid" },
+            "taskId": { "type": "string", "format": "uuid" },
+            "modelId": { "type": "string", "format": "uuid" },
+            "occurredAt": { "type": "string", "format": "date-time" },
+            "severity": { "type": "string", "enum": ["CRITICAL", "MAJOR", "MINOR", "WARNING", "INDETERMINATE"] },
+            "violationType": { "type": "string", "enum": ["BUS_UNDER_VOLTAGE", "BUS_OVER_VOLTAGE", "BRANCH_OVERLOAD"] },
+            "phase": { "type": "string", "enum": ["BASE_CASE", "CONTINGENCY"] },
+            "contingencyId": { "type": ["string", "null"] },
+            "elementId": { "type": "string" },
+            "elementName": { "type": ["string", "null"] },
+            "value": { "type": "number" },
+            "limit": { "type": "number" },
+            "unit": { "type": "string", "enum": ["p.u.", "%"] },
+            "message": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,851 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "SConnect Power Grid Simulation API",
+    "version": "1.0.0",
+    "description": "Frozen v1.0 REST contract derived from docs/02-requirements/团队共享术语与接口契约基线.md. User endpoints (/api/simulation/**) are served by core with JWT + tenant RBAC; internal endpoints (/internal/simulation/v1/**) are served by simulation-service on the internal Docker network only."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:28280",
+      "description": "SConnect containers demo core"
+    },
+    {
+      "url": "http://localhost:28180",
+      "description": "SConnect local dev core"
+    }
+  ],
+  "security": [
+    {
+      "BearerAuth": []
+    }
+  ],
+  "paths": {
+    "/api/simulation/models/built-in": {
+      "get": {
+        "operationId": "listBuiltInCases",
+        "summary": "List built-in IEEE test cases",
+        "x-allowed-roles": ["SIMULATION_ENGINEER", "TENANT_ADMIN", "SYS_ADMIN"],
+        "responses": {
+          "200": {
+            "description": "Built-in IEEE cases",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/BuiltInCaseDescriptor" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SimulationError" },
+          "403": { "$ref": "#/components/responses/SimulationError" }
+        }
+      }
+    },
+    "/api/simulation/models/built-in/{caseCode}/instantiate": {
+      "post": {
+        "operationId": "instantiateBuiltInCase",
+        "summary": "Instantiate a built-in IEEE case as a tenant model snapshot",
+        "x-allowed-roles": ["SIMULATION_ENGINEER"],
+        "parameters": [
+          {
+            "name": "caseCode",
+            "in": "path",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/BuiltInCase" }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created model snapshot",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GridModelResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SimulationError" },
+          "403": { "$ref": "#/components/responses/SimulationError" },
+          "404": { "$ref": "#/components/responses/SimulationError" },
+          "501": { "$ref": "#/components/responses/SimulationError" }
+        }
+      }
+    },
+    "/api/simulation/models": {
+      "post": {
+        "operationId": "uploadGridModel",
+        "summary": "Upload custom grid model (XIIDM, IEEE_CDF, MATPOWER); Sprint 2+",
+        "x-allowed-roles": ["SIMULATION_ENGINEER"],
+        "x-feature-flag": "SC_SIM_CUSTOM_MODEL_ENABLED",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file"],
+                "properties": {
+                  "file": { "type": "string", "format": "binary" },
+                  "name": { "type": "string", "minLength": 1, "maxLength": 128 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Uploaded model metadata",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GridModelResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/SimulationError" },
+          "401": { "$ref": "#/components/responses/SimulationError" },
+          "403": { "$ref": "#/components/responses/SimulationError" },
+          "501": { "$ref": "#/components/responses/SimulationError" }
+        }
+      },
+      "get": {
+        "operationId": "listGridModels",
+        "summary": "Page grid models for current tenant",
+        "x-allowed-roles": ["SIMULATION_ENGINEER", "TENANT_ADMIN", "SYS_ADMIN"],
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 0, "default": 0 } },
+          { "name": "size", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } },
+          { "name": "sourceType", "in": "query", "schema": { "$ref": "#/components/schemas/ModelSourceType" } },
+          { "name": "format", "in": "query", "schema": { "$ref": "#/components/schemas/ModelFormat" } },
+          { "name": "includeDeleted", "in": "query", "schema": { "type": "boolean", "default": false } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paged grid models",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GridModelPageResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/SimulationError" },
+          "403": { "$ref": "#/components/responses/SimulationError" }
+        }
+      }
+    },
+    "/api/simulation/models/{modelId}": {
+      "get": {
+        "operationId": "getGridModel",
+        "summary": "Get grid model details",
+        "x-allowed-roles": ["SIMULATION_ENGINEER", "TENANT_ADMIN", "SYS_ADMIN"],
+        "parameters": [
+          { "name": "modelId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Grid model metadata",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GridModelResponse" }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/SimulationError" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteGridModel",
+        "summary": "Soft-delete grid model (deleted=true)",
+        "x-allowed-roles": ["SIMULATION_ENGINEER"],
+        "parameters": [
+          { "name": "modelId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "204": { "description": "Soft-deleted" },
+          "403": { "$ref": "#/components/responses/SimulationError" },
+          "404": { "$ref": "#/components/responses/SimulationError" }
+        }
+      }
+    },
+    "/api/simulation/tasks": {
+      "post": {
+        "operationId": "createSimulationTask",
+        "summary": "Submit an asynchronous simulation task",
+        "x-allowed-roles": ["SIMULATION_ENGINEER"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SimulationTaskCreateRequest" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Task accepted in PENDING state",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SimulationTaskResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/SimulationError" },
+          "401": { "$ref": "#/components/responses/SimulationError" },
+          "403": { "$ref": "#/components/responses/SimulationError" },
+          "404": { "$ref": "#/components/responses/SimulationError" },
+          "429": { "$ref": "#/components/responses/SimulationError" },
+          "501": { "$ref": "#/components/responses/SimulationError" },
+          "503": { "$ref": "#/components/responses/SimulationError" }
+        }
+      },
+      "get": {
+        "operationId": "listSimulationTasks",
+        "summary": "Page simulation tasks",
+        "x-allowed-roles": ["SIMULATION_ENGINEER", "TENANT_ADMIN", "SYS_ADMIN"],
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 0, "default": 0 } },
+          { "name": "size", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } },
+          { "name": "status", "in": "query", "schema": { "$ref": "#/components/schemas/SimulationTaskStatus" } },
+          { "name": "taskType", "in": "query", "schema": { "$ref": "#/components/schemas/SimulationTaskType" } },
+          { "name": "modelId", "in": "query", "schema": { "type": "string", "format": "uuid" } },
+          { "name": "createdFrom", "in": "query", "schema": { "type": "string", "format": "date-time" } },
+          { "name": "createdTo", "in": "query", "schema": { "type": "string", "format": "date-time" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paged simulation tasks",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SimulationTaskPageResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/SimulationError" },
+          "403": { "$ref": "#/components/responses/SimulationError" }
+        }
+      }
+    },
+    "/api/simulation/tasks/{taskId}": {
+      "get": {
+        "operationId": "getSimulationTask",
+        "summary": "Get simulation task details",
+        "x-allowed-roles": ["SIMULATION_ENGINEER", "TENANT_ADMIN", "SYS_ADMIN"],
+        "parameters": [
+          { "name": "taskId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Task details",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SimulationTaskResponse" }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/SimulationError" }
+        }
+      }
+    },
+    "/api/simulation/tasks/{taskId}/cancel": {
+      "post": {
+        "operationId": "cancelSimulationTask",
+        "summary": "Cancel a non-terminal simulation task; Sprint 2+",
+        "x-allowed-roles": ["SIMULATION_ENGINEER", "TENANT_ADMIN", "SYS_ADMIN"],
+        "x-feature-flag": "SC_SIM_CANCEL_ENABLED",
+        "parameters": [
+          { "name": "taskId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "202": {
+            "description": "Cancellation accepted",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SimulationTaskResponse" }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/SimulationError" },
+          "409": { "$ref": "#/components/responses/SimulationError" },
+          "501": { "$ref": "#/components/responses/SimulationError" }
+        }
+      }
+    },
+    "/api/simulation/tasks/{taskId}/result": {
+      "get": {
+        "operationId": "getSimulationTaskResult",
+        "summary": "Fetch full simulation result JSON from SharedStorage",
+        "x-allowed-roles": ["SIMULATION_ENGINEER", "TENANT_ADMIN", "SYS_ADMIN"],
+        "parameters": [
+          { "name": "taskId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Simulation result JSON",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SimulationResult" }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/SimulationError" },
+          "409": { "$ref": "#/components/responses/SimulationError" }
+        }
+      }
+    },
+    "/api/simulation/tasks/{taskId}/diagram": {
+      "get": {
+        "operationId": "getSimulationTaskDiagram",
+        "summary": "Fetch SVG diagram (SLD or NAD); Sprint 2+",
+        "x-allowed-roles": ["SIMULATION_ENGINEER", "TENANT_ADMIN", "SYS_ADMIN"],
+        "x-feature-flag": "SC_SIM_DIAGRAM_ENABLED",
+        "parameters": [
+          { "name": "taskId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "type", "in": "query", "schema": { "$ref": "#/components/schemas/DiagramType", "default": "SLD" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "SVG document",
+            "content": {
+              "image/svg+xml": {
+                "schema": { "type": "string" }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/SimulationError" },
+          "409": { "$ref": "#/components/responses/SimulationError" },
+          "501": { "$ref": "#/components/responses/SimulationError" }
+        }
+      }
+    },
+    "/internal/simulation/v1/engine": {
+      "get": {
+        "operationId": "getInternalEngineInfo",
+        "summary": "Internal: query PowSyBl engine version and active feature flags",
+        "security": [{ "InternalTokenAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Engine metadata and feature flags",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/EngineInfo" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/InternalSimulationError" },
+          "503": { "$ref": "#/components/responses/InternalSimulationError" }
+        }
+      }
+    },
+    "/internal/simulation/v1/tasks/{taskId}/status": {
+      "get": {
+        "operationId": "getInternalTaskStatus",
+        "summary": "Internal: inspect in-memory task status for reconciliation",
+        "security": [{ "InternalTokenAuth": [] }],
+        "parameters": [
+          { "name": "taskId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "In-memory status view",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SimulationTaskStatusView" }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/InternalSimulationError" }
+        }
+      }
+    },
+    "/internal/simulation/v1/tasks/{taskId}/cancel": {
+      "post": {
+        "operationId": "cancelInternalTask",
+        "summary": "Internal: cancel running task or register short-lived cancel tombstone",
+        "security": [{ "InternalTokenAuth": [] }],
+        "parameters": [
+          { "name": "taskId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "202": {
+            "description": "Cancel accepted or tombstone registered",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CancelResponse" }
+              }
+            }
+          },
+          "409": { "$ref": "#/components/responses/InternalSimulationError" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      },
+      "InternalTokenAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Internal-Token"
+      }
+    },
+    "responses": {
+      "SimulationError": {
+        "description": "User-facing simulation error response",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/SimulationErrorResponse" }
+          }
+        }
+      },
+      "InternalSimulationError": {
+        "description": "Internal simulation-service error response",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/InternalSimulationErrorResponse" }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "SimulationTaskStatus": {
+        "type": "string",
+        "enum": ["PENDING", "RUNNING", "SUCCEEDED", "FAILED", "TIMEOUT", "CANCELLED"]
+      },
+      "SimulationTaskType": {
+        "type": "string",
+        "enum": ["LOAD_FLOW", "N1_SECURITY_ANALYSIS"]
+      },
+      "LoadFlowMode": {
+        "type": "string",
+        "enum": ["AC", "DC"]
+      },
+      "ModelSourceType": {
+        "type": "string",
+        "enum": ["BUILT_IN", "UPLOAD"]
+      },
+      "ModelFormat": {
+        "type": "string",
+        "enum": ["XIIDM", "IEEE_CDF", "MATPOWER"]
+      },
+      "BuiltInCase": {
+        "type": "string",
+        "enum": ["IEEE_14", "IEEE_30", "IEEE_118"]
+      },
+      "ContingencyElementType": {
+        "type": "string",
+        "enum": ["BRANCH", "TRANSFORMER"]
+      },
+      "ContingencyResultStatus": {
+        "type": "string",
+        "enum": ["CONVERGED", "NON_CONVERGED", "ISLANDED", "SKIPPED"]
+      },
+      "ViolationType": {
+        "type": "string",
+        "enum": ["BUS_UNDER_VOLTAGE", "BUS_OVER_VOLTAGE", "BRANCH_OVERLOAD"]
+      },
+      "ViolationSeverity": {
+        "type": "string",
+        "enum": ["CRITICAL", "MAJOR", "MINOR", "WARNING", "INDETERMINATE"]
+      },
+      "DiagramType": {
+        "type": "string",
+        "enum": ["SLD", "NAD"]
+      },
+      "AdjustmentElementType": {
+        "type": "string",
+        "enum": ["LOAD", "GENERATOR"]
+      },
+      "SimulationErrorCode": {
+        "type": "string",
+        "enum": [
+          "SIM-400-001",
+          "SIM-400-002",
+          "SIM-400-003",
+          "SIM-400-004",
+          "SIM-400-005",
+          "SIM-401-001",
+          "SIM-403-001",
+          "SIM-403-002",
+          "SIM-404-001",
+          "SIM-404-002",
+          "SIM-404-003",
+          "SIM-408-001",
+          "SIM-409-001",
+          "SIM-422-001",
+          "SIM-429-001",
+          "SIM-500-001",
+          "SIM-501-001",
+          "SIM-503-001",
+          "SIM-503-002"
+        ]
+      },
+      "VoltageLimits": {
+        "type": "object",
+        "properties": {
+          "minPu": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 2.0, "default": 0.95 },
+          "maxPu": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 2.0, "default": 1.05 }
+        }
+      },
+      "ElementAdjustment": {
+        "type": "object",
+        "required": ["elementType", "elementId", "targetPMw"],
+        "properties": {
+          "elementType": { "$ref": "#/components/schemas/AdjustmentElementType" },
+          "elementId": { "type": "string", "minLength": 1 },
+          "targetPMw": { "type": "number", "minimum": -10000, "maximum": 10000 },
+          "targetQMvar": { "type": "number", "nullable": true, "default": null }
+        }
+      },
+      "ContingencySpec": {
+        "type": "object",
+        "required": ["contingencyId", "elementId", "elementType"],
+        "properties": {
+          "contingencyId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "elementId": { "type": "string", "minLength": 1 },
+          "elementType": { "$ref": "#/components/schemas/ContingencyElementType" }
+        }
+      },
+      "LoadFlowParameters": {
+        "type": "object",
+        "required": ["mode"],
+        "properties": {
+          "mode": { "$ref": "#/components/schemas/LoadFlowMode" },
+          "tolerance": { "type": "number", "minimum": 1e-9, "maximum": 1e-2, "default": 1e-6 },
+          "maxIterations": { "type": "integer", "minimum": 1, "maximum": 1000, "default": 30 },
+          "loadScale": { "type": "number", "minimum": 0.1, "maximum": 5.0, "default": 1.0 },
+          "slackBusId": { "type": "string", "nullable": true, "default": null },
+          "voltageLimits": { "$ref": "#/components/schemas/VoltageLimits" },
+          "branchLoadingLimitPercent": { "type": "number", "minimum": 50.0, "maximum": 200.0, "default": 100.0 },
+          "generateDiagram": { "type": "boolean", "default": false },
+          "diagramType": { "$ref": "#/components/schemas/DiagramType", "default": "SLD" },
+          "adjustments": {
+            "type": "array",
+            "maxItems": 200,
+            "items": { "$ref": "#/components/schemas/ElementAdjustment" },
+            "default": []
+          }
+        }
+      },
+      "N1SecurityAnalysisParameters": {
+        "allOf": [
+          { "$ref": "#/components/schemas/LoadFlowParameters" },
+          {
+            "type": "object",
+            "required": ["contingencies"],
+            "properties": {
+              "contingencies": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 200,
+                "items": { "$ref": "#/components/schemas/ContingencySpec" }
+              }
+            }
+          }
+        ]
+      },
+      "SimulationTaskCreateRequest": {
+        "type": "object",
+        "required": ["name", "taskType", "modelId", "parameters"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "taskType": { "$ref": "#/components/schemas/SimulationTaskType" },
+          "modelId": { "type": "string", "format": "uuid" },
+          "parameters": {
+            "oneOf": [
+              { "$ref": "#/components/schemas/LoadFlowParameters" },
+              { "$ref": "#/components/schemas/N1SecurityAnalysisParameters" }
+            ]
+          }
+        }
+      },
+      "EngineMetadata": {
+        "type": "object",
+        "required": ["powsyblVersion", "solverName", "solverVersion", "jvmVersion"],
+        "properties": {
+          "powsyblVersion": { "type": "string" },
+          "solverName": { "type": "string" },
+          "solverVersion": { "type": "string" },
+          "jvmVersion": { "type": "string" }
+        }
+      },
+      "DiagramReference": {
+        "type": "object",
+        "required": ["type", "objectKey", "sha256"],
+        "properties": {
+          "type": { "$ref": "#/components/schemas/DiagramType" },
+          "objectKey": { "type": "string" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      },
+      "SimulationErrorPayload": {
+        "type": "object",
+        "required": ["code", "message", "retryable", "reason", "details"],
+        "properties": {
+          "code": { "$ref": "#/components/schemas/SimulationErrorCode" },
+          "message": { "type": "string" },
+          "retryable": { "type": "boolean" },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "MAX_ITERATION_REACHED",
+              "ISLANDED",
+              "INVALID_MODEL",
+              "UNKNOWN_ELEMENT",
+              "QUEUE_FULL",
+              "TIMEOUT",
+              "CANCELLED_BY_USER",
+              "SOLVER_INIT_FAILED",
+              "INTERNAL_ERROR"
+            ]
+          },
+          "details": { "type": "object", "additionalProperties": true }
+        }
+      },
+      "SimulationTaskResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "tenantId",
+          "name",
+          "taskType",
+          "status",
+          "progressPercent",
+          "modelId",
+          "modelSourceType",
+          "modelFormat",
+          "modelSha256",
+          "parameters",
+          "createdBy",
+          "createdAt",
+          "traceId"
+        ],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "tenantId": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "taskType": { "$ref": "#/components/schemas/SimulationTaskType" },
+          "status": { "$ref": "#/components/schemas/SimulationTaskStatus" },
+          "progressPercent": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "modelId": { "type": "string", "format": "uuid" },
+          "modelSourceType": { "$ref": "#/components/schemas/ModelSourceType" },
+          "modelFormat": { "$ref": "#/components/schemas/ModelFormat" },
+          "modelSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "parameters": { "type": "object" },
+          "createdBy": { "type": "string", "format": "uuid" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "startedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "finishedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "durationMs": { "type": "integer", "minimum": 0, "nullable": true },
+          "engine": { "$ref": "#/components/schemas/EngineMetadata", "nullable": true },
+          "result": { "type": "object", "nullable": true },
+          "error": { "$ref": "#/components/schemas/SimulationErrorPayload", "nullable": true },
+          "traceId": { "type": "string" }
+        }
+      },
+      "SimulationTaskPageResponse": {
+        "type": "object",
+        "required": ["items", "total", "page", "size"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/SimulationTaskResponse" } },
+          "total": { "type": "integer", "minimum": 0 },
+          "page": { "type": "integer", "minimum": 0 },
+          "size": { "type": "integer", "minimum": 1, "maximum": 100 }
+        }
+      },
+      "BuiltInCaseDescriptor": {
+        "type": "object",
+        "required": ["caseCode", "name", "format", "busCount", "branchCount", "generatorCount", "sha256", "sizeBytes"],
+        "properties": {
+          "caseCode": { "$ref": "#/components/schemas/BuiltInCase" },
+          "name": { "type": "string" },
+          "format": { "$ref": "#/components/schemas/ModelFormat" },
+          "busCount": { "type": "integer", "minimum": 1 },
+          "branchCount": { "type": "integer", "minimum": 0 },
+          "generatorCount": { "type": "integer", "minimum": 0 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "sizeBytes": { "type": "integer", "minimum": 1 }
+        }
+      },
+      "GridModelResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "tenantId",
+          "name",
+          "sourceType",
+          "format",
+          "objectKey",
+          "sha256",
+          "sizeBytes",
+          "busCount",
+          "branchCount",
+          "generatorCount",
+          "deleted",
+          "createdAt"
+        ],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "tenantId": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "sourceType": { "$ref": "#/components/schemas/ModelSourceType" },
+          "builtInCase": { "$ref": "#/components/schemas/BuiltInCase", "nullable": true },
+          "format": { "$ref": "#/components/schemas/ModelFormat" },
+          "objectKey": { "type": "string" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "sizeBytes": { "type": "integer", "minimum": 1, "maximum": 20971520 },
+          "busCount": { "type": "integer", "minimum": 1 },
+          "branchCount": { "type": "integer", "minimum": 0 },
+          "generatorCount": { "type": "integer", "minimum": 0 },
+          "deleted": { "type": "boolean" },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "GridModelPageResponse": {
+        "type": "object",
+        "required": ["items", "total", "page", "size"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/GridModelResponse" } },
+          "total": { "type": "integer", "minimum": 0 },
+          "page": { "type": "integer", "minimum": 0 },
+          "size": { "type": "integer", "minimum": 1, "maximum": 100 }
+        }
+      },
+      "Violation": {
+        "type": "object",
+        "required": ["violationId", "phase", "contingencyId", "type", "elementId", "elementName", "value", "limit", "unit", "severity"],
+        "properties": {
+          "violationId": { "type": "string" },
+          "phase": { "type": "string", "enum": ["BASE_CASE", "CONTINGENCY"] },
+          "contingencyId": { "type": "string", "nullable": true },
+          "type": { "$ref": "#/components/schemas/ViolationType" },
+          "elementId": { "type": "string" },
+          "elementName": { "type": "string", "nullable": true },
+          "value": { "type": "number" },
+          "limit": { "type": "number" },
+          "unit": { "type": "string", "enum": ["p.u.", "%"] },
+          "severity": { "$ref": "#/components/schemas/ViolationSeverity" }
+        }
+      },
+      "SimulationResult": {
+        "type": "object",
+        "required": ["schemaVersion", "taskId", "taskType", "modelId", "modelSha256", "generatedAt", "engine", "loadFlow", "securityAnalysis", "violations", "diagram"],
+        "properties": {
+          "schemaVersion": { "type": "string", "enum": ["1.0"] },
+          "taskId": { "type": "string", "format": "uuid" },
+          "taskType": { "$ref": "#/components/schemas/SimulationTaskType" },
+          "modelId": { "type": "string", "format": "uuid" },
+          "modelSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "generatedAt": { "type": "string", "format": "date-time" },
+          "engine": { "$ref": "#/components/schemas/EngineMetadata" },
+          "loadFlow": {
+            "type": "object",
+            "required": ["mode", "converged", "iterationCount", "summary", "buses", "branches"],
+            "properties": {
+              "mode": { "$ref": "#/components/schemas/LoadFlowMode" },
+              "converged": { "type": "boolean" },
+              "iterationCount": { "type": "integer", "minimum": 0 },
+              "summary": {
+                "type": "object",
+                "required": ["totalGenerationMw", "totalLoadMw", "totalLossMw", "busCount", "branchCount"],
+                "properties": {
+                  "totalGenerationMw": { "type": "number" },
+                  "totalLoadMw": { "type": "number" },
+                  "totalLossMw": { "type": "number" },
+                  "busCount": { "type": "integer" },
+                  "branchCount": { "type": "integer" }
+                }
+              },
+              "buses": { "type": "array", "items": { "type": "object" } },
+              "branches": { "type": "array", "items": { "type": "object" } }
+            }
+          },
+          "securityAnalysis": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "mode": { "$ref": "#/components/schemas/LoadFlowMode" },
+              "baseCase": { "type": "object" },
+              "summary": { "type": "object" },
+              "contingencies": { "type": "array", "items": { "type": "object" } }
+            }
+          },
+          "violations": { "type": "array", "items": { "$ref": "#/components/schemas/Violation" } },
+          "diagram": { "$ref": "#/components/schemas/DiagramReference", "nullable": true }
+        }
+      },
+      "EngineInfo": {
+        "type": "object",
+        "required": ["serviceVersion", "powsyblVersion", "solverName", "solverVersion", "jvmVersion", "supportedTaskTypes", "supportedFormats", "features"],
+        "properties": {
+          "serviceVersion": { "type": "string" },
+          "powsyblVersion": { "type": "string" },
+          "solverName": { "type": "string" },
+          "solverVersion": { "type": "string" },
+          "jvmVersion": { "type": "string" },
+          "supportedTaskTypes": { "type": "array", "items": { "$ref": "#/components/schemas/SimulationTaskType" } },
+          "supportedFormats": { "type": "array", "items": { "$ref": "#/components/schemas/ModelFormat" } },
+          "features": {
+            "type": "object",
+            "required": ["customModelUpload", "loadFlow", "n1SecurityAnalysis", "diagram", "cancel"],
+            "properties": {
+              "customModelUpload": { "type": "boolean" },
+              "loadFlow": { "type": "boolean" },
+              "n1SecurityAnalysis": { "type": "boolean" },
+              "diagram": { "type": "boolean" },
+              "cancel": { "type": "boolean" }
+            }
+          }
+        }
+      },
+      "SimulationTaskStatusView": {
+        "type": "object",
+        "required": ["taskId", "status", "progressPercent", "updatedAt", "error"],
+        "properties": {
+          "taskId": { "type": "string", "format": "uuid" },
+          "status": { "$ref": "#/components/schemas/SimulationTaskStatus" },
+          "progressPercent": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "error": { "$ref": "#/components/schemas/SimulationErrorPayload", "nullable": true }
+        }
+      },
+      "CancelResponse": {
+        "type": "object",
+        "required": ["taskId", "cancelRequested", "state", "acceptedAt"],
+        "properties": {
+          "taskId": { "type": "string", "format": "uuid" },
+          "cancelRequested": { "type": "boolean" },
+          "state": { "type": "string", "enum": ["RUNNING", "UNKNOWN"] },
+          "acceptedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "SimulationErrorResponse": {
+        "type": "object",
+        "required": ["status", "message", "errorCode", "timestamp", "simulationErrorCode", "traceId", "details"],
+        "properties": {
+          "status": { "type": "integer" },
+          "message": { "type": "string" },
+          "errorCode": { "type": "integer" },
+          "timestamp": { "type": "integer", "format": "int64" },
+          "simulationErrorCode": { "$ref": "#/components/schemas/SimulationErrorCode" },
+          "traceId": { "type": "string" },
+          "details": { "type": "object", "additionalProperties": true }
+        }
+      },
+      "InternalSimulationErrorResponse": {
+        "type": "object",
+        "required": ["simulationErrorCode", "message", "traceId", "retryable", "details"],
+        "properties": {
+          "simulationErrorCode": { "$ref": "#/components/schemas/SimulationErrorCode" },
+          "message": { "type": "string" },
+          "traceId": { "type": "string" },
+          "retryable": { "type": "boolean" },
+          "details": { "type": "object", "additionalProperties": true }
+        }
+      }
+    }
+  }
+}

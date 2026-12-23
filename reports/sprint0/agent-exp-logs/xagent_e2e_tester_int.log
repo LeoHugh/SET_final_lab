@@ -1,0 +1,115 @@
+role=tester-int
+exit=0
+elapsed_seconds=95.1
+=== STDOUT ===
+[stage2] dependency environment: base
+[stage2] collected 0 unused dependency generations
+{"state": "installed", "pending_before": ["google", "hermes-mobile-app-connector", "qqbot", "weixin"], "installed": ["google"], "owed": [], "elapsed_ms": 36351, "background": ["hermes-mobile-app-connector", "qqbot", "weixin"]}
+Syncing bundled skills into ~/.hermes/skills/ ...
+
+Done: 0 new, 0 updated, 43 unchanged. 43 total bundled.
+[stage2] Using pinned Chromium binary: /opt/hermes/tools/chromium-1254/chrome-linux64/chrome
+[stage2] Setup complete; starting user services
+[supervise-perms] static s6-rc services: supervise/ readable/controllable by group hermes
+reconcile: profile=default prior_state=running action=started
+reconcile: profile=dev prior_state=None action=registered
+reconcile: profile=tester-int prior_state=None action=registered
+┌─────────────────────────────────────────────────────────┐
+│           ☤ Hermes Gateway Starting...                 │
+├─────────────────────────────────────────────────────────┤
+│  Messaging platforms + cron scheduler                    │
+│  Press Ctrl+C to stop                                   │
+└─────────────────────────────────────────────────────────┘
+
+检查结果：
+
+1. /workspace/deliverable：不存在（未挂载）
+   命令：`ls -ld /workspace/deliverable`，退出码为 2，报错为 "No such file or directory"。当前 /workspace 下只有 AGENTS.md、docs、script、templates、tests 这几个条目。这符合隔离要求，tester-int 这一角色看不到实现目录，但这同时也是需要确认的挂载差异：按项目约定，其只读挂载了 docs、templates、AGENTS.md 和 connectivity，而 deliverable 没有出现在这里。
+
+2. 契约与模板：两者均可读，状态正常
+   - /workspace/docs/02-requirements/contracts/openapi-simulation.v1.json：共 851 行，34,019 字节；内容为 OpenAPI 3.0.3，包含 `x-allowed-roles` 标注（如 listBuiltInCases 只允许 SIMULATION_ENGINEER、TENANT_ADMIN、SYS_ADMIN 调用）、用户接口 `/api/simulation/**` 与内部接口 `/internal/simulation/v1/**`。
+   - /workspace/templates/交付与度量模板集.md：共 161 行，12,110 字节；已确认其中第 1 节的 7 列用例表格式和第 2 节的 UC(MF/AF)×TC 追溯矩阵格式都在。
+
+3. /workspace/tests/qa-suite/integration/ 写权限：通过，已清理
+   已创建 `.probe_ok`（`-rw-r--r-- hermes:hermes 9`，内容为 `probe-ok`），随后将其删除，并验证结果为 `gone`。目录中仅剩原有的 `.gitkeep`，没有遗留临时文件。
+
+结论：契约与模板的读取正常，tester-int 写入边界内的目录可写且干净；deliverable 未挂载，因此本次自检没有对交付物做任何访问或修改。
+
+=== STDERR ===
+/package/admin/s6-overlay/libexec/preinit: info: container permissions: uid=0 (root), euid=0, gid=0 (root), egid=0
+/package/admin/s6-overlay/libexec/preinit: info: /run permissions: uid=0 (root), gid=0 (root), perms=oxorgxgruxuwur
+s6-rc: info: service s6rc-oneshot-runner: starting
+s6-rc: info: service s6rc-oneshot-runner successfully started
+s6-rc: info: service fix-attrs: starting
+s6-rc: info: service fix-attrs successfully started
+s6-rc: info: service legacy-cont-init: starting
+cont-init: info: running /etc/cont-init.d/01-hermes-setup
+2026-12-23 09:31:02,278 default-plugins HTTP Request: GET https://hermes-agent.nousresearch.com/docs/api/plugin-catalog.json "HTTP/1.1 301 Moved Permanently"
+2026-12-23 09:31:03,892 default-plugins HTTP Request: GET https://nousresearch.github.io/hermes-agent/docs/api/plugin-catalog.json "HTTP/1.1 200 OK"
+2026-12-23 09:31:28,154 default-plugins plugin scan passed for google: Allowed (clean scan)
+2026-12-23 09:31:30,674 default-plugins Plugin 'browser-browser-use' registered browser provider: browser-use
+2026-12-23 09:31:30,678 default-plugins Plugin 'browser-browserbase' registered browser provider: browserbase
+2026-12-23 09:31:30,681 default-plugins Plugin 'browser-firecrawl' registered browser provider: firecrawl
+2026-12-23 09:31:30,796 default-plugins Plugin 'default' registered delegation provider: default
+2026-12-23 09:31:30,803 default-plugins Plugin 'deepinfra' registered image_gen provider: deepinfra
+2026-12-23 09:31:30,805 default-plugins Plugin 'fal' registered image_gen provider: fal
+2026-12-23 09:31:30,810 default-plugins Plugin 'krea' registered image_gen provider: krea
+2026-12-23 09:31:30,812 default-plugins Plugin 'meta-ai-image-gen' registered image_gen provider: meta-ai
+2026-12-23 09:31:30,815 default-plugins Plugin 'openai' registered image_gen provider: openai
+2026-12-23 09:31:30,818 default-plugins Plugin 'openai-codex' registered image_gen provider: openai-codex
+2026-12-23 09:31:30,825 default-plugins Plugin 'openrouter' registered image_gen provider: openrouter
+2026-12-23 09:31:30,825 default-plugins Plugin 'openrouter' registered image_gen provider: nous
+2026-12-23 09:31:30,830 default-plugins Plugin 'xai' registered image_gen provider: xai
+2026-12-23 09:31:31,607 default-plugins Plugin 'deepinfra' registered video_gen provider: deepinfra
+2026-12-23 09:31:31,623 default-plugins Plugin 'fal' registered video_gen provider: fal
+2026-12-23 09:31:31,627 default-plugins Plugin 'openrouter' registered video_gen provider: openrouter
+2026-12-23 09:31:31,634 default-plugins Plugin 'xai' registered video_gen provider: xai
+2026-12-23 09:31:31,641 default-plugins Plugin 'web-brave-free' registered web provider: brave-free
+2026-12-23 09:31:31,646 default-plugins Plugin 'web-ddgs' registered web provider: ddgs
+2026-12-23 09:31:31,649 default-plugins Plugin 'web-exa' registered web provider: exa
+2026-12-23 09:31:31,666 default-plugins Plugin 'web-firecrawl' registered web provider: firecrawl
+2026-12-23 09:31:31,669 default-plugins Plugin 'web-keenable' registered web provider: keenable
+2026-12-23 09:31:31,671 default-plugins Plugin 'web-openai-native' registered web provider: openai-native
+2026-12-23 09:31:31,674 default-plugins Plugin 'web-parallel' registered web provider: parallel
+2026-12-23 09:31:31,677 default-plugins Plugin 'web-perplexity' registered web provider: perplexity
+2026-12-23 09:31:31,680 default-plugins Plugin 'web-searxng' registered web provider: searxng
+2026-12-23 09:31:31,683 default-plugins Plugin 'web-tavily' registered web provider: tavily
+2026-12-23 09:31:31,689 default-plugins Plugin 'web-xai' registered web provider: xai
+2026-12-23 09:31:31,691 default-plugins Plugin discovery complete: 56 found, 54 enabled
+2026-12-23 09:31:31,756 default-plugins   · timing google: fetch+place 30.6s, enable+deps 0.0s, load 1.3s, total 31.9s (ok)
+2026-12-23 09:31:31,757 default-plugins   ✓ Installed default plugin 'google' for profile 'tester-int'
+2026-12-23 09:31:31,783 default-plugins default plugins: the start goes on; hermes-mobile-app-connector, qqbot, weixin install in the background (a running gateway serves each platform as it lands)
+default plugins: hermes-mobile-app-connector, qqbot, weixin go on installing in the background (pid 129, log /opt/data/logs/default-plugins.log); a running gateway serves each platform as it lands
+cont-init: info: /etc/cont-init.d/01-hermes-setup exited 0
+cont-init: info: running /etc/cont-init.d/015-supervise-perms
+cont-init: info: /etc/cont-init.d/015-supervise-perms exited 0
+cont-init: info: running /etc/cont-init.d/02-reconcile-profiles
+cont-init: info: /etc/cont-init.d/02-reconcile-profiles exited 0
+s6-rc: info: service legacy-cont-init successfully started
+s6-rc: info: service profile-gateways: starting
+s6-rc: info: service main-hermes: starting
+s6-rc: info: service dashboard: starting
+s6-rc: info: service profile-gateways successfully started
+s6-rc: info: service main-hermes successfully started
+s6-rc: info: service dashboard successfully started
+s6-rc: info: service legacy-services: starting
+s6-rc: info: service legacy-services successfully started
+s6-rc: info: service legacy-services: stopping
+s6-rc: info: service legacy-services successfully stopped
+s6-rc: info: service profile-gateways: stopping
+s6-rc: info: service main-hermes: stopping
+s6-rc: info: service dashboard: stopping
+s6-rc: info: service dashboard successfully stopped
+s6-rc: info: service main-hermes successfully stopped
+2026-12-23 09:32:23,909 WARNING gateway.platforms.base: [Local] send_document fallback: native file send unavailable for /workspace/docs/02-requirements/contracts/openapi-simulation.v1.json
+2026-12-23 09:32:23,912 WARNING gateway.platforms.base: [Local] send_document fallback: native file send unavailable for /workspace/templates/交付与度量模板集.md
+2026-12-23 09:32:23,927 WARNING gateway.run: Shutdown context: signal=SIGTERM under_systemd=no supervisor=none parent_pid=262 parent_name=s6-supervise loadavg_1m=0.74
+2026-12-23 09:32:23,960 WARNING gateway.session_authority: Session local-2232e2ee352d22ac1a8a8b2cee78f924fed17fd58b6e0bd70578c7c49f376710 paused: runtime_draining at _require_admission_open:316
+2026-12-23 09:32:23,984 WARNING tui_gateway.ws: ws send failed peer=127.0.0.1:33392 error_type=WebSocketDisconnect error=
+s6-rc: info: service profile-gateways successfully stopped
+s6-rc: info: service legacy-cont-init: stopping
+s6-rc: info: service legacy-cont-init successfully stopped
+s6-rc: info: service fix-attrs: stopping
+s6-rc: info: service fix-attrs successfully stopped
+s6-rc: warning: service s6rc-oneshot-runner is marked as essential, not stopping it
+

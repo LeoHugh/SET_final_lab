@@ -60,7 +60,10 @@ function Invoke-Render {
         }
         Import-EnvFile (Join-Path $SxEnvDir "$svc.env")
         $lines = [Environment]::GetEnvironmentVariables().GetEnumerator() |
-            Where-Object { $_.Name -notin @('PWD', 'HOME', 'HOSTNAME', 'PATH', 'SHELL', 'USER', 'LOGNAME') } |
+            Where-Object {
+                $_.Name -match '^[A-Za-z_][A-Za-z0-9_]*$' -and
+                $_.Name -notin @('PWD', 'HOME', 'HOSTNAME', 'PATH', 'SHELL', 'USER', 'LOGNAME', 'JAVA_HOME', 'TEMP', 'TMP', 'HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy')
+            } |
             Sort-Object Name |
             ForEach-Object { "$($_.Name)=$($_.Value)" }
         $lines | Set-Content -Path (Join-Path $SxGenerated "$svc.env")

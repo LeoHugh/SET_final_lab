@@ -89,7 +89,7 @@ generate_env() {
       # shellcheck disable=SC1090
       . "$SX_ENV_DIR/$svc.env"
       set +a
-      env | grep -vE '^(PWD|OLDPWD|SHLVL|_|HOME|HOSTNAME|PATH|LS_COLORS|TERM|SHELL|USER|LOGNAME)=' | LC_ALL=C sort
+      env | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' | grep -vE '^(PWD|OLDPWD|SHLVL|_|HOME|HOSTNAME|PATH|LS_COLORS|TERM|SHELL|USER|LOGNAME|OS|TEMP|TMP|WINDIR|COMSPEC|ComSpec|SYSTEMROOT|SystemRoot|SYSTEMDRIVE|SystemDrive|JAVA_HOME|MAVEN_HOME|M2_HOME|USERPROFILE|APPDATA|LOCALAPPDATA|PUBLIC|HOMEDRIVE|HOMEPATH|PATHEXT|PSModulePath|ALLUSERSPROFILE|ProgramData|ProgramFiles|CommonProgramFiles|ORIGINAL_PATH|MSYSTEM.*|MINGW.*|PROCESSOR_.*|NUMBER_OF_PROCESSORS|USERDOMAIN.*|USERNAME|COMPUTERNAME|OneDrive.*|WSLENV|HTTP_PROXY|HTTPS_PROXY|http_proxy|https_proxy|NO_PROXY|no_proxy)=' | LC_ALL=C sort
     ) >"$SX_GENERATED/$svc.env"
     log "env rendered: .generated/env/$svc.env"
   done
@@ -138,7 +138,8 @@ do_build() {
   load_config
   jars_ready || die "boot jars missing — run 'bash script/build.sh' first"
 
-  log "building $APP_IMAGE"  docker build --build-arg "JRE_IMAGE=$JRE_IMAGE" -f "$SX_DEPLOY/image/app.Dockerfile" -t "$APP_IMAGE" "$SX_ROOT"
+  log "building $APP_IMAGE"
+  docker build --build-arg "JRE_IMAGE=$JRE_IMAGE" -f "$SX_DEPLOY/image/app.Dockerfile" -t "$APP_IMAGE" "$SX_ROOT"
 
   local dist="$SX_ROOT/deliverable/webconsole/src/apps/console/dist"
   if [ ! -d "$dist" ]; then

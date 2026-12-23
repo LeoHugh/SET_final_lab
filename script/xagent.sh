@@ -48,9 +48,37 @@ mkdir -p /opt/data/profiles/$ROLE/skills
 cp -f /seed/SOUL.md /opt/data/profiles/$ROLE/SOUL.md
 rm -rf /opt/data/profiles/$ROLE/skills/*
 cp -R /seed/skills/. /opt/data/profiles/$ROLE/skills/
+if [ ! -f /opt/data/profiles/$ROLE/.env ]; then
+  if [ -f /opt/data/profiles/dev/.env ]; then
+    cp /opt/data/profiles/dev/.env /opt/data/profiles/$ROLE/.env
+  elif [ -f /opt/data/.env ]; then
+    cp /opt/data/.env /opt/data/profiles/$ROLE/.env
+  fi
+fi
+if [ ! -f /opt/data/profiles/$ROLE/config.yaml ]; then
+  cat > /opt/data/profiles/$ROLE/config.yaml <<'CFG'
+model:
+  provider: deepseek
+  default: deepseek-flash
+  base_url: ''
+agent:
+  max_turns: 16
+auxiliary:
+  background_review:
+    enabled: false
+skills:
+  write_approval: true
+memory:
+  write_approval: true
+CFG
+else
+  sed -i 's/max_turns: 8/max_turns: 16/' /opt/data/profiles/$ROLE/config.yaml
+fi
 chown -R 10000:10000 /opt/data/profiles/$ROLE
 chmod 700 /opt/data/profiles/$ROLE
 chmod 600 /opt/data/profiles/$ROLE/SOUL.md
+if [ -f /opt/data/profiles/$ROLE/.env ]; then chmod 600 /opt/data/profiles/$ROLE/.env; fi
+if [ -f /opt/data/profiles/$ROLE/config.yaml ]; then chmod 600 /opt/data/profiles/$ROLE/config.yaml; fi
 find /opt/data/profiles/$ROLE/skills -type d -exec chmod 700 {} +
 find /opt/data/profiles/$ROLE/skills -type f -exec chmod 600 {} +
 if [ -f /opt/data/.env ]; then chown 10000:10000 /opt/data/.env; chmod 600 /opt/data/.env; fi

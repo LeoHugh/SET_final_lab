@@ -28,13 +28,41 @@ mkdir -p /opt/data/profiles/$Role/skills
 cp -f /seed/SOUL.md /opt/data/profiles/$Role/SOUL.md
 rm -rf /opt/data/profiles/$Role/skills/*
 cp -R /seed/skills/. /opt/data/profiles/$Role/skills/
+if [ ! -f /opt/data/profiles/$Role/.env ]; then
+  if [ -f /opt/data/profiles/dev/.env ]; then
+    cp /opt/data/profiles/dev/.env /opt/data/profiles/$Role/.env
+  elif [ -f /opt/data/.env ]; then
+    cp /opt/data/.env /opt/data/profiles/$Role/.env
+  fi
+fi
+if [ ! -f /opt/data/profiles/$Role/config.yaml ]; then
+  cat > /opt/data/profiles/$Role/config.yaml <<'CFG'
+model:
+  provider: deepseek
+  default: deepseek-flash
+  base_url: ''
+agent:
+  max_turns: 16
+auxiliary:
+  background_review:
+    enabled: false
+skills:
+  write_approval: true
+memory:
+  write_approval: true
+CFG
+else
+  sed -i 's/max_turns: 8/max_turns: 16/' /opt/data/profiles/$Role/config.yaml
+fi
 chown -R 10000:10000 /opt/data/profiles/$Role
 chmod 700 /opt/data/profiles/$Role
 chmod 600 /opt/data/profiles/$Role/SOUL.md
+if [ -f /opt/data/profiles/$Role/.env ]; then chmod 600 /opt/data/profiles/$Role/.env; fi
+if [ -f /opt/data/profiles/$Role/config.yaml ]; then chmod 600 /opt/data/profiles/$Role/config.yaml; fi
 find /opt/data/profiles/$Role/skills -type d -exec chmod 700 {} +
 find /opt/data/profiles/$Role/skills -type f -exec chmod 600 {} +
 if [ -f /opt/data/.env ]; then chown 10000:10000 /opt/data/.env; chmod 600 /opt/data/.env; fi
-"@
+"@ -replace "`r`n", "`n"
 & docker run --rm `
     --mount "type=volume,source=$volume,target=/opt/data" `
     --mount "type=bind,source=$profileDir,target=/seed,readonly" `

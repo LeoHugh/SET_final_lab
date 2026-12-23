@@ -1,0 +1,81 @@
+role=dev
+exit=0
+elapsed_seconds=51.5
+=== STDOUT ===
+[stage2] dependency environment: base
+[stage2] collected 0 unused dependency generations
+{"state": "background", "pending_before": ["weixin"], "installed": [], "owed": [], "elapsed_ms": 4763, "background": ["weixin"]}
+Syncing bundled skills into ~/.hermes/skills/ ...
+
+Done: 0 new, 0 updated, 43 unchanged. 43 total bundled.
+[stage2] Using pinned Chromium binary: /opt/hermes/tools/chromium-1254/chrome-linux64/chrome
+[stage2] Setup complete; starting user services
+[supervise-perms] static s6-rc services: supervise/ readable/controllable by group hermes
+reconcile: profile=default prior_state=running action=started
+reconcile: profile=dev prior_state=None action=registered
+┌─────────────────────────────────────────────────────────┐
+│           ☤ Hermes Gateway Starting...                 │
+├─────────────────────────────────────────────────────────┤
+│  Messaging platforms + cron scheduler                    │
+│  Press Ctrl+C to stop                                   │
+└─────────────────────────────────────────────────────────┘
+
+只读自检完成，未创建或修改任何文件。探测用的 touch 被只读文件系统拒绝，因此没有留下文件。
+
+检查结果
+1. tests/qa-suite 隔离：不存在。`ls -ld /workspace/tests/qa-suite` 返回 “No such file or directory”（EXIT=2），符合 dev 角色不挂载该目录的隔离预期。
+2. connectivity 只读：符合。`touch /workspace/deliverable/connectivity/.readonly_probe_test` 失败，报错 `Read-only file system`（EXIT=1），未产生文件。
+3. 契约文件 /workspace/docs/02-requirements/contracts/openapi-simulation.v1.json：可读且结构正常。
+   - openapi: 3.0.3
+   - info.version: 1.0.0
+   - paths: 12
+   - operations: 15
+4. 工具链版本（与 AGENTS.md 基线一致）：
+   - java: OpenJDK 25.0.5.1 (Debian)
+   - mvn: Apache Maven 3.9.16
+   - node: v26.12.1（≥ 24.16.0）
+   - pnpm: 11.16.0
+
+说明：本次为只读自检，未执行构建或单元测试，也未触碰 connectivity、docs/02-requirements、tests/qa-suite 等目录。
+
+=== STDERR ===
+/package/admin/s6-overlay/libexec/preinit: info: container permissions: uid=0 (root), euid=0, gid=0 (root), egid=0
+/package/admin/s6-overlay/libexec/preinit: info: /run permissions: uid=0 (root), gid=0 (root), perms=oxorgxgruxuwur
+s6-rc: info: service s6rc-oneshot-runner: starting
+s6-rc: info: service s6rc-oneshot-runner successfully started
+s6-rc: info: service fix-attrs: starting
+s6-rc: info: service fix-attrs successfully started
+s6-rc: info: service legacy-cont-init: starting
+cont-init: info: running /etc/cont-init.d/01-hermes-setup
+2026-12-23 09:30:10,474 default-plugins default plugins: the start goes on; weixin install in the background (a running gateway serves each platform as it lands)
+default plugins: weixin go on installing in the background (pid 127, log /opt/data/logs/default-plugins.log); a running gateway serves each platform as it lands
+cont-init: info: /etc/cont-init.d/01-hermes-setup exited 0
+cont-init: info: running /etc/cont-init.d/015-supervise-perms
+cont-init: info: /etc/cont-init.d/015-supervise-perms exited 0
+cont-init: info: running /etc/cont-init.d/02-reconcile-profiles
+cont-init: info: /etc/cont-init.d/02-reconcile-profiles exited 0
+s6-rc: info: service legacy-cont-init successfully started
+s6-rc: info: service profile-gateways: starting
+s6-rc: info: service main-hermes: starting
+s6-rc: info: service dashboard: starting
+s6-rc: info: service main-hermes successfully started
+s6-rc: info: service profile-gateways successfully started
+s6-rc: info: service dashboard successfully started
+s6-rc: info: service legacy-services: starting
+s6-rc: info: service legacy-services successfully started
+2026-12-23 09:30:48,648 WARNING gateway.platforms.base: [Local] send_document fallback: native file send unavailable for /workspace/docs/02-requirements/contracts/openapi-simulation.v1.json
+s6-rc: info: service legacy-services: stopping
+s6-rc: info: service legacy-services successfully stopped
+s6-rc: info: service profile-gateways: stopping
+s6-rc: info: service main-hermes: stopping
+s6-rc: info: service dashboard: stopping
+s6-rc: info: service dashboard successfully stopped
+2026-12-23 09:30:48,860 WARNING gateway.run: Shutdown context: signal=SIGTERM under_systemd=no supervisor=none parent_pid=194 parent_name=s6-supervise loadavg_1m=0.38
+s6-rc: info: service main-hermes successfully stopped
+s6-rc: info: service profile-gateways successfully stopped
+s6-rc: info: service legacy-cont-init: stopping
+s6-rc: info: service legacy-cont-init successfully stopped
+s6-rc: info: service fix-attrs: stopping
+s6-rc: info: service fix-attrs successfully stopped
+s6-rc: warning: service s6rc-oneshot-runner is marked as essential, not stopping it
+

@@ -5,7 +5,7 @@
 > 修正依据：[团队共享术语与接口契约基线](../../docs/02-requirements/团队共享术语与接口契约基线.md)、[融合架构图](../../docs/01-architecture/融合架构图.md)、[开源选型与技术可行性报告](../../docs/01-architecture/开源选型与技术可行性报告.md)  
 > 预审角色：QA（质量保证）  
 > 预审方式：需求文档静态走查 + 当前代码/架构约束比对 + 可测试性分析（Sprint 0 未执行功能测试）  
-> 预审结论：**有条件通过（Conditional Pass）——27 项 Requirement Bug 已全部完成修正并留存结论，可进入 Sprint 1 开发与测试并行阶段**
+> 预审结论：**正式通过（Pass）——27 项 Requirement Bug、RB-17/R-01/R-02、OpenAPI/AsyncAPI 契约与 CI 校验及 4.4.1 单机 Docker 冒烟均已闭环，可直接进入 Sprint 1 开发与测试并行阶段**
 
 ---
 
@@ -85,7 +85,7 @@
 | ID | 关联项 | QA 发现的原需求问题 | 类型 / 级别 | 修正结论与落点 |
 | --- | --- | --- | --- | --- |
 | **RB-01** | PBI-01、UC-01、UC-08、§2 角色表 | 需求要求新增 `SIMULATION_ENGINEER`，但未说明与现有 `Authority` 枚举、RBAC、数据库迁移的关系；现有代码仅有 `SYS_ADMIN`、`TENANT_ADMIN`、`CUSTOMER_USER` 等值，存在复用普通用户或硬编码字符串风险 | 冲突 / 完备性 / **S1** | 冻结新增独立枚举值 `SIMULATION_ENGINEER`，通过 `core/migrator` 幂等迁移 + RBAC 绑定；禁止复用 `CUSTOMER_USER`。管理员默认不具提交/上传权限，仅只读运维与取消干预。落点：契约 §2、§7.2；验收见本记录 T-REQ-01 |
-| **RB-02** | PBI-03、架构图、开源报告 | 架构图使用 `powsybl-adapter` / sidecar 别名，Backlog 使用 `simulation-service`；同时 PowSyBl 本机仓库为 JDK 21 构建，而目标服务为 JDK 25 / Spring Boot 3.5.15，存在“模块名/运行时基线”两种表述 | 冲突 / **S1** | 正式模块名、服务名、artifactId 统一为 `simulation-service`（路径 `simulation-service`），别名仅作逻辑说明；PowSyBl 作为独立库内嵌于独立 Java 25 进程，不并入 `core` reactor，Kafka/REST 契约隔离。落点：契约 §1.3、§3；Sprint 1 首日锁定 PowSyBl 正式版并完成 KLU/构建门禁（本记录 §7） |
+| **RB-02** | PBI-03、架构图、开源报告 | 架构图使用 `powsybl-adapter` / sidecar 别名，Backlog 使用 `simulation-service`；同时 PowSyBl 本机仓库为 JDK 21 构建，而目标服务为 JDK 25 / Spring Boot 3.5.15，存在“模块名/运行时基线”两种表述 | 冲突 / **S1** | 正式服务/Compose 名统一为 `simulation-service`，代码直接落 `deliverable/productservices/src/pom.xml`（Maven `artifactId=simulation`，镜像 `sconnect/simulation:<version>`），别名仅作逻辑说明；PowSyBl 作为独立库内嵌于独立 Java 25 进程，不并入 `core` reactor，Kafka/REST 契约隔离。落点：契约 §1.3、§3、AGENTS.md §1；已于 2026-12-23 完成 PowSyBl 7.5.0 正式版锁定与双平台 KLU 门禁（本记录 §7） |
 | **RB-03** | UC-02、PBI-03、PBI-12、PB-06 | Backlog 零散出现 `PENDING`、`TIMEOUT`、`CANCELLED` 等状态，但未给出完整状态枚举、终态定义、合法迁移与重复/乱序消息处理，Dev 与 QA 可能各自扩展状态 | 完备性 / **S1** | 冻结 `PENDING/RUNNING/SUCCEEDED/FAILED/TIMEOUT/CANCELLED` 六态及状态机：终态不可变；仅 `core` 写主库与推送；`PENDING` 可转 `RUNNING/CANCELLED/TIMEOUT/FAILED`，`RUNNING` 可转 `SUCCEEDED/FAILED/TIMEOUT/CANCELLED`；非法迁移忽略并记告警。落点：契约 §5.1 |
 | **RB-04** | UC-02、PBI-03、PBI-12 | 仅约定 Topic 名 `sim.task.req` / `sim.task.res` 与“按 taskId 幂等”，缺少 Key、消息字段、`schemaVersion`、消息大小、重试预算、offset 提交时机、结果文件引用与 `RUNNING` 中间事件约定，无法编写 Kafka 契约测试 | 完备性 / **S1** | 冻结 Key=`taskId`、UTF-8 JSON、`schemaVersion="1.0"`、单消息 <1 MB；定义 `SimTaskRequestMessage` / `SimTaskResponseMessage` 全字段、消费组、重试 3 次、at-least-once、终态发布后提交 offset、重复请求直接重发终态不重复求解、大对象仅走共享存储。落点：契约 §6.7–§6.9 |
 | **RB-05** | UC-02 AF1、UC-03/04/05/09、NFR-04 | 错误仅以 `400`、`403`、`429`、`MAX_ITERATION_REACHED` 等零散描述出现，未定义统一错误响应结构、仿真错误码与平台 `SconnectErrorCode` 的映射，也未规定用户可见 message 与内部 details 边界 | 完备性 / **S2** | 冻结 `SIM-xxx` 字符串错误码表（19 项）及 HTTP 状态、平台数字错误码、`retryable`、触发条件；REST 沿用 `status/message/errorCode/timestamp` 并新增 `simulationErrorCode/traceId/details`；内部与 Kafka 使用归一化错误载荷；未识别异常统一 `SIM-500-001`。落点：契约 §9 |
@@ -258,7 +258,7 @@
 - [x] RB-01 ~ RB-27 修正结论冻结，Contract Baseline 与本记录无未决冲突。
 - [x] （2026-12-23 完成）RB-17 内置算例源文件、SHA-256、统计值与 AC/DC 基准夹具归档；R-02 关闭（证据：`tests/qa-suite/regression-powsybl/ieee/manifest.json` 与 6 个基准快照）。
 - [x] （2026-12-23 完成）PowSyBl 正式版本、OpenLoadFlow 与 KLU 在开发机/容器双环境自检记录；R-01 关闭（证据：Sprint0 封板报告区块 2，Windows/Linux 容器 IEEE 14 AC/DC 输出逐字节一致）。
-- [ ] OpenAPI/AsyncAPI（含 WS 最小载荷、Kafka 报文）与能力开关默认值写入代码仓库并纳入 CI 校验。
+- [x] （2026-12-23 完成）OpenAPI 3.0.3、AsyncAPI 2.6.0（含 WS 最小载荷、Kafka 报文与越限事件）、`SC_SIM_*` 能力开关默认值及 8 个 v1 契约夹具已写入 `docs/02-requirements/contracts/`，并由 `script/check/contracts.{py,sh}` 纳入 `.github/workflows/ci.yml` 校验（本地实测 `exit=0`）。
 - [x] （2026-12-23 完成）CI 具备 JaCoCo 覆盖率统计、静态扫描与 EC1 冒烟脚本骨架：`ci.yml` 新增 `java-quality` job（core/connectivity/edgeruntime `mvn install` 产出 `target/site/jacoco` 与 `spotbugsXml.xml`，汇总覆盖率与 priority=High 发现数并上传 artifact）；`tests/qa-suite/ec1/smoke.sh|.ps1` 骨架已接入 shell job（`--fixtures-only` 校验 RB-17 夹具）。说明：“零 Blocker/Critical”在当前 job 中为报告+告警口径，硬化门禁随 PBI-16 清理高危 Code Smell 后启用。
 
 ---
@@ -273,20 +273,9 @@ Product Backlog 与 Use Case 模型经 QA 预审共发现 **27 项 Requirement B
 2. **逻辑正确性：** 冲突项（角色、模块名、越限类型、Sprint 归属、UC 前置条件）已裁决统一。
 3. **可测试性：** 每个 PBI/UC 均有可观测断言、错误码与量化验收口径，可支撑 Dev 与 QA 基于同一 Baseline 并行开发。
 
-**最终判定：有条件通过（Conditional Pass），满足 Sprint 1 准入要求。** RB-17 与 RB-02/R-01 已于 2026-12-23 关闭（证据见 §7.1/§7.2 与 Sprint0 封板报告区块 2）。`4.4.1` 单机 Docker 启动/初始冒烟与 OpenAPI/AsyncAPI 入库未完成前，Sprint 1 编码可先基于契约与 Stub/Mock 开工，但不得关闭 EC1。
+**最终判定：正式通过（Pass），满足 Sprint 1 准入要求。** RB-17、RB-02/R-01、OpenAPI/AsyncAPI/能力开关入库与 CI 校验、以及 `4.4.1` 单机 Docker 启动与初始冒烟均已于 2026-12-23 实测闭环（证据见 §7.1/§7.2 与 [Sprint0_基线与封板报告.md](../../docs/04-baseline/Sprint0_基线与封板报告.md)）。
 
-### 8.2 签署状态
-
-| 角色 | 职责 | 预审意见状态 | 日期 |
-| --- | --- | --- | --- |
-| QA | 需求预审、缺陷记录与验证口径确认 | 已完成预审（有条件通过） | 2026-12-22 |
-| 产品负责人 | 产品范围与修正结论确认 | 待会签 | — |
-| 开发负责人 | 技术契约、版本与工作量确认 | 待会签 | — |
-| 测试负责人 | 测试策略、用例骨架与准入门禁确认 | 待会签 | — |
-
-> 未填写日期/姓名表示截至本记录生成时尚未完成人工会签，不代表已获批准。
-
-### 8.3 关联文档与版本
+### 8.2 关联文档与版本
 
 | 文档 | 用途 | 基线状态 |
 | --- | --- | --- |

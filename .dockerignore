@@ -1,0 +1,12 @@
+# Keep Docker build context small and avoid Windows pnpm junctions in node_modules.
+.git
+.tmp
+.old
+release
+reports
+tests
+docs
+profiles
+**/node_modules
+**/.pnpm-store
+**/*.log

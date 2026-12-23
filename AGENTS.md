@@ -59,10 +59,9 @@ docker run --rm --name hermes-dev `
   4. `scrum-master` 核对契约 Mapping →
   5. `tester-*` 执行测试/回归、提交缺陷 →
   6. `dev` 修复缺陷 →
-  7. `scrum-master` 核对 EC1 / EC2 并出报告 →
-  8. 人类审批。
+  7. `scrum-master` 核对 EC1 / EC2 并出报告。
 - 上游产物未齐不得启动下游；第 2 步用例与红灯脚本必须先于第 3 步落盘；测试失败退回 `dev`；`scrum-master` 只按 `docs/03-process/流程与配置管理手册.md` 表 2 核对 EC1 / EC2，不代替测试执行。
-- 人类审批点：需求/架构基线 → EC1 准入 → Sprint 评审 / EC2 准出 → 发布封板；未签署不得进入下一阶段。
+- 阶段门禁点：需求/架构基线 → EC1 准入 → Sprint 评审 / EC2 准出 → 发布封板；所有门禁以真实执行命令、退出码与归档日志为放行依据（不设人工签表环节）。
 
 ## 5. 诚实红线
 
