@@ -1,0 +1,588 @@
+{
+  "files": {
+    "integration-s1": {
+      "path": "/workspace/tests/qa-suite/integration/test-cases-sprint1.md",
+      "bytes": 116355,
+      "cr_bytes": 431,
+      "total_lines": 432,
+      "table_rows": 326,
+      "sep_rows": 21,
+      "tc_rows": 227,
+      "bad_width": [],
+      "escaped_pipe_in_tc_rows": 0,
+      "first_id": "TC-SIMINT-001",
+      "last_id": "TC-SIMINT-227",
+      "prio": {
+        "P0": 154,
+        "P1": 73
+      },
+      "prefixes": {
+        "TC-SIMINT": 227
+      }
+    },
+    "integration-s2": {
+      "path": "/workspace/tests/qa-suite/integration/test-cases-sprint2.md",
+      "bytes": 224687,
+      "cr_bytes": 0,
+      "total_lines": 545,
+      "table_rows": 414,
+      "sep_rows": 27,
+      "tc_rows": 297,
+      "bad_width": [],
+      "escaped_pipe_in_tc_rows": 0,
+      "first_id": "TC-SIMINT-228",
+      "last_id": "TC-SIMINT-524",
+      "prio": {
+        "P0": 218,
+        "P1": 79
+      },
+      "prefixes": {
+        "TC-SIMINT": 297
+      }
+    },
+    "rega-s1": {
+      "path": "/workspace/tests/qa-suite/regression-sconnect/test-cases-sprint1.md",
+      "bytes": 23188,
+      "cr_bytes": 89,
+      "total_lines": 90,
+      "table_rows": 66,
+      "sep_rows": 3,
+      "tc_rows": 48,
+      "bad_width": [],
+      "escaped_pipe_in_tc_rows": 0,
+      "first_id": "TC-REGA-001",
+      "last_id": "TC-EC1-017",
+      "prio": {
+        "P0": 32,
+        "P1": 15,
+        "P2": 1
+      },
+      "prefixes": {
+        "TC-REGA": 31,
+        "TC-EC1": 17
+      }
+    },
+    "rega-s2": {
+      "path": "/workspace/tests/qa-suite/regression-sconnect/test-cases-sprint2.md",
+      "bytes": 32118,
+      "cr_bytes": 0,
+      "total_lines": 110,
+      "table_rows": 85,
+      "sep_rows": 3,
+      "tc_rows": 57,
+      "bad_width": [],
+      "escaped_pipe_in_tc_rows": 0,
+      "first_id": "TC-REGA-032",
+      "last_id": "TC-EC1-048",
+      "prio": {
+        "P0": 43,
+        "P1": 14
+      },
+      "prefixes": {
+        "TC-REGA": 26,
+        "TC-EC1": 31
+      }
+    },
+    "regb-s1": {
+      "path": "/workspace/tests/qa-suite/regression-powsybl/test-cases-sprint1.md",
+      "bytes": 24343,
+      "cr_bytes": 82,
+      "total_lines": 83,
+      "table_rows": 59,
+      "sep_rows": 3,
+      "tc_rows": 45,
+      "bad_width": [],
+      "escaped_pipe_in_tc_rows": 0,
+      "first_id": "TC-REGB-001",
+      "last_id": "TC-REGB-045",
+      "prio": {
+        "P0": 34,
+        "P1": 11
+      },
+      "prefixes": {
+        "TC-REGB": 45
+      }
+    },
+    "regb-s2": {
+      "path": "/workspace/tests/qa-suite/regression-powsybl/test-cases-sprint2.md",
+      "bytes": 34620,
+      "cr_bytes": 0,
+      "total_lines": 99,
+      "table_rows": 62,
+      "sep_rows": 2,
+      "tc_rows": 48,
+      "bad_width": [],
+      "escaped_pipe_in_tc_rows": 0,
+      "first_id": "TC-REGB-046",
+      "last_id": "TC-REGB-093",
+      "prio": {
+        "P0": 33,
+        "P1": 15
+      },
+      "prefixes": {
+        "TC-REGB": 48
+      }
+    }
+  },
+  "global": {
+    "duplicates": {},
+    "dup_count": 0,
+    "continuity": {
+      "integration-s1": {
+        "prefix": "TC-SIMINT",
+        "range": "1..227",
+        "count": 227,
+        "continuous": true
+      },
+      "integration-s2": {
+        "prefix": "TC-SIMINT",
+        "range": "228..524",
+        "count": 297,
+        "continuous": true
+      },
+      "rega-s1": {
+        "prefix": "TC-REGA",
+        "range": "1..31",
+        "count": 31,
+        "continuous": true
+      },
+      "rega-s2": {
+        "prefix": "TC-REGA",
+        "range": "32..57",
+        "count": 26,
+        "continuous": true
+      },
+      "regb-s1": {
+        "prefix": "TC-REGB",
+        "range": "1..45",
+        "count": 45,
+        "continuous": true
+      },
+      "regb-s2": {
+        "prefix": "TC-REGB",
+        "range": "46..93",
+        "count": 48,
+        "continuous": true
+      }
+    },
+    "unique_ids_total": 722
+  },
+  "sprint2_counts": {
+    "integration-s2": 297,
+    "rega-s2": 57,
+    "regb-s2": 48
+  },
+  "sprint2_total": 402,
+  "integration_sections": {
+    "A-S2-1": {
+      "count": 9,
+      "first": "TC-SIMINT-228",
+      "last": "TC-SIMINT-236",
+      "prio": {
+        "P0": 8,
+        "P1": 1
+      }
+    },
+    "A-S2-2": {
+      "count": 11,
+      "first": "TC-SIMINT-237",
+      "last": "TC-SIMINT-247",
+      "prio": {
+        "P0": 10,
+        "P1": 1
+      }
+    },
+    "A-S2-3": {
+      "count": 6,
+      "first": "TC-SIMINT-248",
+      "last": "TC-SIMINT-253",
+      "prio": {
+        "P0": 6
+      }
+    },
+    "A-S2-4": {
+      "count": 10,
+      "first": "TC-SIMINT-254",
+      "last": "TC-SIMINT-263",
+      "prio": {
+        "P0": 7,
+        "P1": 3
+      }
+    },
+    "A-S2-5": {
+      "count": 8,
+      "first": "TC-SIMINT-264",
+      "last": "TC-SIMINT-271",
+      "prio": {
+        "P0": 8
+      }
+    },
+    "A-S2-6": {
+      "count": 9,
+      "first": "TC-SIMINT-272",
+      "last": "TC-SIMINT-280",
+      "prio": {
+        "P0": 9
+      }
+    },
+    "A-S2-7": {
+      "count": 6,
+      "first": "TC-SIMINT-281",
+      "last": "TC-SIMINT-286",
+      "prio": {
+        "P0": 5,
+        "P1": 1
+      }
+    },
+    "A-S2-8": {
+      "count": 10,
+      "first": "TC-SIMINT-287",
+      "last": "TC-SIMINT-296",
+      "prio": {
+        "P0": 7,
+        "P1": 3
+      }
+    },
+    "A-S2-9": {
+      "count": 8,
+      "first": "TC-SIMINT-297",
+      "last": "TC-SIMINT-304",
+      "prio": {
+        "P0": 6,
+        "P1": 2
+      }
+    },
+    "A-S2-10": {
+      "count": 9,
+      "first": "TC-SIMINT-305",
+      "last": "TC-SIMINT-313",
+      "prio": {
+        "P0": 7,
+        "P1": 2
+      }
+    },
+    "A-S2-11": {
+      "count": 10,
+      "first": "TC-SIMINT-314",
+      "last": "TC-SIMINT-323",
+      "prio": {
+        "P0": 9,
+        "P1": 1
+      }
+    },
+    "A-S2-12": {
+      "count": 9,
+      "first": "TC-SIMINT-324",
+      "last": "TC-SIMINT-332",
+      "prio": {
+        "P0": 7,
+        "P1": 2
+      }
+    },
+    "A-S2-13": {
+      "count": 9,
+      "first": "TC-SIMINT-333",
+      "last": "TC-SIMINT-341",
+      "prio": {
+        "P0": 7,
+        "P1": 2
+      }
+    },
+    "A-S2-14": {
+      "count": 8,
+      "first": "TC-SIMINT-342",
+      "last": "TC-SIMINT-349",
+      "prio": {
+        "P0": 7,
+        "P1": 1
+      }
+    },
+    "A-S2-15": {
+      "count": 9,
+      "first": "TC-SIMINT-350",
+      "last": "TC-SIMINT-358",
+      "prio": {
+        "P0": 9
+      }
+    },
+    "A-S2-16": {
+      "count": 9,
+      "first": "TC-SIMINT-359",
+      "last": "TC-SIMINT-367",
+      "prio": {
+        "P0": 7,
+        "P1": 2
+      }
+    },
+    "A-S2-17": {
+      "count": 5,
+      "first": "TC-SIMINT-368",
+      "last": "TC-SIMINT-372",
+      "prio": {
+        "P1": 5
+      }
+    },
+    "A-S2-18": {
+      "count": 3,
+      "first": "TC-SIMINT-373",
+      "last": "TC-SIMINT-375",
+      "prio": {
+        "P0": 3
+      }
+    },
+    "BVA S2-A": {
+      "count": 37,
+      "first": "TC-SIMINT-376",
+      "last": "TC-SIMINT-412",
+      "prio": {
+        "P0": 14,
+        "P1": 23
+      }
+    },
+    "BVA S2-B": {
+      "count": 25,
+      "first": "TC-SIMINT-413",
+      "last": "TC-SIMINT-437",
+      "prio": {
+        "P0": 12,
+        "P1": 13
+      }
+    },
+    "耦合隐藏边界": {
+      "count": 23,
+      "first": "TC-SIMINT-438",
+      "last": "TC-SIMINT-460",
+      "prio": {
+        "P0": 19,
+        "P1": 4
+      }
+    },
+    "Pairwise 1": {
+      "count": 16,
+      "first": "TC-SIMINT-461",
+      "last": "TC-SIMINT-476",
+      "prio": {
+        "P0": 14,
+        "P1": 2
+      }
+    },
+    "Pairwise 2": {
+      "count": 16,
+      "first": "TC-SIMINT-477",
+      "last": "TC-SIMINT-492",
+      "prio": {
+        "P1": 4,
+        "P0": 12
+      }
+    },
+    "Pairwise 3": {
+      "count": 16,
+      "first": "TC-SIMINT-493",
+      "last": "TC-SIMINT-508",
+      "prio": {
+        "P1": 4,
+        "P0": 12
+      }
+    },
+    "Pairwise 4": {
+      "count": 16,
+      "first": "TC-SIMINT-509",
+      "last": "TC-SIMINT-524",
+      "prio": {
+        "P0": 13,
+        "P1": 3
+      }
+    }
+  },
+  "trace": {
+    "backlog_in_scope_pairs": 29,
+    "backlog_excluded_pairs": 8,
+    "int_matrix_rows": 37,
+    "int_covered_pairs": 29,
+    "int_excluded_pairs": 8,
+    "rega_matrix_rows": 22,
+    "regb_matrix_rows": 10,
+    "gap_in": [],
+    "extra_in": [],
+    "out_mismatch": [],
+    "dangling": [],
+    "unlinked": [
+      "TC-EC1-024"
+    ],
+    "s3_leak": [],
+    "all_s2_tc_linked": false
+  },
+  "hygiene": {
+    "integration-s2": {
+      "tbd_todo": [],
+      "signoff": [],
+      "declares_pending": true,
+      "prefilled_pass_rows": []
+    },
+    "rega-s2": {
+      "tbd_todo": [],
+      "signoff": [],
+      "declares_pending": true,
+      "prefilled_pass_rows": []
+    },
+    "regb-s2": {
+      "tbd_todo": [],
+      "signoff": [],
+      "declares_pending": true,
+      "prefilled_pass_rows": []
+    }
+  },
+  "redlight": {
+    "files": {
+      "ec1-fixtures.log": {
+        "exit_code": 0,
+        "kind": "fixtures-only",
+        "expected": 0,
+        "ok": true,
+        "bytes": 838,
+        "command": "bash tests/qa-suite/ec1/smoke.sh --fixtures-only",
+        "fail_count": 0,
+        "pass_count": 11,
+        "has_RESULT": false
+      },
+      "ec1-redlight.log": {
+        "exit_code": 1,
+        "kind": "red-light",
+        "expected": 1,
+        "ok": true,
+        "bytes": 4932,
+        "command": "bash tests/qa-suite/ec1/smoke.sh",
+        "fail_count": 19,
+        "pass_count": 12,
+        "has_RESULT": false
+      },
+      "integration-fixtures.log": {
+        "exit_code": 0,
+        "kind": "fixtures-only",
+        "expected": 0,
+        "ok": true,
+        "bytes": 1531,
+        "command": "bash tests/qa-suite/integration/run-sprint2.sh --fixtures-only",
+        "fail_count": 0,
+        "pass_count": 24,
+        "has_RESULT": true
+      },
+      "integration-redlight.log": {
+        "exit_code": 1,
+        "kind": "red-light",
+        "expected": 1,
+        "ok": true,
+        "bytes": 8158,
+        "command": "bash tests/qa-suite/integration/run-sprint2.sh --group A-S2-1,A-S2-5,A-S2-8,A-S2-11,A-S2-15",
+        "fail_count": 32,
+        "pass_count": 26,
+        "has_RESULT": true
+      },
+      "regression-powsybl-fixtures.log": {
+        "exit_code": 0,
+        "kind": "fixtures-only",
+        "expected": 0,
+        "ok": true,
+        "bytes": 861,
+        "command": "bash tests/qa-suite/regression-powsybl/run-sprint2.sh --fixtures-only",
+        "fail_count": 0,
+        "pass_count": 3,
+        "has_RESULT": false
+      },
+      "regression-powsybl-redlight.log": {
+        "exit_code": 1,
+        "kind": "red-light",
+        "expected": 1,
+        "ok": true,
+        "bytes": 1033,
+        "command": "bash tests/qa-suite/regression-powsybl/run-sprint2.sh --group C-S2-1",
+        "fail_count": 2,
+        "pass_count": 3,
+        "has_RESULT": false
+      },
+      "regression-sconnect-fixtures.log": {
+        "exit_code": 0,
+        "kind": "fixtures-only",
+        "expected": 0,
+        "ok": true,
+        "bytes": 724,
+        "command": "bash tests/qa-suite/regression-sconnect/run-sprint2.sh --fixtures-only",
+        "fail_count": 0,
+        "pass_count": 8,
+        "has_RESULT": false
+      },
+      "regression-sconnect-redlight.log": {
+        "exit_code": 1,
+        "kind": "red-light",
+        "expected": 1,
+        "ok": true,
+        "bytes": 725,
+        "command": "bash tests/qa-suite/regression-sconnect/run-sprint2.sh --group B-S2-2",
+        "fail_count": 2,
+        "pass_count": 0,
+        "has_RESULT": false
+      }
+    },
+    "missing": [],
+    "unexpected": []
+  },
+  "scripts": {
+    "integration": {
+      "path": "/workspace/tests/qa-suite/integration/run-sprint2.sh",
+      "bytes": 80260,
+      "cr_bytes": 0,
+      "pure_lf": true,
+      "bash_n": 0,
+      "bash_n_stderr": "",
+      "groups_assign": [],
+      "groups_deref": [],
+      "grep_capital_R": []
+    },
+    "regression-sconnect": {
+      "path": "/workspace/tests/qa-suite/regression-sconnect/run-sprint2.sh",
+      "bytes": 44451,
+      "cr_bytes": 0,
+      "pure_lf": true,
+      "bash_n": 0,
+      "bash_n_stderr": "",
+      "groups_assign": [],
+      "groups_deref": [],
+      "grep_capital_R": []
+    },
+    "regression-powsybl": {
+      "path": "/workspace/tests/qa-suite/regression-powsybl/run-sprint2.sh",
+      "bytes": 48195,
+      "cr_bytes": 0,
+      "pure_lf": true,
+      "bash_n": 0,
+      "bash_n_stderr": "",
+      "groups_assign": [],
+      "groups_deref": [],
+      "grep_capital_R": []
+    },
+    "ec1-smoke": {
+      "path": "/workspace/tests/qa-suite/ec1/smoke.sh",
+      "bytes": 44763,
+      "cr_bytes": 0,
+      "pure_lf": true,
+      "bash_n": 0,
+      "bash_n_stderr": "",
+      "groups_assign": [],
+      "groups_deref": [],
+      "grep_capital_R": []
+    }
+  },
+  "cross_check": {
+    "log_claims_int_tc": 297,
+    "script_count_int_tc": 297,
+    "match": true
+  },
+  "findings": [
+    {
+      "severity": "MAJOR",
+      "code": "TRACE_UNLINKED",
+      "detail": "用例未被任何矩阵行回链: ['TC-EC1-024'] (n=1)"
+    }
+  ],
+  "gate": "NO-GO"
+}
