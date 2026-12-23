@@ -1,0 +1,116 @@
+{
+  "fixtureSet": "powsybl-ieee-cdf",
+  "frozenBy": "Sprint 0 RB-17 freeze (2026-12-23)",
+  "origin": "IEEE Common Data Format benchmark cases (UW Power Systems Test Case Archive, 1993 archives)",
+  "usage": "Versioned QA fixture only; counts/hashes frozen against RB-17 expectations",
+  "generator": {
+    "jdk": "Temurin 25.0.5.1+2 (Windows x64)",
+    "maven": "3.9.16",
+    "powsybl": "7.5.0",
+    "powsyblIeeeCdfConverter": "7.5.0",
+    "powsyblOpenLoadFlow": "3.0.2",
+    "powsyblMathNative": "1.5.0",
+    "importer": "com.powsybl.ieeecdf.converter.IeeeCdfImporter",
+    "loadFlowParameters": "new LoadFlowParameters() defaults; DC via setDc(true)",
+    "command": "mvn -B -q -o exec:java -Dexec.args=\"<ieeeNNcdf.txt> <outputDir> <CASE_CODE> '<name>'\""
+  },
+  "tolerance": {
+    "numeric": "absolute/relative 1e-4",
+    "exact": "status, convergence boolean, counts, component statuses"
+  },
+  "cases": [
+    {
+      "caseCode": "IEEE_14",
+      "name": "IEEE 14-bus",
+      "sourceFile": "ieee14cdf.txt",
+      "sourceSha256": "5448a83877c914b5bc8f3afaf7d723a9a14a18fcea942a70f7b2a9d051c9bde1",
+      "sourceSizeBytes": 4712,
+      "busCount": 14,
+      "branchCount": 20,
+      "generatorCount": 5,
+      "loadCount": 11,
+      "shuntCompensatorCount": 1,
+      "baselines": {
+        "AC": {
+          "file": "ieee14-ac-baseline.json",
+          "sha256": "ab947ae59043ab05d395bc918b7fdf641f0bf2f2dfff421d633d3bc569ec46d7",
+          "status": "FULLY_CONVERGED",
+          "iterationCount": 3,
+          "slackBusId": "VL1_0",
+          "activePowerLossMw": 13.393272,
+          "reactivePowerLossMvar": 30.122388
+        },
+        "DC": {
+          "file": "ieee14-dc-baseline.json",
+          "sha256": "be906494bf02679dfd3a9f0626960b6d7ce8bb6206436617eec153c71f78071e",
+          "status": "FULLY_CONVERGED",
+          "iterationCount": 0,
+          "slackBusId": "VL1_0"
+        }
+      }
+    },
+    {
+      "caseCode": "IEEE_30",
+      "name": "IEEE 30-bus",
+      "sourceFile": "ieee30cdf.txt",
+      "sourceSha256": "e76397b725fc494be2c5d94aa8e64cd7014271a9bf66c53d517828f3eded3963",
+      "sourceSizeBytes": 9360,
+      "busCount": 30,
+      "branchCount": 41,
+      "generatorCount": 6,
+      "loadCount": 21,
+      "shuntCompensatorCount": 2,
+      "baselines": {
+        "AC": {
+          "file": "ieee30-ac-baseline.json",
+          "sha256": "16332cd7fd206daf8cfb0946eb397e82e3171ceb96e4df000038ff826f02de66",
+          "status": "FULLY_CONVERGED",
+          "iterationCount": 4,
+          "slackBusId": "VL1_0",
+          "activePowerLossMw": 17.551635,
+          "reactivePowerLossMvar": 33.037641
+        },
+        "DC": {
+          "file": "ieee30-dc-baseline.json",
+          "sha256": "d6eb74afd2353c49010f02586a858fa887b1cfb68397efb46bb90c3228296e64",
+          "status": "FULLY_CONVERGED",
+          "iterationCount": 0,
+          "slackBusId": "VL1_0"
+        }
+      }
+    },
+    {
+      "caseCode": "IEEE_118",
+      "name": "IEEE 118-bus",
+      "sourceFile": "ieee118cdf.txt",
+      "sourceSha256": "50bb9863f6194cbb48c3dd8e65b09f87f5c8d174d59b7209c1fd9060cb330369",
+      "sourceSizeBytes": 38734,
+      "busCount": 118,
+      "branchCount": 186,
+      "generatorCount": 54,
+      "loadCount": 91,
+      "shuntCompensatorCount": 14,
+      "baselines": {
+        "AC": {
+          "file": "ieee118-ac-baseline.json",
+          "sha256": "842c5c7613c2148756b288326315d31c6904ff5d521742ded9c154c06de5e4a8",
+          "status": "FULLY_CONVERGED",
+          "iterationCount": 6,
+          "slackBusId": "VL68_1",
+          "activePowerLossMw": 132.612554,
+          "reactivePowerLossMvar": -558.981162
+        },
+        "DC": {
+          "file": "ieee118-dc-baseline.json",
+          "sha256": "23d8f889052a543994faad45e58d90b2481aedb7a8916047472dc1802974e54f",
+          "status": "FULLY_CONVERGED",
+          "iterationCount": 0,
+          "slackBusId": "VL68_1"
+        }
+      }
+    }
+  ],
+  "notIncluded": [
+    "IEEE_30 N-1 基准（C-001..C-040 故障列表与基线结果）留待 Sprint 1 随 N-1 扫描实现落地"
+  ]
+}

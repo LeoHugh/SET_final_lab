@@ -138,7 +138,7 @@ do_build() {
   load_config
   jars_ready || die "boot jars missing — run 'bash script/build.sh' first"
 
-  log "building $APP_IMAGE"  docker build -f "$SX_DEPLOY/image/app.Dockerfile" -t "$APP_IMAGE" "$SX_ROOT"
+  log "building $APP_IMAGE"  docker build --build-arg "JRE_IMAGE=$JRE_IMAGE" -f "$SX_DEPLOY/image/app.Dockerfile" -t "$APP_IMAGE" "$SX_ROOT"
 
   local dist="$SX_ROOT/deliverable/webconsole/src/apps/console/dist"
   if [ ! -d "$dist" ]; then
@@ -151,7 +151,7 @@ do_build() {
     fi
   fi
   log "building $WEBCONSOLE_IMAGE"
-  docker build -f "$SX_DEPLOY/image/webconsole.Dockerfile" -t "$WEBCONSOLE_IMAGE" "$SX_ROOT"
+  docker build --build-arg "NGINX_IMAGE=$NGINX_IMAGE" -f "$SX_DEPLOY/image/webconsole.Dockerfile" -t "$WEBCONSOLE_IMAGE" "$SX_ROOT"
 }
 
 do_up() {

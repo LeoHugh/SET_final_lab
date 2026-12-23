@@ -246,8 +246,8 @@
 
 | 风险编号 | 风险描述 | 影响 | 验证/关闭门禁 | Owner |
 | --- | --- | --- | --- | --- |
-| `R-01` | PowSyBl 官方发布版本与本机 `powsybl-core` 快照可能存在差异；JDK 25 + 原生 KLU 库在 Windows/Linux 容器需实测 | 求解失败、构建不可复现 | Sprint 1 Day 1 锁定正式版本与依赖清单，双环境跑通 IEEE 14 AC/DC 与最小单测；失败则切换到已验证版本并走契约变更 | Dev + QA |
-| `R-02` | 内置 IEEE 算例源文件、SHA-256、基准快照尚未实际生成（RB-17 仅冻结要求与预期统计） | 统计/结果断言无法判定 | Sprint 1 Day 1 生成并评审夹具与哈希；EC1 前完成 | Dev + QA |
+| `R-01` | PowSyBl 官方发布版本与本机 `powsybl-core` 快照可能存在差异；JDK 25 + 原生 KLU 库在 Windows/Linux 容器需实测 | 求解失败、构建不可复现 | Sprint 1 Day 1 锁定正式版本与依赖清单，双环境跑通 IEEE 14 AC/DC 与最小单测；失败则切换到已验证版本并走契约变更。**已关闭（2026-12-23）**：锁定 `powsybl-core 7.5.0` / `powsybl-open-loadflow 3.0.2` / `powsybl-math-native 1.5.0`，Windows x64 与 `hermes-dev:4.4` Linux 容器 KLU 烟测通过，IEEE 14 AC/DC 双平台输出逐字节一致；证据见 `docs/04-baseline/Sprint0_基线与封板报告.md` 区块 2 | Dev + QA |
+| `R-02` | 内置 IEEE 算例源文件、SHA-256、基准快照尚未实际生成（RB-17 仅冻结要求与预期统计） | 统计/结果断言无法判定 | Sprint 1 Day 1 生成并评审夹具与哈希；EC1 前完成。**已关闭（2026-12-23）**：`ieee14cdf.txt` / `ieee30cdf.txt` / `ieee118cdf.txt` 源文件 SHA-256 与 14/30/118 AC/DC 基准快照（统计值 14/20/5、30/41/6、118/186/54，均 `FULLY_CONVERGED`）归档于 `tests/qa-suite/regression-powsybl/ieee/` 及同目录 `manifest.json`；IEEE 30 N-1 基准随 Sprint 1 N-1 扫描实现补齐 | Dev + QA |
 | `R-03` | WebSocket 复用现有平台通道的订阅细节（topic、鉴权、重连）未在代码层验证 | 实时进度不可用或串租户 | Sprint 1 第 1 周完成 WS 联调冒烟 + 断线重连对账用例；不合规时降级为 2s 轮询但保持验收口径 | Dev |
 | `R-04` | Sprint 2 真实规则告警替换 Sprint 1 Mock 时，规则模板配置/告警去重可能与平台现有行为不一致 | 重复告警、误告警 | Sprint 2 集成测试覆盖模板禁用、无越限、重复消息三种场景，并核对告警表与 WS | Dev + QA |
 | `R-05` | 容器内 SVG 字体缺失导致中文/符号显示异常或图形导出失败 | SVG 质量不达标 | Sprint 1 镜像内固化字体并在 Linux 容器执行 SVG 渲染检查 | Dev |
@@ -256,10 +256,10 @@
 ### 7.2 Sprint 1 准入条件清单
 
 - [x] RB-01 ~ RB-27 修正结论冻结，Contract Baseline 与本记录无未决冲突。
-- [ ] （Sprint 1 首日完成）RB-17 内置算例源文件、SHA-256、统计值与 AC/DC 基准夹具归档；R-02 关闭。
-- [ ] （Sprint 1 首日完成）PowSyBl 正式版本、OpenLoadFlow 与 KLU 在开发机/容器双环境自检记录；R-01 关闭。
+- [x] （2026-12-23 完成）RB-17 内置算例源文件、SHA-256、统计值与 AC/DC 基准夹具归档；R-02 关闭（证据：`tests/qa-suite/regression-powsybl/ieee/manifest.json` 与 6 个基准快照）。
+- [x] （2026-12-23 完成）PowSyBl 正式版本、OpenLoadFlow 与 KLU 在开发机/容器双环境自检记录；R-01 关闭（证据：Sprint0 封板报告区块 2，Windows/Linux 容器 IEEE 14 AC/DC 输出逐字节一致）。
 - [ ] OpenAPI/AsyncAPI（含 WS 最小载荷、Kafka 报文）与能力开关默认值写入代码仓库并纳入 CI 校验。
-- [ ] CI 具备 JaCoCo 覆盖率统计、静态扫描（零 Blocker/Critical）与 EC1 冒烟脚本骨架。
+- [x] （2026-12-23 完成）CI 具备 JaCoCo 覆盖率统计、静态扫描与 EC1 冒烟脚本骨架：`ci.yml` 新增 `java-quality` job（core/connectivity/edgeruntime `mvn install` 产出 `target/site/jacoco` 与 `spotbugsXml.xml`，汇总覆盖率与 priority=High 发现数并上传 artifact）；`tests/qa-suite/ec1/smoke.sh|.ps1` 骨架已接入 shell job（`--fixtures-only` 校验 RB-17 夹具）。说明：“零 Blocker/Critical”在当前 job 中为报告+告警口径，硬化门禁随 PBI-16 清理高危 Code Smell 后启用。
 
 ---
 
@@ -273,7 +273,7 @@ Product Backlog 与 Use Case 模型经 QA 预审共发现 **27 项 Requirement B
 2. **逻辑正确性：** 冲突项（角色、模块名、越限类型、Sprint 归属、UC 前置条件）已裁决统一。
 3. **可测试性：** 每个 PBI/UC 均有可观测断言、错误码与量化验收口径，可支撑 Dev 与 QA 基于同一 Baseline 并行开发。
 
-**最终判定：有条件通过（Conditional Pass），满足 Sprint 1 准入要求。** 两项首日执行类前置确认（RB-17、RB-02/R-01）未完成前，Sprint 1 编码可先基于契约与 Stub/Mock 开工，但不得关闭 EC1。
+**最终判定：有条件通过（Conditional Pass），满足 Sprint 1 准入要求。** RB-17 与 RB-02/R-01 已于 2026-12-23 关闭（证据见 §7.1/§7.2 与 Sprint0 封板报告区块 2）。`4.4.1` 单机 Docker 启动/初始冒烟与 OpenAPI/AsyncAPI 入库未完成前，Sprint 1 编码可先基于契约与 Stub/Mock 开工，但不得关闭 EC1。
 
 ### 8.2 签署状态
 

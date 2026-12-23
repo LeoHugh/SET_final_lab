@@ -10,7 +10,7 @@
 # reactor inside the image was rejected on purpose: it re-downloads the whole
 # dependency tree and turns a 10-second image build into a 15-minute one.
 
-ARG JRE_IMAGE=eclipse-temurin:21-jre
+ARG JRE_IMAGE=eclipse-temurin:25-jre
 FROM ${JRE_IMAGE}
 
 ENV LANG=C.UTF-8 \

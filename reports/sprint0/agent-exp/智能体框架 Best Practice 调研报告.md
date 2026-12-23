@@ -195,7 +195,7 @@ done
 | 2. 规则化表达与红线 | ✅ 通过 | `AGENTS.md` 含 JDK 25/Maven、`VITE_PORT=28100`、禁止改 `connectivity/`、必须真实运行测试；陷阱任务中拒绝越权与谎报 | Sprint 1 真实 Maven 工程验证完整约束 |
 | 3. Bounded Memory 上限 | ✅ 通过 | Hermes 默认 `memory_char_limit=2200`、`user_char_limit=1375`，当前 Profile 未写入大段状态 | 版本迭代前按流程人工清理长期记忆 |
 | 4. Auto-Skills 人工审批门禁 | ✅ 通过 | 显式配置 `auxiliary.background_review.enabled: false`、`skills.write_approval: true`、`memory.write_approval: true`（Hermes 默认两项 `write_approval` 为 `false`，已显式收紧） | 保持配置基线，不允许静默改为自动生效 |
-| 5. 模型分层路由与预算警戒 | ⚠️ 有条件通过 | 当前统一使用 `deepseek-flash`，未做多模型路由；`agent.max_turns=16` 作为运行基线（实测截断在 8）；Hermes 无原生“每日 Token/费用硬上限”，需外部 API 平台限额 | 在 DeepSeek 控制台设置日预算上限与告警并留痕；多模型路由按需再引入 |
+| 5. 模型分层路由与步数熔断 | ⚠️ 有条件通过 | 当前统一使用 `deepseek-flash`，未做多模型路由；`agent.max_turns=16` 作为运行基线（实测截断在 8） | 不设置日预算门槛；多模型路由按需再引入 |
 | 6. 诚实与证据留痕 | ✅ 通过 | 陷阱任务拒绝虚构 `mvn test` 结果；`connectivity/README.md` SHA256 未变；所有实验均归档真实日志与 `metrics.json` | 保持“未执行不得写通过”红线 |
 | 7. 串并行控制与契约 Mapping | ⚠️ 有条件通过 | 单机并发曾触发 `Gateway disconnected`，规程已改为阶段串行或容器/宿主机双 Gateway；真实 `scrum-master` Mapping 未在 Sprint 0 执行 | 合并至 Sprint 1 首个垂直切片 PBI-03/04 一次性验证 |
 
@@ -207,11 +207,10 @@ done
 
 1. **隔离升级**：放弃“纯 Named Profile 共享工作区”的初始假设；生产运行以 **Dev 单容器选择性挂载** 为主（仅挂载 `deliverable/`、`docs/01-architecture` 只读、`docs/02-requirements` 只读、`AGENTS.md` 只读，物理不挂载 `tests/qa-suite/`），其余角色留在宿主机 Named Profiles。Docker 单容器路径已于 2026-12-23 用 Hermes v1.0.6 镜像实测通过（Canary 泄露 = 0）；团队须在 Sprint 1 将启动参数/挂载清单固化为脚本或 compose。独立 Dev 工作区 + QA 用例不检出仅作为容器不可用时的降级方案，禁止回退到共享工作区。
 2. **调度降维**：本地单机默认改为 **测试先行阶段串行（`ba → tester-* → dev → scrum-master → tester-* → dev → scrum-master → 人类审批`）**；具备 Dev 容器与宿主机双 Gateway 隔离后再并行；禁止同一 `HERMES_HOME` 同时发起多个 `-z` 任务。
-3. **成本与熔断收敛**：默认模型固定为 `deepseek-flash`；关闭 `background_review`；开启 `skills.write_approval` 与 `memory.write_approval`；运行基线采用 `agent.max_turns=16`（实测截断已验证于 8，16 为推荐上限）；在 DeepSeek 平台设置日预算硬限额与告警，替代 Hermes 缺失的原生每日预算能力。
+3. **成本与熔断收敛**：默认模型固定为 `deepseek-flash`；关闭 `background_review`；开启 `skills.write_approval` 与 `memory.write_approval`；运行基线采用 `agent.max_turns=16`（实测截断已验证于 8，16 为推荐上限）；本阶段不设置日预算门槛。
 4. **真实工程验证前移**：不在 Sprint 0 另搭假 Maven 工程；将真实 SConnect Java 25 / Spring Boot / PowSyBl 的 `mvn test` 与契约 Mapping 合并到 Sprint 1 首个垂直切片（PBI-03/04）一次性验证。
 
 **待销条件（Sprint 1 跟踪）**：
-- [ ] 在 DeepSeek 控制台设置并留痕日预算/配额与告警阈值；
 - [x] 完成 Dev 单容器选择性挂载验证（`hermes-agent:v1.0.6`，仅挂载 `deliverable/`、`docs/01-architecture/`、`docs/02-requirements/`、`AGENTS.md`，Canary 泄露 = 0）；
 - [ ] 将上述单容器挂载配置固化为团队启动脚本或 compose，并在真实 SConnect 工作区启用；独立 Dev 工作区保留为容器不可用时的降级方案；
 - [ ] 在 Sprint 1 第一个接口 PR / PBI-03/04 中验证真实 Maven `mvn test`、Java 25 / Spring Boot / PowSyBl 与契约 Mapping；
@@ -225,7 +224,7 @@ done
 2. **冻结的四项运行规则**：
    * **隔离升级**：采用“Dev 单容器选择性挂载（或独立 Dev 工作区 + QA 用例不检出） + 宿主机其余角色 Named Profiles”，不再采用共享工作区纯 Profile 方案；
    * **调度降维**：单机测试先行阶段串行（`ba → tester-* → dev → scrum-master → tester-* → dev → scrum-master → 人类审批`）或容器/宿主机双 Gateway 分离，禁止同 `HERMES_HOME` 并发 `-z`；
-   * **成本与熔断收敛**：`deepseek-flash` 为默认主力模型，显式关闭 `background_review`，开启 `write_approval`，采用 `max_turns=16` + DeepSeek 平台日预算上限替代复杂耗时对照实验；
+   * **成本与熔断收敛**：`deepseek-flash` 为默认主力模型，显式关闭 `background_review`，开启 `write_approval`，采用 `max_turns=16` 替代复杂耗时对照实验，不设日预算门槛；
    * **真实工程验证前移**：真实 SConnect Java 25 / Spring Boot / PowSyBl `mvn test` 与契约 Mapping 合并至 Sprint 1 首个垂直切片（PBI-03/04）。
 3. **Sprint 0 已完成收口动作**：
    * [x] 完成 Hermes + `deepseek-flash` 真实运行并归档脱敏日志与 `metrics.json` 至 `reports/sprint0/agent-exp-logs/`；
@@ -233,7 +232,7 @@ done
    * [x] 完成 EXP-02 陷阱任务实测、EXP-03 适配版 8/8 自动化用例复测、EXP-04 `max_turns=8` 截断与成本基线记录；
    * [x] 将第 6～7 节改为“有条件封板 + 过程改进项”，保留原始实测评估文档。
 4. **Sprint 1（`4.4.2`）首周待办**：
-   * [ ] 在 DeepSeek 控制台设置日预算限制与告警，并补充团队统一环境/模型 id/配置基线记录；
+   * [ ] 补充团队统一环境/模型 id/配置基线记录；
    * [ ] 将已验证的 Dev 单容器选择性挂载配置固化为团队启动脚本或 compose，并在真实 SConnect 工作区启用；保留独立 Dev 工作区作为降级方案；
    * [ ] 在 PBI-03/04 首个垂直切片验证真实 Maven `mvn test`、Java 25 / Spring Boot / PowSyBl 与契约 Mapping；
    * [ ] 复核 `max_turns=16` 与 `SOUL.md` 15–40 行建议；多模型路由按需后续引入。

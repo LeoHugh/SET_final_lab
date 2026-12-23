@@ -91,7 +91,7 @@ function Invoke-Build {
     if (-not (Test-JarsReady)) { Stop-WithError "boot jars missing - run 'bash script/build.sh' first" }
 
     Write-Log "building $($env:APP_IMAGE)"
-    & docker build -f (Join-Path $SxDeploy 'image/app.Dockerfile') -t $env:APP_IMAGE $SxRoot
+    & docker build --build-arg "JRE_IMAGE=$($env:JRE_IMAGE)" -f (Join-Path $SxDeploy 'image/app.Dockerfile') -t $env:APP_IMAGE $SxRoot
     if ($LASTEXITCODE -ne 0) { Stop-WithError 'app image build failed' }
 
     $dist = Join-Path $SxRoot 'deliverable/webconsole/src/apps/console/dist'
@@ -108,7 +108,7 @@ function Invoke-Build {
         }
     }
     Write-Log "building $($env:WEBCONSOLE_IMAGE)"
-    & docker build -f (Join-Path $SxDeploy 'image/webconsole.Dockerfile') -t $env:WEBCONSOLE_IMAGE $SxRoot
+    & docker build --build-arg "NGINX_IMAGE=$($env:NGINX_IMAGE)" -f (Join-Path $SxDeploy 'image/webconsole.Dockerfile') -t $env:WEBCONSOLE_IMAGE $SxRoot
 }
 
 function Invoke-Up {

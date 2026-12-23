@@ -21,6 +21,9 @@ jobs:
       - name: Check names
         run: bash script/check/naming.sh
 
+      - name: EC1 smoke skeleton (IEEE fixtures)
+        run: bash tests/qa-suite/ec1/smoke.sh --fixtures-only
+
   powershell:
     runs-on: windows-latest
     steps:
@@ -43,3 +46,92 @@ jobs:
             }
           }
           if ($failed) { exit 1 }
+
+  java-quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Test, coverage and static scan
+        run: |
+          for pom in \
+            deliverable/core/src/pom.xml \
+            deliverable/connectivity/src/pom.xml \
+            deliverable/edgeruntime/src/pom.xml; do
+            echo "::group::$pom"
+            mvn -B -f "$pom" install
+            echo "::endgroup::"
+          done
+
+      - name: Coverage summary
+        run: |
+          python3 - <<'PY'
+          import glob, os, xml.etree.ElementTree as ET
+
+          rows = []
+          for module in ["core", "connectivity", "edgeruntime"]:
+              covered = missed = 0
+              for path in glob.glob(f"deliverable/{module}/src/**/target/site/jacoco/jacoco.xml", recursive=True):
+                  root = ET.parse(path).getroot()
+                  for counter in root.iter("counter"):
+                      if counter.get("type") == "LINE":
+                          missed += int(counter.get("missed"))
+                          covered += int(counter.get("covered"))
+              total = covered + missed
+              pct = 100.0 * covered / total if total else 0.0
+              rows.append(f"| {module} | {covered} | {missed} | {pct:.1f}% |")
+
+          table = "\n".join(
+              ["| module | lines covered | lines missed | coverage |", "| --- | --- | --- | --- |"] + rows
+          )
+          print(table)
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as fh:
+                  fh.write("### JaCoCo line coverage\n\n" + table + "\n")
+          PY
+
+      - name: Static scan summary
+        run: |
+          python3 - <<'PY'
+          import glob, os, xml.etree.ElementTree as ET
+
+          per_module = {}
+          high = total = 0
+          for path in glob.glob("deliverable/**/target/spotbugsXml.xml", recursive=True):
+              root = ET.parse(path).getroot()
+              bugs = root.findall("BugInstance")
+              module_high = sum(1 for bug in bugs if bug.get("priority") == "1")
+              high += module_high
+              total += len(bugs)
+              per_module[path] = (module_high, len(bugs))
+
+          print(f"SpotBugs findings: high(Blocker/Critical)={high}, total={total}")
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as fh:
+                  fh.write(f"### SpotBugs\n\nhigh(Blocker/Critical)={high}, total={total}\n")
+
+          # Sprint 0 only establishes the scan report; PBI-16 clears the legacy
+          # baseline and turns this into the NFR-05 zero Blocker/Critical gate.
+          for path, (module_high, _) in sorted(per_module.items()):
+              if module_high:
+                  print(f"::warning title=SpotBugs high::{path}: {module_high} finding(s)")
+          PY
+
+      - name: Upload quality reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: java-quality-reports
+          path: |
+            deliverable/**/target/site/jacoco
+            deliverable/**/target/spotbugsXml.xml
+            deliverable/**/target/spotbugs.html
+          if-no-files-found: ignore
