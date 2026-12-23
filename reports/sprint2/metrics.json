@@ -557,6 +557,108 @@
         "first_seen": 1798051785.1509824,
         "last_seen": 1798052088.0825746
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T19:06:42Z",
+      "role": "tester-reg-b",
+      "label": "stage2-tester-reg-b",
+      "branch": "feature/sprint2-tdd-red",
+      "changed_files": [
+        "tests/qa-suite/regression-powsybl/n1-sprint2/ieee30-n1-40-contingencies.json",
+        "tests/qa-suite/regression-powsybl/n1-sprint2/ieee30-n1-islanding.json",
+        "tests/qa-suite/regression-powsybl/n1-sprint2/verify_sprint2.py",
+        "tests/qa-suite/regression-powsybl/run-sprint2.sh",
+        "tests/qa-suite/regression-powsybl/test-cases-sprint2.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-bd08f0217189408043d9b56c58cb5f10e84045df363bb1043f086512ffea385b",
+        "model": "deepseek-flash",
+        "api_call_count": 20,
+        "input_tokens": 114385,
+        "output_tokens": 71902,
+        "cache_read_tokens": 1728128,
+        "reasoning_tokens": 23611,
+        "estimated_cost_usd": 0.06548333399999999,
+        "cost_status": "estimated",
+        "first_seen": 1798052428.4158924,
+        "last_seen": 1798052717.1436086
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T19:14:48Z",
+      "role": "tester-reg-b",
+      "label": "stage2-tester-reg-b-done",
+      "branch": "feature/sprint2-tdd-red",
+      "changed_files": [
+        "reports/sprint2/metrics.json",
+        "tests/qa-suite/regression-powsybl/README.md",
+        "tests/qa-suite/regression-powsybl/n1-sprint2/ieee30-n1-40-contingencies.json",
+        "tests/qa-suite/regression-powsybl/n1-sprint2/ieee30-n1-islanding.json",
+        "tests/qa-suite/regression-powsybl/n1-sprint2/verify_sprint2.py",
+        "tests/qa-suite/regression-powsybl/run-sprint2.sh",
+        "tests/qa-suite/regression-powsybl/test-cases-sprint2.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-4ae278daa5efb9cafd94b68f937a3e90a9119e98c54ddd2c75373fd6b41bd578",
+        "model": "deepseek-flash",
+        "api_call_count": 18,
+        "input_tokens": 49343,
+        "output_tokens": 11674,
+        "cache_read_tokens": 796160,
+        "reasoning_tokens": 3923,
+        "estimated_cost_usd": 0.016794330000000003,
+        "cost_status": "estimated",
+        "first_seen": 1798053090.4056156,
+        "last_seen": 1798053220.564531
+      }
     }
   ]
 }
