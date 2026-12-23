@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE iidm:network [
+  <!ENTITY % xxe SYSTEM "http://127.0.0.1:9/simint-xxe-param.dtd">
+  %xxe;
+]>
+<iidm:network xmlns:iidm="http://www.powsybl.org/schema/iidm/1_6" id="qa-xxe-param" caseDate="2026-01-01T00:00:00.000+00:00" forecastDistance="0" sourceFormat="qa-sprint2">
+  <iidm:substation id="S-XXE" name="xxe-param">
+    <iidm:voltageLevel id="VL-XXE" name="VL-XXE" nominalV="138.0" topologyKind="BUS_BREAKER">
+      <iidm:busBreakerTopology>
+        <iidm:bus id="B-1" name="B-1"/>
+      </iidm:busBreakerTopology>
+      <iidm:load id="LOAD-1" name="LOAD-1" loadType="UNDEFINED" p0="10.0" q0="3.0" bus="B-1" connectableBus="B-1"/>
+    </iidm:voltageLevel>
+  </iidm:substation>
+</iidm:network>

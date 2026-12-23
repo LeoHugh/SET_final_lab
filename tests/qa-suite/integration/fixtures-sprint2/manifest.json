@@ -1,0 +1,121 @@
+{
+  "fixtureSet": "sprint2-4.4.3",
+  "generatedBy": "generate_fixtures.py (deterministic, stdlib only)",
+  "note": "20MB / 20MB+1 oversize files are generated at runtime by run-sprint2.sh under ${TMPDIR:-/tmp}/simint-s2-logs, not committed.",
+  "files": [
+    {
+      "file": "adjustments-invalid.json",
+      "role": "adjustments 负样例（targetPMw=10000.1 超出 [-10000,10000]，期望 SIM-400-001）",
+      "sizeBytes": 387,
+      "sha256": "199d54caca2608e58f826faf065288c23de84fba7cd5390ede7b6059a7033bb0"
+    },
+    {
+      "file": "adjustments-valid.json",
+      "role": "adjustments 正样例（1 LOAD + 1 GENERATOR，targetQMvar=null 与数值）",
+      "sizeBytes": 512,
+      "sha256": "434896374ca9320c184b3fdb4e1365a1315766edc535dc4d3a056bb04e915121"
+    },
+    {
+      "file": "contingencies-invalid.json",
+      "role": "N-1 非法故障集（重复 contingencyId，期望 SIM-400-005）",
+      "sizeBytes": 516,
+      "sha256": "2cedc26b7421aba8388b0c4403229863a404ec9ced3a9495ca7a4bae3d954f1c"
+    },
+    {
+      "file": "contingencies-islanding.json",
+      "role": "N-1 孤岛故障集（LINE-RADIAL-1 + LINE-001，期望 ISLANDED 标注不中断扫描）",
+      "sizeBytes": 524,
+      "sha256": "a11ff8c1ada0b829bd5354d291b482077488944af71da6ccecb1d1b7c6d4c9ed"
+    },
+    {
+      "file": "contingencies-valid.json",
+      "role": "N-1 合法故障集（3 条 BRANCH：LINE-001..003）",
+      "sizeBytes": 622,
+      "sha256": "cbcce870549e36db5c0d668e60d17213866d4ebeedbe8384f268dadf4e3b38bd"
+    },
+    {
+      "file": "empty.xiidm",
+      "role": "0 字节文件（期望 SIM-400-003）",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "malformed.xiidm",
+      "role": "畸形/截断 XIIDM（解析失败，期望 SIM-400-003）",
+      "sizeBytes": 420,
+      "sha256": "69cf4167be713d4ca26e071df3ca0535a8b86d12207ecb6709069493e9391bde"
+    },
+    {
+      "file": "malicious-svg-foreignobject.svg",
+      "role": "恶意 SVG：foreignObject 内嵌脚本注入",
+      "sizeBytes": 613,
+      "sha256": "26bb9ed7d4baa52997b794225b6db4ea6b26c3094938fff735718ca2d12b28b7"
+    },
+    {
+      "file": "malicious-svg-js-href.svg",
+      "role": "恶意 SVG：javascript: href 注入",
+      "sizeBytes": 603,
+      "sha256": "ef90c9e381bae8f211d2abeebb6ab4312d3147d2eec10a472d279cba93cf0502"
+    },
+    {
+      "file": "malicious-svg-onload.svg",
+      "role": "恶意 SVG：onload 事件属性注入",
+      "sizeBytes": 463,
+      "sha256": "df3e6bafa90caf65dbaa0ae3c32429a9fd6fc32b33cc0a0a15a6f9563bcf5286"
+    },
+    {
+      "file": "malicious-svg-script.svg",
+      "role": "恶意 SVG：<script> 注入（哨兵 __SIMINT_XSS_SENTINEL__）",
+      "sizeBytes": 497,
+      "sha256": "ccea4bae184aade714ee2a06d3cfd0207b6461392cda5d9b37db97d8e8d73df2"
+    },
+    {
+      "file": "sample-valid.cdf",
+      "role": "合法 IEEE CDF（4 母线 / 3 支路）",
+      "sizeBytes": 792,
+      "sha256": "554f1763853a73a40309f2b2c4f0f4a67b5ffe55e0fc282d58b772ec379fce6d"
+    },
+    {
+      "file": "sample-valid.m",
+      "role": "合法 MATPOWER v2 .m（4 母线 / 3 支路）",
+      "sizeBytes": 487,
+      "sha256": "673d5ff2179df7ecfca7526b547f4e329752ab61a600f49c71113aab6577f810"
+    },
+    {
+      "file": "sample-valid.xiidm",
+      "role": "合法 XIIDM（4 母线 / 3 负荷 / 1 发电机 / 3 线路）",
+      "sizeBytes": 1902,
+      "sha256": "9a4f831ed0f06a33c620932b4cbe2a230c6a0d1446904fa3b1ea7229aae97833"
+    },
+    {
+      "file": "synthetic-200.xiidm",
+      "role": "合成 XIIDM（200 LOAD + 200 环网 LINE + 1 径向 LINE-RADIAL-1，用于 199/200 边界与孤岛故障）",
+      "sizeBytes": 82096,
+      "sha256": "06f57939e3e4a301d8cc32bdf0b7a7bef9b06c0468a0184829f9da3c98a44967"
+    },
+    {
+      "file": "xxe-doctype.cdf",
+      "role": "XXE：CDF 载荷 DOCTYPE 外部实体",
+      "sizeBytes": 134,
+      "sha256": "de3d09851bdacedab2e411c8ad24f71b0ea58f970e4ae8e44009fc7ccb478c77"
+    },
+    {
+      "file": "xxe-doctype.xiidm",
+      "role": "XXE：DOCTYPE 外部实体（file:///etc/hostname）",
+      "sizeBytes": 711,
+      "sha256": "4746aa0fe9c09556520684eefafc932c49b04e305a0e13d71aae14e289724772"
+    },
+    {
+      "file": "xxe-param.xiidm",
+      "role": "XXE：参数实体（http://127.0.0.1:9/simint-xxe-param.dtd）",
+      "sizeBytes": 740,
+      "sha256": "0fbe853a4afd3d37ed14eb7531084d20c7cebd07c3c71d984f3530db30102b97"
+    },
+    {
+      "file": "xxe-xinclude.xiidm",
+      "role": "XXE：XInclude（file:///etc/hostname）",
+      "sizeBytes": 743,
+      "sha256": "e9b632d4a6d099a6f4600e1307de8be7fc35c280bd7a93332070ae0286c66efe"
+    }
+  ]
+}

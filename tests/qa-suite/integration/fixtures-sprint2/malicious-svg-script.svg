@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="400" height="300" viewBox="0 0 400 300">
+  <title>simint malicious svg fixture</title>
+  <rect x="10" y="10" width="120" height="40" fill="#ddeeff" stroke="#334455"/>
+  <text x="20" y="35" font-size="12">Bus-1</text>
+  <script type="text/javascript">window.__SIMINT_XSS_SENTINEL__='executed';</script>
+  <text x="20" y="80" font-size="10">script payload</text>
+</svg>

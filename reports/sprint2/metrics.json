@@ -46,6 +46,280 @@
         "first_seen": 1798046660.9415789,
         "last_seen": 1798046831.9044032
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T17:37:32Z",
+      "role": "tester-int",
+      "label": "stage2-tester-int",
+      "branch": "feature/sprint2-tdd-red",
+      "changed_files": [
+        "tests/qa-suite/integration/fixtures-sprint2/adjustments-invalid.json",
+        "tests/qa-suite/integration/fixtures-sprint2/adjustments-valid.json",
+        "tests/qa-suite/integration/fixtures-sprint2/contingencies-invalid.json",
+        "tests/qa-suite/integration/fixtures-sprint2/contingencies-islanding.json",
+        "tests/qa-suite/integration/fixtures-sprint2/contingencies-valid.json",
+        "tests/qa-suite/integration/fixtures-sprint2/empty.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/generate_fixtures.py",
+        "tests/qa-suite/integration/fixtures-sprint2/malformed.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/malicious-svg-foreignobject.svg",
+        "tests/qa-suite/integration/fixtures-sprint2/malicious-svg-js-href.svg",
+        "tests/qa-suite/integration/fixtures-sprint2/malicious-svg-onload.svg",
+        "tests/qa-suite/integration/fixtures-sprint2/malicious-svg-script.svg",
+        "tests/qa-suite/integration/fixtures-sprint2/manifest.json",
+        "tests/qa-suite/integration/fixtures-sprint2/sample-valid.cdf",
+        "tests/qa-suite/integration/fixtures-sprint2/sample-valid.m",
+        "tests/qa-suite/integration/fixtures-sprint2/sample-valid.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/synthetic-200.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/xxe-doctype.cdf",
+        "tests/qa-suite/integration/fixtures-sprint2/xxe-doctype.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/xxe-param.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/xxe-xinclude.xiidm",
+        "tests/qa-suite/integration/test-cases-sprint2.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-330c33cd341c9446882a477e1bb362d0367be76992c361ebe15f6ff93daef10c",
+        "model": "deepseek-flash",
+        "api_call_count": 20,
+        "input_tokens": 81835,
+        "output_tokens": 6629,
+        "cache_read_tokens": 1418112,
+        "reasoning_tokens": 3751,
+        "estimated_cost_usd": 0.020506986000000005,
+        "cost_status": "estimated",
+        "first_seen": 1798047355.5232904,
+        "last_seen": 1798047429.109456
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T17:38:19Z",
+      "role": "tester-int",
+      "label": "stage2-tester-int-p3",
+      "branch": "feature/sprint2-tdd-red",
+      "changed_files": [
+        "reports/sprint2/metrics.json",
+        "tests/qa-suite/integration/fixtures-sprint2/adjustments-invalid.json",
+        "tests/qa-suite/integration/fixtures-sprint2/adjustments-valid.json",
+        "tests/qa-suite/integration/fixtures-sprint2/contingencies-invalid.json",
+        "tests/qa-suite/integration/fixtures-sprint2/contingencies-islanding.json",
+        "tests/qa-suite/integration/fixtures-sprint2/contingencies-valid.json",
+        "tests/qa-suite/integration/fixtures-sprint2/empty.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/generate_fixtures.py",
+        "tests/qa-suite/integration/fixtures-sprint2/malformed.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/malicious-svg-foreignobject.svg",
+        "tests/qa-suite/integration/fixtures-sprint2/malicious-svg-js-href.svg",
+        "tests/qa-suite/integration/fixtures-sprint2/malicious-svg-onload.svg",
+        "tests/qa-suite/integration/fixtures-sprint2/malicious-svg-script.svg",
+        "tests/qa-suite/integration/fixtures-sprint2/manifest.json",
+        "tests/qa-suite/integration/fixtures-sprint2/sample-valid.cdf",
+        "tests/qa-suite/integration/fixtures-sprint2/sample-valid.m",
+        "tests/qa-suite/integration/fixtures-sprint2/sample-valid.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/synthetic-200.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/xxe-doctype.cdf",
+        "tests/qa-suite/integration/fixtures-sprint2/xxe-doctype.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/xxe-param.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/xxe-xinclude.xiidm",
+        "tests/qa-suite/integration/test-cases-sprint2.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-330c33cd341c9446882a477e1bb362d0367be76992c361ebe15f6ff93daef10c",
+        "model": "deepseek-flash",
+        "api_call_count": 20,
+        "input_tokens": 81835,
+        "output_tokens": 6629,
+        "cache_read_tokens": 1418112,
+        "reasoning_tokens": 3751,
+        "estimated_cost_usd": 0.020506986000000005,
+        "cost_status": "estimated",
+        "first_seen": 1798047355.5232904,
+        "last_seen": 1798047429.109456
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T17:42:32Z",
+      "role": "tester-int",
+      "label": "stage2-tester-int-final",
+      "branch": "feature/sprint2-tdd-red",
+      "changed_files": [
+        "reports/sprint2/metrics.json",
+        "tests/qa-suite/integration/fixtures-sprint2/adjustments-invalid.json",
+        "tests/qa-suite/integration/fixtures-sprint2/adjustments-valid.json",
+        "tests/qa-suite/integration/fixtures-sprint2/contingencies-invalid.json",
+        "tests/qa-suite/integration/fixtures-sprint2/contingencies-islanding.json",
+        "tests/qa-suite/integration/fixtures-sprint2/contingencies-valid.json",
+        "tests/qa-suite/integration/fixtures-sprint2/empty.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/generate_fixtures.py",
+        "tests/qa-suite/integration/fixtures-sprint2/malformed.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/malicious-svg-foreignobject.svg",
+        "tests/qa-suite/integration/fixtures-sprint2/malicious-svg-js-href.svg",
+        "tests/qa-suite/integration/fixtures-sprint2/malicious-svg-onload.svg",
+        "tests/qa-suite/integration/fixtures-sprint2/malicious-svg-script.svg",
+        "tests/qa-suite/integration/fixtures-sprint2/manifest.json",
+        "tests/qa-suite/integration/fixtures-sprint2/sample-valid.cdf",
+        "tests/qa-suite/integration/fixtures-sprint2/sample-valid.m",
+        "tests/qa-suite/integration/fixtures-sprint2/sample-valid.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/synthetic-200.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/xxe-doctype.cdf",
+        "tests/qa-suite/integration/fixtures-sprint2/xxe-doctype.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/xxe-param.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/xxe-xinclude.xiidm",
+        "tests/qa-suite/integration/run-sprint2.sh",
+        "tests/qa-suite/integration/test-cases-sprint2.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-66c9f1fe006f4937464d5005299599c1327838bd750d7c362d43b1c80a06dde8",
+        "model": "deepseek-flash",
+        "api_call_count": 20,
+        "input_tokens": 60713,
+        "output_tokens": 56429,
+        "cache_read_tokens": 847488,
+        "reasoning_tokens": 24763,
+        "estimated_cost_usd": 0.045506814,
+        "cost_status": "estimated",
+        "first_seen": 1798047558.6894603,
+        "last_seen": 1798047723.4943676
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T17:45:02Z",
+      "role": "tester-int",
+      "label": "stage2-tester-int-done",
+      "branch": "feature/sprint2-tdd-red",
+      "changed_files": [
+        "reports/sprint2/metrics.json",
+        "tests/qa-suite/integration/README.md",
+        "tests/qa-suite/integration/fixtures-sprint2/adjustments-invalid.json",
+        "tests/qa-suite/integration/fixtures-sprint2/adjustments-valid.json",
+        "tests/qa-suite/integration/fixtures-sprint2/contingencies-invalid.json",
+        "tests/qa-suite/integration/fixtures-sprint2/contingencies-islanding.json",
+        "tests/qa-suite/integration/fixtures-sprint2/contingencies-valid.json",
+        "tests/qa-suite/integration/fixtures-sprint2/empty.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/generate_fixtures.py",
+        "tests/qa-suite/integration/fixtures-sprint2/malformed.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/malicious-svg-foreignobject.svg",
+        "tests/qa-suite/integration/fixtures-sprint2/malicious-svg-js-href.svg",
+        "tests/qa-suite/integration/fixtures-sprint2/malicious-svg-onload.svg",
+        "tests/qa-suite/integration/fixtures-sprint2/malicious-svg-script.svg",
+        "tests/qa-suite/integration/fixtures-sprint2/manifest.json",
+        "tests/qa-suite/integration/fixtures-sprint2/sample-valid.cdf",
+        "tests/qa-suite/integration/fixtures-sprint2/sample-valid.m",
+        "tests/qa-suite/integration/fixtures-sprint2/sample-valid.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/synthetic-200.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/xxe-doctype.cdf",
+        "tests/qa-suite/integration/fixtures-sprint2/xxe-doctype.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/xxe-param.xiidm",
+        "tests/qa-suite/integration/fixtures-sprint2/xxe-xinclude.xiidm",
+        "tests/qa-suite/integration/run-sprint2.sh",
+        "tests/qa-suite/integration/test-cases-sprint2.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-de0f975238c45ec25b653275f967214939f0af5145cdd0d344883bf278d6f804",
+        "model": "deepseek-flash",
+        "api_call_count": 14,
+        "input_tokens": 49373,
+        "output_tokens": 7487,
+        "cache_read_tokens": 767232,
+        "reasoning_tokens": 2730,
+        "estimated_cost_usd": 0.014199846,
+        "cost_status": "estimated",
+        "first_seen": 1798047826.945483,
+        "last_seen": 1798047885.1711452
+      }
     }
   ]
 }

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<iidm:network xmlns:iidm="http://www.powsybl.org/schema/iidm/1_6" xmlns:xi="http://www.w3.org/2001/XInclude" id="qa-xxe-xinclude" caseDate="2026-01-01T00:00:00.000+00:00" forecastDistance="0" sourceFormat="qa-sprint2">
+  <iidm:substation id="S-XXE" name="xxe-xinclude">
+    <iidm:voltageLevel id="VL-XXE" name="VL-XXE" nominalV="138.0" topologyKind="BUS_BREAKER">
+      <iidm:busBreakerTopology>
+        <iidm:bus id="B-1" name="B-1"/>
+      </iidm:busBreakerTopology>
+      <iidm:load id="LOAD-1" name="LOAD-1" loadType="UNDEFINED" p0="10.0" q0="3.0" bus="B-1" connectableBus="B-1"/>
+    </iidm:voltageLevel>
+  </iidm:substation>
+  <xi:include href="file:///etc/hostname" parse="text"/>
+</iidm:network>
