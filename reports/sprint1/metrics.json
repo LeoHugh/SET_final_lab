@@ -908,6 +908,156 @@
         "first_seen": 1798040492.6461422,
         "last_seen": 1798040914.6184568
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T17:13:08Z",
+      "role": "scrum-master",
+      "label": "stage5-sprint1-report",
+      "branch": "feature/sprint1-stage5-report",
+      "changed_files": [
+        "tests/qa-suite/ec1/smoke.sh",
+        "tests/qa-suite/integration/run.sh",
+        "tests/qa-suite/regression-powsybl/compare_baseline.py",
+        "tests/qa-suite/regression-powsybl/run.sh",
+        "tests/qa-suite/regression-sconnect/run.sh"
+      ],
+      "boundary_ok": false,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-c4fd0179a0a21f0eb4012466efd59674706007d1c3702129f3f7bc136f6b4db2",
+        "model": "deepseek-flash",
+        "api_call_count": 16,
+        "input_tokens": 71220,
+        "output_tokens": 16842,
+        "cache_read_tokens": 1024640,
+        "reasoning_tokens": 10842,
+        "estimated_cost_usd": 0.023862119999999997,
+        "cost_status": "estimated",
+        "first_seen": 1798045844.8474097,
+        "last_seen": 1798045934.350232
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T17:17:03Z",
+      "role": "scrum-master",
+      "label": "stage5-sprint1-report",
+      "branch": "feature/sprint1-stage5-closeout",
+      "changed_files": [
+        "reports/sprint1/metrics.json",
+        "tests/qa-suite/ec1/smoke.sh",
+        "tests/qa-suite/integration/run.sh",
+        "tests/qa-suite/regression-powsybl/compare_baseline.py",
+        "tests/qa-suite/regression-powsybl/run.sh",
+        "tests/qa-suite/regression-sconnect/run.sh"
+      ],
+      "boundary_ok": false,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-d0fc3f1485d54282d59d190c7f413d56744ba073399f1f2cb2b70c6df232bb16",
+        "model": "deepseek-flash",
+        "api_call_count": 16,
+        "input_tokens": 59498,
+        "output_tokens": 7291,
+        "cache_read_tokens": 720896,
+        "reasoning_tokens": 3795,
+        "estimated_cost_usd": 0.015461988000000001,
+        "cost_status": "estimated",
+        "first_seen": 1798046124.5210404,
+        "last_seen": 1798046188.9909759
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T17:22:37Z",
+      "role": "scrum-master",
+      "label": "stage5-sprint1-closeout",
+      "branch": "feature/sprint1-stage5-closeout",
+      "changed_files": [
+        "reports/sprint1/metrics.json",
+        "docs/04-baseline/Sprint1_基线与封板报告.md",
+        "reports/sprint1/Sprint1_阶段报告.md",
+        "reports/sprint1/build-logs/slice2-jacoco.csv"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-f4d3a3d41d123c3e662990e798d71c2aef85b432a74a7e3ada1eefeafb38d668",
+        "model": "deepseek-flash",
+        "api_call_count": 12,
+        "input_tokens": 24755,
+        "output_tokens": 19797,
+        "cache_read_tokens": 381184,
+        "reasoning_tokens": 6925,
+        "estimated_cost_usd": 0.016735002000000002,
+        "cost_status": "estimated",
+        "first_seen": 1798046468.9237967,
+        "last_seen": 1798046538.0056043
+      }
     }
   ]
 }
