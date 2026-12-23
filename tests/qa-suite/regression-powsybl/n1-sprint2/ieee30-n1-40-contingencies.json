@@ -1,0 +1,581 @@
+{
+  "schemaVersion": "1.0",
+  "fixtureSet": "ieee30-n1-sprint2",
+  "caseCode": "IEEE_30",
+  "sourceBaseline": "ieee/ieee30-ac-baseline.json",
+  "sourceBaselineSha256": "16332cd7fd206daf8cfb0946eb397e82e3171ceb96e4df000038ff826f02de66",
+  "generatedBy": "tester-reg-b (Sprint 2 / 4.4.3 Stage 2, test-first)",
+  "construction": "contingencies[0..39] are taken in baseline branch order from ieee/ieee30-ac-baseline.json branches[0..39] (41 branches total, branch index 41 excluded); contingencyId C-001..C-040 assigned sequentially. elementType=BRANCH for all 40 per Sprint 2 backlog 4.4 C-S2-1 (40 BRANCH contingencies for IEEE 30): in IIDM Branch is the supertype of both Line and TwoWindingsTransformer, so the 3 transformer ids in this slice (T4-12-1, T6-9-1, T6-10-1) are valid BRANCH elements; their baseline type is preserved under details[].branchTypeInBaseline for traceability.",
+  "contingencyCount": 40,
+  "elementTypeMix": {
+    "LINE": 37,
+    "TWO_WINDINGS_TRANSFORMER": 3
+  },
+  "excludedElementIds": [
+    "T28-27-1"
+  ],
+  "contingencies": [
+    {
+      "contingencyId": "C-001",
+      "elementId": "L1-2-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-002",
+      "elementId": "L1-3-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-003",
+      "elementId": "L2-4-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-004",
+      "elementId": "L2-5-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-005",
+      "elementId": "L2-6-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-006",
+      "elementId": "L3-4-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-007",
+      "elementId": "L4-6-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-008",
+      "elementId": "L5-7-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-009",
+      "elementId": "L6-7-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-010",
+      "elementId": "L6-8-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-011",
+      "elementId": "L6-28-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-012",
+      "elementId": "L8-28-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-013",
+      "elementId": "L9-10-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-014",
+      "elementId": "L9-11-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-015",
+      "elementId": "L10-17-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-016",
+      "elementId": "L10-20-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-017",
+      "elementId": "L10-21-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-018",
+      "elementId": "L10-22-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-019",
+      "elementId": "L12-13-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-020",
+      "elementId": "L12-14-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-021",
+      "elementId": "L12-15-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-022",
+      "elementId": "L12-16-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-023",
+      "elementId": "L14-15-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-024",
+      "elementId": "L15-18-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-025",
+      "elementId": "L15-23-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-026",
+      "elementId": "L16-17-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-027",
+      "elementId": "L18-19-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-028",
+      "elementId": "L19-20-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-029",
+      "elementId": "L21-22-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-030",
+      "elementId": "L22-24-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-031",
+      "elementId": "L23-24-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-032",
+      "elementId": "L24-25-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-033",
+      "elementId": "L25-26-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-034",
+      "elementId": "L25-27-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-035",
+      "elementId": "L27-29-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-036",
+      "elementId": "L27-30-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-037",
+      "elementId": "L29-30-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-038",
+      "elementId": "T4-12-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-039",
+      "elementId": "T6-9-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-040",
+      "elementId": "T6-10-1",
+      "elementType": "BRANCH"
+    }
+  ],
+  "details": [
+    {
+      "contingencyId": "C-001",
+      "elementId": "L1-2-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL1_0",
+      "toBusId": "VL2_0",
+      "baselineP1Mw": 173.227377,
+      "baselineP2Mw": -168.041985
+    },
+    {
+      "contingencyId": "C-002",
+      "elementId": "L1-3-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL1_0",
+      "toBusId": "VL3_0",
+      "baselineP1Mw": 87.722398,
+      "baselineP2Mw": -84.607963
+    },
+    {
+      "contingencyId": "C-003",
+      "elementId": "L2-4-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL2_0",
+      "toBusId": "VL4_0",
+      "baselineP1Mw": 43.621486,
+      "baselineP2Mw": -42.606139
+    },
+    {
+      "contingencyId": "C-004",
+      "elementId": "L2-5-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL2_0",
+      "toBusId": "VL5_0",
+      "baselineP1Mw": 82.383279,
+      "baselineP2Mw": -79.432006
+    },
+    {
+      "contingencyId": "C-005",
+      "elementId": "L2-6-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL2_0",
+      "toBusId": "VL6_0",
+      "baselineP1Mw": 60.337011,
+      "baselineP2Mw": -58.389729
+    },
+    {
+      "contingencyId": "C-006",
+      "elementId": "L3-4-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL3_0",
+      "toBusId": "VL4_0",
+      "baselineP1Mw": 82.207934,
+      "baselineP2Mw": -81.350464
+    },
+    {
+      "contingencyId": "C-007",
+      "elementId": "L4-6-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL4_0",
+      "toBusId": "VL6_0",
+      "baselineP1Mw": 72.151888,
+      "baselineP2Mw": -71.51746
+    },
+    {
+      "contingencyId": "C-008",
+      "elementId": "L5-7-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL5_0",
+      "toBusId": "VL7_0",
+      "baselineP1Mw": -14.767279,
+      "baselineP2Mw": 14.93855
+    },
+    {
+      "contingencyId": "C-009",
+      "elementId": "L6-7-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL6_0",
+      "toBusId": "VL7_0",
+      "baselineP1Mw": 38.119816,
+      "baselineP2Mw": -37.738525
+    },
+    {
+      "contingencyId": "C-010",
+      "elementId": "L6-8-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL6_0",
+      "toBusId": "VL8_0",
+      "baselineP1Mw": 29.567406,
+      "baselineP2Mw": -29.457791
+    },
+    {
+      "contingencyId": "C-011",
+      "elementId": "L6-28-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL6_0",
+      "toBusId": "VL28_0",
+      "baselineP1Mw": 18.666337,
+      "baselineP2Mw": -18.608575
+    },
+    {
+      "contingencyId": "C-012",
+      "elementId": "L8-28-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL8_0",
+      "toBusId": "VL28_0",
+      "baselineP1Mw": -0.542103,
+      "baselineP2Mw": 0.544263
+    },
+    {
+      "contingencyId": "C-013",
+      "elementId": "L9-10-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL9_0",
+      "toBusId": "VL10_0",
+      "baselineP1Mw": 27.717821,
+      "baselineP2Mw": -27.717821
+    },
+    {
+      "contingencyId": "C-014",
+      "elementId": "L9-11-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL9_0",
+      "toBusId": "VL11_0",
+      "baselineP1Mw": 0,
+      "baselineP2Mw": 0
+    },
+    {
+      "contingencyId": "C-015",
+      "elementId": "L10-17-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL10_0",
+      "toBusId": "VL17_0",
+      "baselineP1Mw": 5.326905,
+      "baselineP2Mw": -5.31268
+    },
+    {
+      "contingencyId": "C-016",
+      "elementId": "L10-20-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL10_0",
+      "toBusId": "VL20_0",
+      "baselineP1Mw": 9.022625,
+      "baselineP2Mw": -8.941086
+    },
+    {
+      "contingencyId": "C-017",
+      "elementId": "L10-21-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL10_0",
+      "toBusId": "VL21_0",
+      "baselineP1Mw": 15.786152,
+      "baselineP2Mw": -15.674821
+    },
+    {
+      "contingencyId": "C-018",
+      "elementId": "L10-22-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL10_0",
+      "toBusId": "VL22_0",
+      "baselineP1Mw": 7.61866,
+      "baselineP2Mw": -7.565939
+    },
+    {
+      "contingencyId": "C-019",
+      "elementId": "L12-13-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL12_0",
+      "toBusId": "VL13_0",
+      "baselineP1Mw": 0,
+      "baselineP2Mw": 0
+    },
+    {
+      "contingencyId": "C-020",
+      "elementId": "L12-14-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL12_0",
+      "toBusId": "VL14_0",
+      "baselineP1Mw": 7.85916,
+      "baselineP2Mw": -7.784768
+    },
+    {
+      "contingencyId": "C-021",
+      "elementId": "L12-15-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL12_0",
+      "toBusId": "VL15_0",
+      "baselineP1Mw": 17.897255,
+      "baselineP2Mw": -17.680151
+    },
+    {
+      "contingencyId": "C-022",
+      "elementId": "L12-16-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL12_0",
+      "toBusId": "VL16_0",
+      "baselineP1Mw": 7.248818,
+      "baselineP2Mw": -7.194873
+    },
+    {
+      "contingencyId": "C-023",
+      "elementId": "L14-15-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL14_0",
+      "toBusId": "VL15_0",
+      "baselineP1Mw": 1.584769,
+      "baselineP2Mw": -1.578808
+    },
+    {
+      "contingencyId": "C-024",
+      "elementId": "L15-18-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL15_0",
+      "toBusId": "VL18_0",
+      "baselineP1Mw": 6.0196,
+      "baselineP2Mw": -5.980948
+    },
+    {
+      "contingencyId": "C-025",
+      "elementId": "L15-23-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL15_0",
+      "toBusId": "VL23_0",
+      "baselineP1Mw": 5.03936,
+      "baselineP2Mw": -5.007903
+    },
+    {
+      "contingencyId": "C-026",
+      "elementId": "L16-17-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL16_0",
+      "toBusId": "VL17_0",
+      "baselineP1Mw": 3.694873,
+      "baselineP2Mw": -3.687318
+    },
+    {
+      "contingencyId": "C-027",
+      "elementId": "L18-19-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL18_0",
+      "toBusId": "VL19_0",
+      "baselineP1Mw": 2.780949,
+      "baselineP2Mw": -2.776043
+    },
+    {
+      "contingencyId": "C-028",
+      "elementId": "L19-20-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL19_0",
+      "toBusId": "VL20_0",
+      "baselineP1Mw": -6.723956,
+      "baselineP2Mw": 6.741087
+    },
+    {
+      "contingencyId": "C-029",
+      "elementId": "L21-22-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL21_0",
+      "toBusId": "VL22_0",
+      "baselineP1Mw": -1.825177,
+      "baselineP2Mw": 1.825761
+    },
+    {
+      "contingencyId": "C-030",
+      "elementId": "L22-24-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL22_0",
+      "toBusId": "VL24_0",
+      "baselineP1Mw": 5.740179,
+      "baselineP2Mw": -5.69458
+    },
+    {
+      "contingencyId": "C-031",
+      "elementId": "L23-24-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL23_0",
+      "toBusId": "VL24_0",
+      "baselineP1Mw": 1.807904,
+      "baselineP2Mw": -1.801866
+    },
+    {
+      "contingencyId": "C-032",
+      "elementId": "L24-25-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL24_0",
+      "toBusId": "VL25_0",
+      "baselineP1Mw": -1.203553,
+      "baselineP2Mw": 1.213506
+    },
+    {
+      "contingencyId": "C-033",
+      "elementId": "L25-26-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL25_0",
+      "toBusId": "VL26_0",
+      "baselineP1Mw": 3.544651,
+      "baselineP2Mw": -3.5
+    },
+    {
+      "contingencyId": "C-034",
+      "elementId": "L25-27-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL25_0",
+      "toBusId": "VL27_0",
+      "baselineP1Mw": -4.758158,
+      "baselineP2Mw": 4.78221
+    },
+    {
+      "contingencyId": "C-035",
+      "elementId": "L27-29-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL27_0",
+      "toBusId": "VL29_0",
+      "baselineP1Mw": 6.190019,
+      "baselineP2Mw": -6.103736
+    },
+    {
+      "contingencyId": "C-036",
+      "elementId": "L27-30-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL27_0",
+      "toBusId": "VL30_0",
+      "baselineP1Mw": 7.092096,
+      "baselineP2Mw": -6.929821
+    },
+    {
+      "contingencyId": "C-037",
+      "elementId": "L29-30-1",
+      "branchTypeInBaseline": "LINE",
+      "fromBusId": "VL29_0",
+      "toBusId": "VL30_0",
+      "baselineP1Mw": 3.703737,
+      "baselineP2Mw": -3.670176
+    },
+    {
+      "contingencyId": "C-038",
+      "elementId": "T4-12-1",
+      "branchTypeInBaseline": "TWO_WINDINGS_TRANSFORMER",
+      "fromBusId": "VL4_0",
+      "toBusId": "VL12_0",
+      "baselineP1Mw": 44.205211,
+      "baselineP2Mw": -44.205211
+    },
+    {
+      "contingencyId": "C-039",
+      "elementId": "T6-9-1",
+      "branchTypeInBaseline": "TWO_WINDINGS_TRANSFORMER",
+      "fromBusId": "VL6_0",
+      "toBusId": "VL9_0",
+      "baselineP1Mw": 27.717819,
+      "baselineP2Mw": -27.717819
+    },
+    {
+      "contingencyId": "C-040",
+      "elementId": "T6-10-1",
+      "branchTypeInBaseline": "TWO_WINDINGS_TRANSFORMER",
+      "fromBusId": "VL6_0",
+      "toBusId": "VL10_0",
+      "baselineP1Mw": 15.836517,
+      "baselineP2Mw": -15.836517
+    }
+  ]
+}

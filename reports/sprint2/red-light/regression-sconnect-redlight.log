@@ -1,0 +1,15 @@
+$ bash tests/qa-suite/regression-sconnect/run-sprint2.sh --group B-S2-2
+EXIT_CODE=1
+--- STDOUT ---
+== SConnect 4.4.3 Sprint 2 regression (tester-reg-a) group=B-S2-2
+   core=http://localhost:28280 frontend=http://localhost:28200 http-transport=http://localhost:28281 edge=http://localhost:28290
+   log=/tmp/rega-s2-logs/sprint2-20261223-193318.log exit-codes=/tmp/rega-s2-logs/exit-codes-20261223-193318.txt
+
+== B-S2-2 4.4.2 仿真基线回归（TC-REGA-037 ~ TC-REGA-047）
+  [FAIL] B-S2-2 TC-REGA-037 SIMULATION_ENGINEER login (sim@sconnect.org) expected 200+token, got http=000
+  [FAIL] B-S2-2 TC-REGA-038..047 blocked: SIMULATION_ENGINEER token unavailable
+
+rega-sprint2: 2 check(s) failed (group=B-S2-2)
+
+--- STDERR ---
+

@@ -1,0 +1,131 @@
+$ bash tests/qa-suite/integration/run-sprint2.sh --group A-S2-1,A-S2-5,A-S2-8,A-S2-11,A-S2-15
+EXIT_CODE=1
+--- STDOUT ---
+== Sprint 2 (4.4.3) 集成测试配置 ==
+  SIM_CORE_URL=http://localhost:28280
+  SIM_INTERNAL_URL=http://localhost:28193
+  SIM_FRONTEND_URL=http://localhost:28200
+  SIM_INTERNAL_TOKEN=<空>
+  SIM_STORAGE_DIR=<空>
+  SIM_REPO_ROOT=/workspace
+  SIM_LOG_DIR=/tmp/simint-s2-logs
+  SIM_USER=sim@sconnect.org  SIM_TENANT_USER=tenant@sconnect.org  SIM_SYS_USER=sysadmin@sconnect.org  SIM_CUST_USER=customer@sconnect.org
+  SIM_TENANT_B_TOKEN=<空（将自动初始化 tenant-b）>
+
+== Sprint 2 夹具校验（前置）==
+[ok] FIX manifest.json 存在
+[ok] FIX manifest.json 合法 JSON 且含 files 数组
+[ok] FIX manifest 夹具数 = 19
+[ok] FIX 19 个夹具全部存在
+[ok] FIX 19 个夹具 SHA-256 与 sizeBytes 一致
+[ok] FIX fixtures-sprint2/ 目录夹具文件数 = 19
+[ok] FIX synthetic-200.xiidm 含 >=200 个 iidm:load
+[ok] FIX synthetic-200.xiidm 含 >=200 条 iidm:line
+[ok] FIX 恶意 SVG 载荷存在且含危险构造: malicious-svg-script.svg
+[ok] FIX 恶意 SVG 载荷存在且含危险构造: malicious-svg-onload.svg
+[ok] FIX 恶意 SVG 载荷存在且含危险构造: malicious-svg-js-href.svg
+[ok] FIX 恶意 SVG 载荷存在且含危险构造: malicious-svg-foreignobject.svg
+[ok] FIX XXE 载荷存在且含构造: xxe-doctype.xiidm
+[ok] FIX XXE 载荷存在且含构造: xxe-param.xiidm
+[ok] FIX XXE 载荷存在且含构造: xxe-xinclude.xiidm
+[ok] FIX XXE 载荷存在且含构造: xxe-doctype.cdf
+[ok] TC test-cases-sprint2.md 用例行数 = 297
+[ok] TC 全部为 7 列（8 个竖线）
+[ok] TC 编号连续 TC-SIMINT-228..524
+[ok] TC 表头为 7 列标准格式
+[ok] SELF 脚本为纯 LF（无 CR 字节）
+[ok] SELF bash -n 语法检查通过
+[ok] SELF 无大写 grep 递归标志（-R）
+[ok] S1 存量用例表 test-cases-sprint1.md 存在且 = 227 条
+[i] 夹具校验 通过=24 失败=0
+
+--------- 预检（工具 / 健康 / 会话） ---------
+[ok] PRE 工具 curl 可用
+[ok] PRE 工具 python3 可用
+[FAIL] PRE core /actuator/health != 200 (got 000) :: core 未运行或未就绪
+[FAIL] PRE simulation-service /actuator/health != 200 (got 000) :: 服务未运行（4.4.2 及更早基线预期红灯）
+[FAIL] PRE webconsole 不可达 (got 000)
+[FAIL] PRE 登录 sim@sconnect.org 失败
+[FAIL] PRE 登录 tenant@sconnect.org 失败
+[FAIL] PRE 登录 sysadmin@sconnect.org 失败
+[FAIL] PRE 登录 customer@sconnect.org 失败
+
+--------- 分组 A-S2-1 ---------
+[FAIL] A-S2-1 上传 XIIDM 返回 201 :: 期望 201，实际 000
+[FAIL] A-S2-1 GridModelResponse 13 字段与哈希核对 (XIIDM) :: missing file: /tmp/simint-s2-logs/s2-1-xiidm.body
+[FAIL] A-S2-1 上传 IEEE CDF 返回 201 :: 期望 201，实际 000
+[FAIL] A-S2-1 GridModelResponse 字段与哈希核对 (IEEE_CDF) :: missing file: /tmp/simint-s2-logs/s2-1-cdf.body
+[FAIL] A-S2-1 上传 MATPOWER 返回 201 :: 期望 201，实际 000
+[FAIL] A-S2-1 GridModelResponse 字段与哈希核对 (MATPOWER) :: missing file: /tmp/simint-s2-logs/s2-1-matpower.body
+[FAIL] A-S2-1 上传 synthetic-200.xiidm 返回 201 :: 期望 201，实际 000
+[FAIL] A-S2-1 synthetic-200 GridModelResponse 字段与哈希核对 :: missing file: /tmp/simint-s2-logs/s2-1-synthetic.body
+[FAIL] A-S2-1 synthetic-200 busCount/branchCount 符合规模（branchCount>=200） :: missing file: /tmp/simint-s2-logs/s2-1-synthetic.body
+[FAIL] A-S2-1 未取得 modelId，GET /models/{modelId} 待执行
+        组 A-S2-1 结果: ok=0 fail=10
+
+--------- 分组 A-S2-5 ---------
+[FAIL] A-S2-5 无可用 modelId（A-S2-1 上传未成功）
+        组 A-S2-5 结果: ok=0 fail=1
+
+--------- 分组 A-S2-8 ---------
+[FAIL] A-S2-8 无可用 modelId（A-S2-1 上传未成功）
+        组 A-S2-8 结果: ok=0 fail=1
+
+--------- 分组 A-S2-11 ---------
+[FAIL] A-S2-11 无 synthetic-200 modelId（长任务前置缺失）
+        组 A-S2-11 结果: ok=0 fail=1
+
+--------- 分组 A-S2-15 ---------
+[FAIL] A-S2-15 待执行：SIM_INTERNAL_TOKEN 为空，无法调用 /internal/simulation/v1/engine
+[FAIL] A-S2-15 GET /internal/simulation/v1/engine 返回 200（带 X-Internal-Token） :: 期望 200，实际 000
+[FAIL] A-S2-15 serviceVersion=4.4.3 :: missing file: /tmp/simint-s2-logs/s2-15-engine.body
+[FAIL] A-S2-15 powsyblVersion=7.5.0 :: missing file: /tmp/simint-s2-logs/s2-15-engine.body
+[FAIL] A-S2-15 solverName=open-loadflow :: missing file: /tmp/simint-s2-logs/s2-15-engine.body
+[FAIL] A-S2-15 solverVersion=3.0.2 :: missing file: /tmp/simint-s2-logs/s2-15-engine.body
+[FAIL] A-S2-15 jvmVersion=25 :: missing file: /tmp/simint-s2-logs/s2-15-engine.body
+[FAIL] A-S2-15 features 恰为 5 个冻结字段且全为 true :: missing file: /tmp/simint-s2-logs/s2-15-engine.body
+[FAIL] A-S2-15 supportedTaskTypes 含 LOAD_FLOW 与 N1_SECURITY_ANALYSIS :: missing file: /tmp/simint-s2-logs/s2-15-engine.body
+[FAIL] A-S2-15 supportedTaskTypes 含 N1_SECURITY_ANALYSIS :: missing file: /tmp/simint-s2-logs/s2-15-engine.body
+[FAIL] A-S2-15 supportedFormats 含 XIIDM/IEEE_CDF/MATPOWER :: missing file: /tmp/simint-s2-logs/s2-15-engine.body
+[FAIL] A-S2-15 待执行：11 项 SC_SIM_* 开关中 11 项无法读取（docker 不可访问或容器未启动）
+        组 A-S2-15 结果: ok=0 fail=12
+
+======================================================
+Sprint 2 集成测试汇总: PASS=26  FAIL=32
+失败项清单:
+  - PRE core /actuator/health != 200 (got 000) :: core 未运行或未就绪
+  - PRE simulation-service /actuator/health != 200 (got 000) :: 服务未运行（4.4.2 及更早基线预期红灯）
+  - PRE webconsole 不可达 (got 000)
+  - PRE 登录 sim@sconnect.org 失败
+  - PRE 登录 tenant@sconnect.org 失败
+  - PRE 登录 sysadmin@sconnect.org 失败
+  - PRE 登录 customer@sconnect.org 失败
+  - A-S2-1 上传 XIIDM 返回 201 :: 期望 201，实际 000
+  - A-S2-1 GridModelResponse 13 字段与哈希核对 (XIIDM) :: missing file: /tmp/simint-s2-logs/s2-1-xiidm.body
+  - A-S2-1 上传 IEEE CDF 返回 201 :: 期望 201，实际 000
+  - A-S2-1 GridModelResponse 字段与哈希核对 (IEEE_CDF) :: missing file: /tmp/simint-s2-logs/s2-1-cdf.body
+  - A-S2-1 上传 MATPOWER 返回 201 :: 期望 201，实际 000
+  - A-S2-1 GridModelResponse 字段与哈希核对 (MATPOWER) :: missing file: /tmp/simint-s2-logs/s2-1-matpower.body
+  - A-S2-1 上传 synthetic-200.xiidm 返回 201 :: 期望 201，实际 000
+  - A-S2-1 synthetic-200 GridModelResponse 字段与哈希核对 :: missing file: /tmp/simint-s2-logs/s2-1-synthetic.body
+  - A-S2-1 synthetic-200 busCount/branchCount 符合规模（branchCount>=200） :: missing file: /tmp/simint-s2-logs/s2-1-synthetic.body
+  - A-S2-1 未取得 modelId，GET /models/{modelId} 待执行
+  - A-S2-5 无可用 modelId（A-S2-1 上传未成功）
+  - A-S2-8 无可用 modelId（A-S2-1 上传未成功）
+  - A-S2-11 无 synthetic-200 modelId（长任务前置缺失）
+  - A-S2-15 待执行：SIM_INTERNAL_TOKEN 为空，无法调用 /internal/simulation/v1/engine
+  - A-S2-15 GET /internal/simulation/v1/engine 返回 200（带 X-Internal-Token） :: 期望 200，实际 000
+  - A-S2-15 serviceVersion=4.4.3 :: missing file: /tmp/simint-s2-logs/s2-15-engine.body
+  - A-S2-15 powsyblVersion=7.5.0 :: missing file: /tmp/simint-s2-logs/s2-15-engine.body
+  - A-S2-15 solverName=open-loadflow :: missing file: /tmp/simint-s2-logs/s2-15-engine.body
+  - A-S2-15 solverVersion=3.0.2 :: missing file: /tmp/simint-s2-logs/s2-15-engine.body
+  - A-S2-15 jvmVersion=25 :: missing file: /tmp/simint-s2-logs/s2-15-engine.body
+  - A-S2-15 features 恰为 5 个冻结字段且全为 true :: missing file: /tmp/simint-s2-logs/s2-15-engine.body
+  - A-S2-15 supportedTaskTypes 含 LOAD_FLOW 与 N1_SECURITY_ANALYSIS :: missing file: /tmp/simint-s2-logs/s2-15-engine.body
+  - A-S2-15 supportedTaskTypes 含 N1_SECURITY_ANALYSIS :: missing file: /tmp/simint-s2-logs/s2-15-engine.body
+  - A-S2-15 supportedFormats 含 XIIDM/IEEE_CDF/MATPOWER :: missing file: /tmp/simint-s2-logs/s2-15-engine.body
+  - A-S2-15 待执行：11 项 SC_SIM_* 开关中 11 项无法读取（docker 不可访问或容器未启动）
+RESULT: FAIL (exit 1)
+
+--- STDERR ---
+

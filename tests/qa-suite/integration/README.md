@@ -177,3 +177,71 @@ SIM_CORE_URL=http://127.0.0.1:28280 bash /workspace/tests/qa-suite/integration/r
   `SIM_INTERNAL_TOKEN`、`SIM_STORAGE_DIR`、`SIM_KAFKA_DUMP_DIR`、`SIM_CORE_LOG`）重跑 `--group all`，
   按 `templates/交付与度量模板集.md` 第 3 节登记全属性缺陷单（`BUG-<模块>-<四位序号>`）。
 - 任何未实际执行或缺少必需环境的断言一律保留 `[FAIL]` + 「待执行」，不得改预期迁就实现（AGENTS.md §5）。
+
+## 4. Sprint 2（4.4.3）Stage 2 交接摘要
+
+> 本节为 Sprint 2 轨道 A（`run-sprint2.sh`）Stage 2 落盘记录；第 1~3 节 Sprint 1 原文保留不动。
+
+### 4.1 交付物
+
+| 文件 | 作用 |
+| --- | --- |
+| `test-cases-sprint2.md` | Sprint 2 用例表：**297 条**，`TC-SIMINT-228` ~ `TC-SIMINT-524`，7 列标准格式，编号连续；含第 2 节 `UC(MF/AF) × TC` 追溯矩阵 |
+| `run-sprint2.sh` | 对应执行器：分组 `A-S2-1` ~ `A-S2-18`；支持 `--fixtures-only` / `--group <A-S2-N[,A-S2-M|a..b]>` / `--list` / `--help` |
+| `fixtures-sprint2/` | **19 个夹具** + `manifest.json`（记录每个夹具 `file` / `sha256` / `sizeBytes`，由 `--fixtures-only` 逐项复核）+ `generate_fixtures.py` 生成器 |
+
+夹具构成：`sample-valid.xiidm` / `sample-valid.cdf` / `sample-valid.m`（三格式正例）、`synthetic-200.xiidm`（规模与 6N+1/孤岛）、
+`adjustments-valid.json` / `adjustments-invalid.json`、`contingencies-valid.json` / `contingencies-islanding.json` /
+`contingencies-invalid.json`、`xxe-doctype.xiidm` / `xxe-param.xiidm` / `xxe-xinclude.xiidm` / `xxe-doctype.cdf`（4 类 XXE/DOCTYPE）、
+`malformed.xiidm` / `empty.xiidm`、4 类恶意 SVG（`malicious-svg-script.svg` / `malicious-svg-onload.svg` /
+`malicious-svg-js-href.svg` / `malicious-svg-foreignobject.svg`）。
+
+写入边界：脚本只写 `$SIM_LOG_DIR`（默认 `${TMPDIR:-/tmp}/simint-s2-logs`，仓库外）与本目录；不改 `deliverable/`、
+`docs/02-requirements/`、`deliverable/connectivity/`。
+
+### 4.2 第二租户自动初始化（`init_tenant_b`，A-S2-14 跨租户 403 前置）
+
+- 优先使用外部提供的 `SIM_TENANT_B_TOKEN`（非空则跳过初始化，直接作为租户 B JWT）。
+- 否则用预检取得的 `SYS_ADMIN` JWT：`POST /api/tenant` 创建 `tenant-b`（失败/已存在时 `GET /api/tenant` 按名称复用），
+  再 `POST /api/user` 创建 `sim-b@sconnect.org`（角色 `SIMULATION_ENGINEER`，`tenantId` 指向 tenant-b），
+  从创建响应或 `GET /api/user/{id}` 取 `activationLink` 并调用 `POST /api/noauth/activate`（回退 GET 激活链接），
+  最后用 `SIM_TENANT_B_USER` / 默认口令 `simulation` 登录取得 `TOK_B`。
+- 全过程写入 `$SIM_LOG_DIR/tenant-b-init.log`；任一环节失败则 A-S2-14 记 `[FAIL]`（不跳过、不伪造通过）。
+
+### 4.3 Stage 2 真实执行记录（2026-12-23，本机无 core/simulation-service 运行）
+
+在 `/workspace/tests/qa-suite/integration` 下依次真实执行：
+
+```bash
+bash -n /workspace/tests/qa-suite/integration/run-sprint2.sh
+# 退出码 0（无语法错误）
+
+bash /workspace/tests/qa-suite/integration/run-sprint2.sh --fixtures-only
+# 退出码 0；[i] 夹具校验 通过=24 失败=0；夹具校验汇总: PASS=24  FAIL=0；RESULT: PASS (exit 0)
+# 覆盖：manifest.json 合法且 19 项、19 个夹具 SHA-256+sizeBytes 一致、synthetic-200.xiidm load>=200 且 line>=200、
+#       4 类恶意 SVG + 4 类 XXE/DOCTYPE 载荷、用例表 297 行 7 列连续 228..524、脚本纯 LF 且 bash -n 通过、
+#       无大写 grep -R、Sprint 1 存量 227 条基线完整
+
+SIM_LOG_DIR=/tmp/simint-s2-smoke bash /workspace/tests/qa-suite/integration/run-sprint2.sh --group A-S2-1
+# 退出码 1（真实红灯）；日志落在 /tmp/simint-s2-smoke（fixtures-only.log / curl.err / login-*.hdr / _simint_s2.py）
+# 关键输出：--------- 分组 A-S2-1 --------- / 组 A-S2-1 结果: ok=0 fail=10 /
+#           Sprint 2 集成测试汇总: PASS=26  FAIL=17 / RESULT: FAIL (exit 1)
+# 红灯原因（如实）：core /actuator/health、simulation-service /actuator/health、webconsole 均不可达（got 000），
+#   四个角色登录失败，上传返回 000（期望 201），无 modelId 故 GET /models/{modelId} 记「待执行」。
+```
+
+### 4.4 本轮修正（脚本内，均为测试侧）
+
+1. 自定义数组变量 `GROUPS` 全量改名 `SEL_GROUPS`（与 bash 只读内置数组 `GROUPS` 冲突，会污染脚本状态）；
+   文件保持纯 LF（CR 字节数 = 0）。
+2. `write_pyhelper()` 中 Python 断言助手分发由 `CMDS[sys.argv[1]](sys.argv)` 修正为 `CMDS[sys.argv[1]](sys.argv[1:])`：
+   原写法把命令名本身当作第一个参数，导致所有 `pyv` 断言（如 `verify_model` / `cases` / `p95`）报
+   `missing file: <命令名>` 的假失败。修正后以 `_simint_s2.py cases ...` 复测返回 297（Sprint 2）/ 227（Sprint 1），
+   `taskid` / `eq` / `features_true` 在合成 JSON 上返回正确值（退出码 0）。
+
+### 4.5 Stage 3 待办口径
+
+`dev` 交付 4.4.3 且服务就绪后，以真实环境变量（`SIM_INTERNAL_TOKEN`、`SIM_STORAGE_DIR`、第二租户凭据或
+`SIM_TENANT_B_TOKEN`）重跑 `bash run-sprint2.sh`（全量 A-S2-1 ~ A-S2-18），任一组失败即退回 `dev`，
+并按 `templates/交付与度量模板集.md` 第 3 节登记全属性缺陷单；未执行或缺环境的断言保持 `[FAIL]` +「待执行」，
+不得改预期迁就实现（AGENTS.md §5）。

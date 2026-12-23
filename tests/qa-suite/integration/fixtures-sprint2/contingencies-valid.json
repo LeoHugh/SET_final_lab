@@ -1,0 +1,31 @@
+{
+  "mode": "AC",
+  "tolerance": 1e-06,
+  "maxIterations": 30,
+  "loadScale": 1.0,
+  "voltageLimits": {
+    "minPu": 0.95,
+    "maxPu": 1.05
+  },
+  "branchLoadingLimitPercent": 100.0,
+  "generateDiagram": false,
+  "diagramType": "SLD",
+  "taskTypeHint": "N1_SECURITY_ANALYSIS",
+  "contingencies": [
+    {
+      "contingencyId": "C-001",
+      "elementId": "LINE-001",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-002",
+      "elementId": "LINE-002",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "C-003",
+      "elementId": "LINE-003",
+      "elementType": "BRANCH"
+    }
+  ]
+}

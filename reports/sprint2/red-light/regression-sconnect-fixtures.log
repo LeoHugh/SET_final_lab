@@ -1,0 +1,19 @@
+$ bash tests/qa-suite/regression-sconnect/run-sprint2.sh --fixtures-only
+EXIT_CODE=0
+--- STDOUT ---
+== Sprint 2 fixtures-only self-check (tester-reg-a)
+
+== Sprint 2 static self-check (test-cases / fixtures / script hygiene)
+  [ok]   test-cases-sprint2.md 7-column TC rows and continuous ids (TC-REGA-032..057=26 TC-EC1-018..048=31)
+  [ok]   ec1-sample.xiidm contains iidm:network (1276 bytes)
+  [ok]   ec1/smoke.sh pure LF (0 CR bytes)
+  [ok]   ec1/smoke.sh bash -n ok
+  [ok]   ec1/smoke.sh no uppercase recursive grep flag
+  [ok]   run-sprint2.sh pure LF (0 CR bytes)
+  [ok]   run-sprint2.sh bash -n ok
+  [ok]   run-sprint2.sh no uppercase recursive grep flag
+
+run-sprint2: fixtures-only self-check passed
+
+--- STDERR ---
+

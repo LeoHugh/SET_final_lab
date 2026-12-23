@@ -1,0 +1,79 @@
+{
+  "schemaVersion": "1.0",
+  "fixtureSet": "ieee30-n1-islanding-sprint2",
+  "caseCode": "IEEE_30",
+  "sourceBaseline": "ieee/ieee30-ac-baseline.json",
+  "sourceBaselineSha256": "16332cd7fd206daf8cfb0946eb397e82e3171ceb96e4df000038ff826f02de66",
+  "generatedBy": "tester-reg-b (Sprint 2 / 4.4.3 Stage 2, test-first)",
+  "construction": "Terminal-bus connectivity computed from the 41 baseline branches (degree = number of branch endpoints touching a bus across bus1/bus2). Any branch with at least one endpoint bus of degree 1 is radial: opening it leaves that terminal bus with zero remaining connections, i.e. an IIDM island, so the contingency must be reported as status=ISLANDED with iterationCount=null and violationCount=0 while the remaining contingencies of the same task still scan (AC-09-5). Derivation is deterministic: degree-1 buses = VL11_0, VL13_0, VL26_0; radial branch count = 3.",
+  "degreeOneBuses": [
+    "VL11_0",
+    "VL13_0",
+    "VL26_0"
+  ],
+  "contingencyCount": 3,
+  "contingencies": [
+    {
+      "contingencyId": "ISO-001",
+      "elementId": "L9-11-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "ISO-002",
+      "elementId": "L12-13-1",
+      "elementType": "BRANCH"
+    },
+    {
+      "contingencyId": "ISO-003",
+      "elementId": "L25-26-1",
+      "elementType": "BRANCH"
+    }
+  ],
+  "expectations": [
+    {
+      "contingencyId": "ISO-001",
+      "elementId": "L9-11-1",
+      "elementType": "BRANCH",
+      "branchTypeInBaseline": "LINE",
+      "islandedBusId": "VL11_0",
+      "islandedBusDegreeInBaseline": 1,
+      "retainedBusId": "VL9_0",
+      "retainedBusDegreeInBaseline": 3,
+      "alsoInFortySetAs": "C-014",
+      "expectedStatus": "ISLANDED",
+      "expectedIterationCount": null,
+      "expectedViolationCount": 0,
+      "expectedViolationIds": []
+    },
+    {
+      "contingencyId": "ISO-002",
+      "elementId": "L12-13-1",
+      "elementType": "BRANCH",
+      "branchTypeInBaseline": "LINE",
+      "islandedBusId": "VL13_0",
+      "islandedBusDegreeInBaseline": 1,
+      "retainedBusId": "VL12_0",
+      "retainedBusDegreeInBaseline": 5,
+      "alsoInFortySetAs": "C-019",
+      "expectedStatus": "ISLANDED",
+      "expectedIterationCount": null,
+      "expectedViolationCount": 0,
+      "expectedViolationIds": []
+    },
+    {
+      "contingencyId": "ISO-003",
+      "elementId": "L25-26-1",
+      "elementType": "BRANCH",
+      "branchTypeInBaseline": "LINE",
+      "islandedBusId": "VL26_0",
+      "islandedBusDegreeInBaseline": 1,
+      "retainedBusId": "VL25_0",
+      "retainedBusDegreeInBaseline": 3,
+      "alsoInFortySetAs": "C-033",
+      "expectedStatus": "ISLANDED",
+      "expectedIterationCount": null,
+      "expectedViolationCount": 0,
+      "expectedViolationIds": []
+    }
+  ]
+}

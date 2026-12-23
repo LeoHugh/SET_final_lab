@@ -1,0 +1,27 @@
+{
+  "mode": "AC",
+  "tolerance": 1e-06,
+  "maxIterations": 30,
+  "loadScale": 1.0,
+  "voltageLimits": {
+    "minPu": 0.95,
+    "maxPu": 1.05
+  },
+  "branchLoadingLimitPercent": 100.0,
+  "generateDiagram": false,
+  "diagramType": "SLD",
+  "adjustments": [
+    {
+      "elementType": "LOAD",
+      "elementId": "LOAD-001",
+      "targetPMw": 11.0,
+      "targetQMvar": null
+    },
+    {
+      "elementType": "GENERATOR",
+      "elementId": "GEN-001",
+      "targetPMw": 45.0,
+      "targetQMvar": 10.0
+    }
+  ]
+}

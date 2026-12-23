@@ -1,0 +1,16 @@
+$ bash tests/qa-suite/regression-powsybl/run-sprint2.sh --fixtures-only
+EXIT_CODE=0
+--- STDOUT ---
+=== regb-s2 run 2026-12-23T19:33:32Z mode=fixtures repo=/workspace
+=== core=http://localhost:28280 internal=http://localhost:28193 log=/tmp/regb-s2-logs/regb-s2-20261223T193332Z-1.log
+=== REGB_INTERNAL_TOKEN=unset
+VERIFY_SPRINT2 mode=verify-fixtures checks_passed=72 failures=0
+VERIFY_SPRINT2 result=PASS failures=0
+[PASS] fixtures verify-fixtures: 10 frozen ieee files + n1-sprint2 ids + 7-column cases TC-REGB-046+ + script checks + svg detector self-test (log=/tmp/regb-s2-logs/s2-fixtures-20261223T193332Z.log)
+[PASS] fixtures run-sprint2.sh is pure LF
+[PASS] fixtures bash -n run-sprint2.sh syntax ok
+=== regb-s2 summary mode=fixtures PASS=3 FAIL=0 SKIP=0 log=/tmp/regb-s2-logs/regb-s2-20261223T193332Z-1.log
+=== regb-s2 result=PASS exit=0
+
+--- STDERR ---
+

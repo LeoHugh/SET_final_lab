@@ -105,3 +105,46 @@ python3 tests/qa-suite/regression-powsybl/compare_baseline.py \
 ## 7. 缺陷登记口径
 
 在线执行出现超容差或字段/版本/依赖违规时，按 `compare_baseline.py` 输出的 `MISMATCH path= actual= expected= diff= traceId= resultPath=`（及 `run.sh` 日志路径）作为证据，按 `templates/交付与度量模板集.md` 第 3 节全属性缺陷单登记为 `BUG-<模块>-<四位序号>`，`Detection Stage` 填写“PowSyBl 回归”。当前 Stage 2 尚未对运行中 4.4.2 服务执行在线用例，无新增缺陷单。
+
+## 8. Sprint 2（4.4.3）Stage 2 交接摘要（2026-12-23，tester-reg-b）
+
+### 8.1 新增测试用例（48 条）
+
+- 文件：`tests/qa-suite/regression-powsybl/test-cases-sprint2.md`（保留 Sprint 1 `test-cases-sprint1.md` 原文，未改动）。
+- 编号区间：`TC-REGB-046` ~ `TC-REGB-093`，共 **48** 条（P0 = 33，P1 = 15，P2 = 0），全部按 `templates/交付与度量模板集.md` 第 1 节 7 列标准表输出，状态为“待红灯 / 待执行”（Stage 2 测试先行，先于 `dev` 实现落盘）。
+- 分组：`C-S2-1` 10 条（046..055，N-1 40 故障/孤岛/基态不收敛/引擎元数据/引用完整性）、`C-S2-2` 7 条（056..062，解析次数=1、40:1、P95、`VariantManager` 复用与变体生命周期）、`C-S2-3` 8 条（063..070，SLD/NAD 生成、diagram 端点语义、零 XSS、确定性 SHA-256、导出可复现）、`C-S2-4` 5 条（071..075，`tolerance=1e-6` 重建口径与 `1e-4` 断言、AC/DC 边界）、`C-S2-5` 6 条（076..081，§8.4 三类越限 × 三档 severity 重算）、`C-S2-6` 4 条（082..085，无头 AWT/字体/双平台节点结构）、`C-S2-7` 5 条（086..090，上传 XIIDM/CDF/MATPOWER 与 N-1 数值基线）、`C-S2-8` 3 条（091..093，Sprint 1 未执行项复跑与 `NOT_EXECUTED` 显式清单）。
+- 第 2 节覆盖矩阵：10 行 UC 路径（UC-02 MF、UC-03 MF、UC-04 MF/AF2/AF3、UC-05 MF/AF2、UC-06 MF/AF1/AF3）全部 `Covered`，`Gap = 0`、`Blocked = 0`，48 条用例全部回链至少一条 UC 路径。Stage 2 自查中发现 48 行曾为 8 列（多出分组列 `C-S2-x`），已把分组并入第 2 列（`关联 UC / AC` 末尾附 `（组 C-S2-x）`）统一为 7 列，用例内容与断言未改写。
+
+### 8.2 Sprint 2 新增夹具构造说明（`n1-sprint2/`）
+
+- `n1-sprint2/ieee30-n1-40-contingencies.json`：以 `ieee/ieee30-ac-baseline.json` 的 41 条真实支路 ID 为来源，按基线支路顺序取前 40 条构造 `C-001..C-040`（第 41 条 `T28-27-1` 排除），全部 `elementType=BRANCH`、`elementId` 唯一且存在；用于 `N1_SECURITY_ANALYSIS` 40 故障扫描、变体复用（解析次数=1，40:1）与性能 P95 断言。
+- `n1-sprint2/ieee30-n1-islanding.json`：由 `ieee/ieee30-ac-baseline.json` 的 41 条支路端点连接度（`bus1`/`bus2` 出现次数）确定性推导，度 = 1 的终端母线为 `VL11_0`、`VL13_0`、`VL26_0`，对应 3 条径向支路 `L9-11-1`、`L12-13-1`、`L25-26-1`，构造 `ISO-001..ISO-003` 三条孤岛故障；预期 `status=ISLANDED`、`iterationCount=null`、`violationCount=0`、`violationIds=[]`，其余故障继续扫描（AC-09-5）。夹具内记录完整 `construction` 方法与基线 SHA-256。
+- `n1-sprint2/verify_sprint2.py`：离线校验器，提供 `--verify-fixtures`（夹具/用例/脚本/恶意 SVG 4 类载荷检测自检）、`--check-n1-result`、`--check-svg`。
+
+### 8.3 本回合脚本修复（`run-sprint2.sh`）
+
+- `svg_diagram_task` 输出由 `TAB` 改为空格分隔（`printf '%s %s'`），`group_c_s2_3` / `group_c_s2_6` 移除已不存在的 `DGM_LAST_SVG` 全局读取，统一 `res_pair="$(svg_diagram_task ...)"` + `read -r tid svg <<< "$res_pair"`，并补 `-z "$svg"` 空值判定。
+- `group_c_s2_8` 第 961 行 `grep -c -E '^\s*[-|]\s*TC'` 改为 POSIX `'^[[:space:]]*[-|][[:space:]]*TC'`。
+- 文件纯 LF（CR 字节 = 0），权限 `-rwxr-xr-x`（`chmod +x`）。
+
+### 8.4 第 2 步三条自检命令（真实执行，2026-12-23 UTC）
+
+执行环境：本容器（WSL，`/workspace`，无运行中 `4.4.3` 服务，`REGB_INTERNAL_TOKEN` 未设置）。日志位于 `/opt/data/profiles/tester-reg-b/cache/scratch/regb-s2-logs/`。
+
+| # | 命令 | 退出码 | 关键输出 |
+| --- | --- | --- | --- |
+| 1 | `bash -n /workspace/tests/qa-suite/regression-powsybl/run-sprint2.sh` | `0` | 无输出（语法检查通过） |
+| 2 | `python3 /workspace/tests/qa-suite/regression-powsybl/n1-sprint2/verify_sprint2.py --verify-fixtures` | `0` | `VERIFY_SPRINT2 mode=verify-fixtures checks_passed=72 failures=0`；`VERIFY_SPRINT2 result=PASS failures=0`；含 10 个冻结 `ieee/` 文件 SHA-256/拓扑计数、40 故障与 3 孤岛夹具自洽、7 列 48 条用例、脚本检查、SVG 4 类恶意载荷检出 |
+| 3 | `bash /workspace/tests/qa-suite/regression-powsybl/run-sprint2.sh --fixtures-only` | `0` | `PASS=3 FAIL=0 SKIP=0`；`=== regb-s2 result=PASS exit=0`；日志 `.../s2-fixtures-20261223T191251Z.log` |
+
+诚实声明：以上仅为 Stage 2 离线夹具/脚本/校验器自检，**不代表任何 4.4.3 服务真实求解结果**；`C-S2-1..C-S2-8` 在线断言仍为“待红灯 / 待执行”，待 `dev` 交付 4.4.3 服务后以 `REGB_INTERNAL_TOKEN=... bash run-sprint2.sh` 真实执行并归档证据；当前无新增缺陷单，无 Mock/Stub 求解结果。
+
+### 8.5 资产哈希（SHA-256，本回合实测）
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `run-sprint2.sh` | `4f4fcb24060ebd96899c949de07cf840551bb1f48ab70c3666babb3dd9fcfa32` |
+| `test-cases-sprint2.md` | `719863f3eca85ccc7e7069139281a9c2f6a7f9998e7571945156798adcc910da` |
+| `n1-sprint2/verify_sprint2.py` | `1b112fd90261f02643954b2065093ab0be8322fef1c350e6cf89f3f7f5d91aa9` |
+| `n1-sprint2/ieee30-n1-40-contingencies.json` | `ecc3f1e27b43784818ccfcf99dfd403edc92ae9b87bbf17510da590cf90155dc` |
+| `n1-sprint2/ieee30-n1-islanding.json` | `90c9d1e56cd10df6c42a75825d08d2649b32a54944074ef1bd3ac53f8870c376` |
