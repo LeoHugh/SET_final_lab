@@ -115,10 +115,11 @@ public class SimulationParameterValidator {
         boolean effectiveGenerateDiagram = properties.isDiagramEnabled() && requestedDiagram;
 
         if (taskType == SimulationTaskType.LOAD_FLOW) {
-            if (parameters.has("contingencies")) {
+            if (parameters.has("contingencies") || (body.has("contingencies") && !body.get("contingencies").isNull())) {
+                JsonNode rejected = body.has("contingencies") ? body.get("contingencies") : parameters.get("contingencies");
                 throw CoreSimulationException.badRequest(
                         "contingencies is not allowed for LOAD_FLOW",
-                        "contingencies", parameters.get("contingencies"), "absent");
+                        "contingencies", rejected, "absent");
             }
         }
 

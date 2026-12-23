@@ -124,7 +124,7 @@ public class SimulationController {
     @PreAuthorize(WRITE_ROLE)
     @PostMapping("/tasks")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public SimulationTaskResponse submitTask(@RequestBody JsonNode body, HttpServletRequest request) {
+    public SimulationTaskResponse submitTask(@RequestBody(required = false) JsonNode body, HttpServletRequest request) {
         SecurityUser user = currentUser();
         return orchestrationService.submitTask(tenantId(user), userId(user), body, traceId(request));
     }
