@@ -370,55 +370,6 @@
       }
     },
     {
-      "recorded_at_utc": "2026-12-23T18:01:17Z",
-      "role": "tester-reg-a",
-      "label": "stage2-tester-reg-a-done",
-      "branch": "feature/sprint2-tdd-red",
-      "changed_files": [
-        "reports/sprint2/metrics.json",
-        "tests/qa-suite/ec1/smoke.sh",
-        "tests/qa-suite/ec1/fixtures/ec1-sample.xiidm",
-        "tests/qa-suite/regression-sconnect/test-cases-sprint2.md"
-      ],
-      "boundary_ok": true,
-      "ci_ok": true,
-      "ci_results": [
-        {
-          "check": "contracts.sh",
-          "exit_code": 0,
-          "passed": true
-        },
-        {
-          "check": "scripts.sh",
-          "exit_code": 0,
-          "passed": true
-        },
-        {
-          "check": "naming.sh",
-          "exit_code": 0,
-          "passed": true
-        },
-        {
-          "check": "ec1-fixtures",
-          "exit_code": 0,
-          "passed": true
-        }
-      ],
-      "usage": {
-        "session_id": "local-8e3bcf210774e3fc391ac377ae2f14f066396fc53826aeff21402a23be562ff9",
-        "model": "deepseek-flash",
-        "api_call_count": 20,
-        "input_tokens": 100917,
-        "output_tokens": 47575,
-        "cache_read_tokens": 1285504,
-        "reasoning_tokens": 13071,
-        "estimated_cost_usd": 0.04753906200000001,
-        "cost_status": "estimated",
-        "first_seen": 1798048329.4706814,
-        "last_seen": 1798048509.7455196
-      }
-    },
-    {
       "recorded_at_utc": "2026-12-23T18:05:47Z",
       "role": "tester-reg-a",
       "label": "stage2-tester-reg-a-final",
@@ -465,6 +416,146 @@
         "cost_status": "estimated",
         "first_seen": 1798048329.4706814,
         "last_seen": 1798048509.7455196
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T18:31:10Z",
+      "role": "tester-reg-b",
+      "label": "stage2-tester-reg-b",
+      "branch": "feature/sprint2-tdd-red",
+      "changed_files": [],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-89046a99b686b334eba0ae54e533f820cc515fc6c32b92fd1c7c87cb46908e75",
+        "model": "deepseek-flash",
+        "api_call_count": 16,
+        "input_tokens": 113926,
+        "output_tokens": 59878,
+        "cache_read_tokens": 1341952,
+        "reasoning_tokens": 22878,
+        "estimated_cost_usd": 0.057041556,
+        "cost_status": "estimated",
+        "first_seen": 1798023944.82238,
+        "last_seen": 1798024214.4468699
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T18:41:08Z",
+      "role": "tester-reg-a",
+      "label": "stage2-tester-reg-a-done",
+      "branch": "feature/sprint2-tdd-red",
+      "changed_files": [
+        "reports/sprint2/metrics.json",
+        "tests/qa-suite/ec1/smoke.sh"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-8e3bcf210774e3fc391ac377ae2f14f066396fc53826aeff21402a23be562ff9",
+        "model": "deepseek-flash",
+        "api_call_count": 20,
+        "input_tokens": 100917,
+        "output_tokens": 47575,
+        "cache_read_tokens": 1285504,
+        "reasoning_tokens": 13071,
+        "estimated_cost_usd": 0.04753906200000001,
+        "cost_status": "estimated",
+        "first_seen": 1798048329.4706814,
+        "last_seen": 1798048509.7455196
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T18:56:18Z",
+      "role": "tester-reg-a",
+      "label": "stage2-tester-reg-a-done",
+      "branch": "feature/sprint2-tdd-red",
+      "changed_files": [
+        "reports/sprint2/metrics.json",
+        "tests/qa-suite/ec1/smoke.sh",
+        "tests/qa-suite/regression-sconnect/README.md",
+        "tests/qa-suite/regression-sconnect/run-sprint2.sh"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-e057b2b53f2bf74531138c52e7d42139f66a37d27c2319b615ad28336dd9432e",
+        "model": "deepseek-flash",
+        "api_call_count": 15,
+        "input_tokens": 92056,
+        "output_tokens": 64794,
+        "cache_read_tokens": 1172736,
+        "reasoning_tokens": 23097,
+        "estimated_cost_usd": 0.056203008,
+        "cost_status": "estimated",
+        "first_seen": 1798051785.1509824,
+        "last_seen": 1798052088.0825746
       }
     }
   ]
