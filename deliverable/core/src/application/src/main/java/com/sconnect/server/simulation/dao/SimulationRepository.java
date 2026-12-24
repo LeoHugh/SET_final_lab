@@ -234,6 +234,37 @@ public class SimulationRepository {
     }
 
     /**
+     * Sprint 3 PBI-14 / AC-14-2: global cross-tenant in-flight task count ({@code PENDING} + {@code RUNNING}).
+     */
+    public long countGlobalActiveTasks() {
+        Long total = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM simulation_task "
+                + "WHERE status IN ('PENDING','RUNNING')", Long.class);
+        return total == null ? 0 : total;
+    }
+
+    /**
+     * Sprint 3 PBI-13 / AC-13-9: recent terminal task durations (ascending/descending slice of up to {@code limit}
+     * most recent {@code SUCCEEDED}/{@code FAILED}/{@code TIMEOUT} tasks with non-null {@code duration_ms}).
+     */
+    public List<Long> listRecentTerminalDurations(UUID tenantIdOrNull, int limit) {
+        int safeLimit = Math.max(1, Math.min(limit, 500));
+        if (tenantIdOrNull == null) {
+            return jdbcTemplate.query(
+                    "SELECT duration_ms FROM simulation_task "
+                            + "WHERE status IN ('SUCCEEDED','FAILED','TIMEOUT') AND duration_ms IS NOT NULL "
+                            + "ORDER BY COALESCE(finished_time, updated_time) DESC, id DESC LIMIT ?",
+                    (rs, idx) -> rs.getLong("duration_ms"),
+                    safeLimit);
+        }
+        return jdbcTemplate.query(
+                "SELECT duration_ms FROM simulation_task "
+                        + "WHERE tenant_id = ? AND status IN ('SUCCEEDED','FAILED','TIMEOUT') AND duration_ms IS NOT NULL "
+                        + "ORDER BY COALESCE(finished_time, updated_time) DESC, id DESC LIMIT ?",
+                (rs, idx) -> rs.getLong("duration_ms"),
+                tenantIdOrNull, safeLimit);
+    }
+
+    /**
      * Applies a status transition unless the row is already terminal, never moves progress
      * backwards and never regresses RUNNING back to PENDING. Returns {@code false} when ignored.
      */

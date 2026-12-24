@@ -31,7 +31,7 @@ import java.util.UUID;
  * Maps every exception raised by {@link SimulationController} to the 7-field frozen
  * {@link SimulationErrorResponse}. Never leaks stack traces or filesystem paths to clients.
  */
-@RestControllerAdvice(assignableTypes = SimulationController.class)
+@RestControllerAdvice(assignableTypes = {SimulationController.class, SimulationAdminController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class SimulationExceptionHandler {
 
