@@ -290,6 +290,101 @@
         "first_seen": 1798103872.9009774,
         "last_seen": 1798103904.518111
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T12:58:42Z",
+      "role": "tester-reg-a",
+      "label": "fix-smoke-e14-brace",
+      "branch": "fix/sprint3-smoke-e14-brace",
+      "changed_files": [
+        "tests/qa-suite/ec1/smoke.sh"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-ac0f58fe4f3303202050c4af3202369e58b865d0185421b22c714cad235f57eb",
+        "model": "deepseek-flash",
+        "api_call_count": 5,
+        "input_tokens": 8272,
+        "output_tokens": 4223,
+        "cache_read_tokens": 82688,
+        "reasoning_tokens": 1883,
+        "estimated_cost_usd": 0.0040226640000000004,
+        "cost_status": "estimated",
+        "first_seen": 1798103872.9009774,
+        "last_seen": 1798103904.518111
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T13:14:17Z",
+      "role": "scrum-master",
+      "label": "stage5-ga-closeout",
+      "branch": "feature/sprint3-stage5-closeout",
+      "changed_files": [
+        "reports/sprint3/metrics.json",
+        "docs/04-baseline/Sprint3_基线与封板报告.md",
+        "reports/sprint3/Sprint3_阶段报告.md",
+        "reports/sprint3/defects-sprint3.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-2b412524f15815f78655b21cb5be43b4d713bdc586ec658e8636e03cebdb3375",
+        "model": "deepseek-flash",
+        "api_call_count": 20,
+        "input_tokens": 99827,
+        "output_tokens": 26155,
+        "cache_read_tokens": 1419008,
+        "reasoning_tokens": 7282,
+        "estimated_cost_usd": 0.034924074,
+        "cost_status": "estimated",
+        "first_seen": 1798100905.2970438,
+        "last_seen": 1798101082.989754
+      }
     }
   ]
 }
