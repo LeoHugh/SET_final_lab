@@ -174,6 +174,15 @@ public class SimulationRepository {
     }
 
     public PageResult<TaskRow> listTasks(UUID tenantId, int page, int size, SimulationTaskStatus status, UUID modelId) {
+        return listTasks(tenantId, page, size, status, modelId, null, null, null);
+    }
+
+    /**
+     * PBI-12 / AC-12-1 task search: tenant isolation plus optional {@code status}, {@code taskType},
+     * {@code modelId} and inclusive {@code createdFrom}..{@code createdTo} epoch-millis bounds.
+     */
+    public PageResult<TaskRow> listTasks(UUID tenantId, int page, int size, SimulationTaskStatus status, UUID modelId,
+                                         SimulationTaskType taskType, Long createdFrom, Long createdTo) {
         StringBuilder where = new StringBuilder(" WHERE t.tenant_id = ?");
         List<Object> args = new ArrayList<>();
         args.add(tenantId);
@@ -185,6 +194,18 @@ public class SimulationRepository {
             where.append(" AND t.model_id = ?");
             args.add(modelId);
         }
+        if (taskType != null) {
+            where.append(" AND t.task_type = ?");
+            args.add(taskType.name());
+        }
+        if (createdFrom != null) {
+            where.append(" AND t.created_time >= ?");
+            args.add(createdFrom);
+        }
+        if (createdTo != null) {
+            where.append(" AND t.created_time <= ?");
+            args.add(createdTo);
+        }
         Long total = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM simulation_task t" + where, Long.class, args.toArray());
         List<Object> pageArgs = new ArrayList<>(args);
         pageArgs.add(size);
@@ -192,6 +213,18 @@ public class SimulationRepository {
         List<TaskRow> items = jdbcTemplate.query("SELECT " + TASK_COLUMNS + TASK_FROM + where
                 + " ORDER BY t.created_time DESC, t.id DESC LIMIT ? OFFSET ?", TASK_MAPPER, pageArgs.toArray());
         return new PageResult<>(items, total == null ? 0 : total);
+    }
+
+    /**
+     * PBI-12 / AC-12-7: active tasks whose wait/run time already exceeded the timeout. {@code RUNNING}
+     * rows receive a +2s grace window so {@code simulation-service} gets to report first.
+     */
+    public List<TaskRow> listTimedOutActiveTasks(long pendingCutoff, long runningCutoff) {
+        return jdbcTemplate.query("SELECT " + TASK_COLUMNS + TASK_FROM
+                        + "WHERE (t.status = 'PENDING' AND t.created_time < ?) "
+                        + "OR (t.status = 'RUNNING' AND COALESCE(t.started_time, t.created_time) < ?) "
+                        + "ORDER BY t.created_time ASC",
+                TASK_MAPPER, pendingCutoff, runningCutoff);
     }
 
     public long countActiveTasks(UUID tenantId) {

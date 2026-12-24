@@ -8,6 +8,10 @@ import com.sconnect.server.service.security.model.SecurityUser;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.GridModelResponse;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationErrorCode;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationErrorResponse;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationTaskPageResponse;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationTaskResponse;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationTaskStatus;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationTaskType;
 import com.sconnect.server.simulation.model.CoreSimulationException;
 import com.sconnect.server.simulation.service.SimulationOrchestrationService;
 import com.sconnect.server.simulation.web.SimulationController;
@@ -50,6 +54,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -329,6 +334,144 @@ class SimulationControllerTest {
                     .andExpect(status().isNotImplemented())
                     .andReturn().getResponse();
             assertThat(disabled.getContentAsString()).contains("\"simulationErrorCode\":\"SIM-501-001\"");
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    // --- PBI-12 task search filters & manual cancel (AC-12-1 / AC-12-3..12-6) ---
+
+    private static final UUID CANCEL_TASK_ID = UUID.fromString("44444444-4444-4444-4444-444444444444");
+
+    private static SimulationController mockMvcController(SimulationOrchestrationService service) {
+        return new SimulationController(service);
+    }
+
+    @Test
+    void listTasksEndpointExposesAllSevenQueryFilters() throws Exception {
+        Method listTasks = SimulationController.class.getDeclaredMethod("listTasks",
+                int.class, int.class, String.class, UUID.class, String.class, String.class, String.class);
+        GetMapping mapping = listTasks.getAnnotation(GetMapping.class);
+        assertThat(mapping).isNotNull();
+        assertThat(mapping.value()).containsExactly("/tasks");
+        PreAuthorize preAuthorize = listTasks.getAnnotation(PreAuthorize.class);
+        assertThat(preAuthorize.value()).contains("SIMULATION_ENGINEER", "TENANT_ADMIN", "SYS_ADMIN")
+                .doesNotContain("CUSTOMER_USER");
+
+        Parameter[] parameters = listTasks.getParameters();
+        assertThat(parameters).hasSize(7);
+        assertThat(parameters[0].getAnnotation(RequestParam.class).value()).isEqualTo("page");
+        assertThat(parameters[0].getAnnotation(RequestParam.class).defaultValue()).isEqualTo("0");
+        assertThat(parameters[1].getAnnotation(RequestParam.class).value()).isEqualTo("size");
+        assertThat(parameters[1].getAnnotation(RequestParam.class).defaultValue()).isEqualTo("20");
+        assertThat(parameters[2].getAnnotation(RequestParam.class).value()).isEqualTo("status");
+        assertThat(parameters[3].getAnnotation(RequestParam.class).value()).isEqualTo("modelId");
+        assertThat(parameters[4].getAnnotation(RequestParam.class).value()).isEqualTo("taskType");
+        assertThat(parameters[5].getAnnotation(RequestParam.class).value()).isEqualTo("createdFrom");
+        assertThat(parameters[6].getAnnotation(RequestParam.class).value()).isEqualTo("createdTo");
+        for (int i = 2; i < 7; i++) {
+            assertThat(parameters[i].getAnnotation(RequestParam.class).required()).isFalse();
+        }
+    }
+
+    @Test
+    void listTasksForwardsFiltersToOrchestrationService() throws Exception {
+        SimulationOrchestrationService service = mock(SimulationOrchestrationService.class);
+        SecurityUser user = diagramUser();
+        SimulationTaskPageResponse expected = new SimulationTaskPageResponse(List.of(), 0L, 0, 20);
+        when(service.listTasks(DIAGRAM_TENANT_ID, 0, 20, "SUCCEEDED", null, "N1_SECURITY_ANALYSIS",
+                "2026-12-01T00:00:00Z", "2026-12-31T23:59:59Z")).thenReturn(expected);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(user, null, List.of()));
+        try {
+            MockMvc mockMvc = diagramMockMvc(service);
+            mockMvc.perform(get("/api/simulation/tasks")
+                            .param("status", "SUCCEEDED")
+                            .param("taskType", "N1_SECURITY_ANALYSIS")
+                            .param("createdFrom", "2026-12-01T00:00:00Z")
+                            .param("createdTo", "2026-12-31T23:59:59Z"))
+                    .andExpect(status().isOk());
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void listTasksMapsInvalidFilterTo400() throws Exception {
+        SimulationOrchestrationService service = mock(SimulationOrchestrationService.class);
+        SecurityUser user = diagramUser();
+        when(service.listTasks(DIAGRAM_TENANT_ID, 0, 20, null, null, null, "not-a-date", null))
+                .thenThrow(CoreSimulationException.badRequest("createdFrom is not a valid ISO-8601 UTC timestamp",
+                        "createdFrom", "not-a-date", "ISO-8601 UTC timestamp"));
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(user, null, List.of()));
+        try {
+            MockMvc mockMvc = diagramMockMvc(service);
+            mockMvc.perform(get("/api/simulation/tasks").param("createdFrom", "not-a-date"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                            "\"simulationErrorCode\":\"SIM-400-001\"")));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void cancelTaskEndpointIsAcceptedPostWithEngineerTenantAdminSysAdminAccess() throws Exception {
+        Method cancel = SimulationController.class.getDeclaredMethod("cancelTask", UUID.class);
+
+        assertThat(cancel.getReturnType()).isEqualTo(SimulationTaskResponse.class);
+        ResponseStatus responseStatus = cancel.getAnnotation(ResponseStatus.class);
+        assertThat(responseStatus).isNotNull();
+        assertThat(responseStatus.value()).isEqualTo(HttpStatus.ACCEPTED);
+        PostMapping postMapping = cancel.getAnnotation(PostMapping.class);
+        assertThat(postMapping).isNotNull();
+        assertThat(postMapping.value()).containsExactly("/tasks/{taskId}/cancel");
+        PreAuthorize preAuthorize = cancel.getAnnotation(PreAuthorize.class);
+        assertThat(preAuthorize).isNotNull();
+        assertThat(preAuthorize.value())
+                .contains("SIMULATION_ENGINEER", "TENANT_ADMIN", "SYS_ADMIN")
+                .doesNotContain("CUSTOMER_USER");
+        assertThat(cancel.getParameters()[0].getAnnotation(PathVariable.class).value()).isEqualTo("taskId");
+    }
+
+    @Test
+    void cancelTaskReturns202WithCancelledTaskBody() throws Exception {
+        SimulationOrchestrationService service = mock(SimulationOrchestrationService.class);
+        SecurityUser user = diagramUser();
+        SimulationTaskResponse cancelled = new SimulationTaskResponse(CANCEL_TASK_ID.toString(),
+                DIAGRAM_TENANT_ID.toString(), "Load flow run", SimulationTaskType.LOAD_FLOW,
+                SimulationTaskStatus.CANCELLED, 100, null, null, null, null, null, DIAGRAM_USER_ID.toString(),
+                "2026-12-23T00:00:00Z", null, "2026-12-23T00:00:10Z", null, null, null, null, "trace-cancel");
+        when(service.cancelTask(user, CANCEL_TASK_ID)).thenReturn(cancelled);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(user, null, List.of()));
+        try {
+            MockMvc mockMvc = diagramMockMvc(service);
+            mockMvc.perform(post("/api/simulation/tasks/" + CANCEL_TASK_ID + "/cancel"))
+                    .andExpect(status().isAccepted())
+                    .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                            "\"status\":\"CANCELLED\"")));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void cancelTaskDelegatesCurrentUserAndTaskIdToOrchestration() {
+        SimulationOrchestrationService service = mock(SimulationOrchestrationService.class);
+        SimulationController controller = mockMvcController(service);
+        SecurityUser user = diagramUser();
+        SimulationTaskResponse cancelled = new SimulationTaskResponse(CANCEL_TASK_ID.toString(),
+                DIAGRAM_TENANT_ID.toString(), "Load flow run", SimulationTaskType.LOAD_FLOW,
+                SimulationTaskStatus.CANCELLED, 100, null, null, null, null, null, DIAGRAM_USER_ID.toString(),
+                "2026-12-23T00:00:00Z", null, "2026-12-23T00:00:10Z", null, null, null, null, "trace-cancel");
+        when(service.cancelTask(user, CANCEL_TASK_ID)).thenReturn(cancelled);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(user, null, List.of()));
+        try {
+            assertThat(controller.cancelTask(CANCEL_TASK_ID)).isEqualTo(cancelled);
+            org.mockito.Mockito.verify(service).cancelTask(user, CANCEL_TASK_ID);
         } finally {
             SecurityContextHolder.clearContext();
         }

@@ -44,6 +44,7 @@ import com.sconnect.server.simulation.model.CoreSimulationContracts.TaskResultRe
 import com.sconnect.server.simulation.model.CoreSimulationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -529,6 +530,47 @@ public class SimulationOrchestrationService {
         return new SimulationTaskPageResponse(items, result.total(), safePage, safeSize);
     }
 
+    /**
+     * PBI-12 / AC-12-1 full task search: validates paging and timestamp filters strictly
+     * ({@code 400 SIM-400-001}) and applies {@code status}/{@code taskType}/{@code modelId}/
+     * {@code createdFrom}/{@code createdTo} filters inside a single tenant.
+     */
+    public SimulationTaskPageResponse listTasks(UUID tenantId, int page, int size, String status, UUID modelId,
+                                                String taskType, String createdFrom, String createdTo) {
+        if (page < 0) {
+            throw CoreSimulationException.badRequest("page must be greater than or equal to 0", "page", page,
+                    ">= 0");
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw CoreSimulationException.badRequest("size must be between 1 and " + MAX_PAGE_SIZE, "size",
+                    size, "1.." + MAX_PAGE_SIZE);
+        }
+        SimulationTaskStatus statusFilter = parseEnum(SimulationTaskStatus.class, status, "status");
+        SimulationTaskType taskTypeFilter = parseEnum(SimulationTaskType.class, taskType, "taskType");
+        Long from = parseInstantParam(createdFrom, "createdFrom");
+        Long to = parseInstantParam(createdTo, "createdTo");
+        if (from != null && to != null && from > to) {
+            throw CoreSimulationException.badRequest("createdFrom must not be after createdTo", "createdFrom",
+                    createdFrom, "<= createdTo (" + createdTo + ")");
+        }
+        PageResult<TaskRow> result = repository.listTasks(tenantId, page, size, statusFilter, modelId,
+                taskTypeFilter, from, to);
+        List<SimulationTaskResponse> items = result.items().stream().map(TaskRow::toResponse).toList();
+        return new SimulationTaskPageResponse(items, result.total(), page, size);
+    }
+
+    private static Long parseInstantParam(String value, String field) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return Instant.parse(value).toEpochMilli();
+        } catch (RuntimeException e) {
+            throw CoreSimulationException.badRequest(field + " is not a valid ISO-8601 UTC timestamp", field,
+                    value, "ISO-8601 UTC timestamp");
+        }
+    }
+
     public SimulationTaskResponse getTask(UUID tenantId, UUID taskId) {
         return requireTask(tenantId, taskId).toResponse();
     }
@@ -542,8 +584,70 @@ public class SimulationOrchestrationService {
             throw CoreSimulationException.featureNotAvailable("cancelEnabled");
         }
         TaskRow task = requireTask(tenantId, taskId);
-        log.debug("Cancel requested for task {} in status {}", task.id(), task.status());
-        throw CoreSimulationException.featureNotAvailable("cancelEnabled");
+        long now = System.currentTimeMillis();
+        SimulationTaskResponse cancelled = cancelActiveTask(task, null, now);
+        return new CancelResponse(taskId.toString(), true, cancelled.status().name(),
+                Instant.ofEpochMilli(now).toString());
+    }
+
+    /**
+     * PBI-12 / AC-12-3..12-6 manual cancellation. Frozen evaluation order: P2 feature switch (501)
+     * -> task existence (404) / tenant isolation (403, {@code SYS_ADMIN} may cancel any tenant)
+     * -> terminal state conflict (409, state untouched) -> atomic CANCELLED transition, best-effort
+     * internal cancel call for {@code RUNNING} tasks, WebSocket push and audit log.
+     */
+    public SimulationTaskResponse cancelTask(SecurityUser user, UUID taskId) {
+        UUID actorTenantId = user == null ? null : tenantIdOf(user);
+        UUID actorUserId = user == null ? null : userIdOf(user);
+        if (!properties.isCancelEnabled()) {
+            auditTask("SIMULATION_TASK_CANCEL", actorTenantId, actorUserId, taskId, "REJECTED",
+                    SimulationErrorCode.FEATURE_NOT_AVAILABLE.getCode());
+            throw CoreSimulationException.featureNotAvailable("cancelEnabled");
+        }
+        TaskRow task = requireTaskVisibleTo(user, taskId);
+        return cancelActiveTask(task, actorUserId, System.currentTimeMillis());
+    }
+
+    private SimulationTaskResponse cancelActiveTask(TaskRow task, UUID actorUserId, long now) {
+        if (isTerminalStatus(task.status())) {
+            auditTask("SIMULATION_TASK_CANCEL", task.tenantId(), actorUserId, task.id(), "CONFLICT",
+                    SimulationErrorCode.TASK_STATE_CONFLICT.getCode());
+            throw CoreSimulationException.stateConflict(
+                    "Simulation task is already in a terminal state",
+                    Map.of("taskId", task.id().toString(),
+                            "status", task.status() == null ? "UNKNOWN" : task.status().name()));
+        }
+        TaskRow update = new TaskRow(task.id(), task.tenantId(), task.modelId(), task.modelSha256(), task.name(),
+                task.taskType(), SimulationTaskStatus.CANCELLED, 100, task.parametersJson(), task.summaryJson(),
+                null, task.resultSha256(), task.diagramSldKey(), task.diagramNadKey(),
+                task.errorCode(), task.errorReason(), task.errorMessage(), task.errorRetryable(),
+                task.engineJson(), task.traceId(), task.createdBy(), task.createdTime(), task.startedTime(),
+                now, task.durationMs(), now, task.modelSourceType(), task.modelFormat());
+        if (!repository.updateStatusMonotonic(update)) {
+            auditTask("SIMULATION_TASK_CANCEL", task.tenantId(), actorUserId, task.id(), "CONFLICT",
+                    SimulationErrorCode.TASK_STATE_CONFLICT.getCode());
+            throw CoreSimulationException.stateConflict(
+                    "Simulation task is already in a terminal state",
+                    Map.of("taskId", task.id().toString(),
+                            "status", task.status() == null ? "UNKNOWN" : task.status().name()));
+        }
+        if (task.status() == SimulationTaskStatus.RUNNING) {
+            try {
+                internalClient.cancelTask(task.id());
+            } catch (RuntimeException e) {
+                log.warn("Best-effort internal cancel failed for task {}: {}", task.id(), e.getMessage());
+            }
+        }
+        String tenantId = task.tenantId() == null ? null : task.tenantId().toString();
+        wsNotifier.notifyStatus(tenantId, task.id().toString(), SimulationTaskStatus.CANCELLED, 100,
+                Instant.ofEpochMilli(now).toString(), null, update.traceId());
+        auditTask("SIMULATION_TASK_CANCELLED", task.tenantId(), actorUserId, task.id(), "CANCELLED", null);
+        return update.toResponse();
+    }
+
+    private static boolean isTerminalStatus(SimulationTaskStatus status) {
+        return status == SimulationTaskStatus.SUCCEEDED || status == SimulationTaskStatus.FAILED
+                || status == SimulationTaskStatus.TIMEOUT || status == SimulationTaskStatus.CANCELLED;
     }
 
     public SimulationResult getTaskResult(UUID tenantId, UUID taskId) {
@@ -724,16 +828,31 @@ public class SimulationOrchestrationService {
             errorReason = message.error().reason();
             errorMessage = message.error().message();
             errorRetryable = message.error().retryable();
+        } else if (newStatus == SimulationTaskStatus.TIMEOUT) {
+            // PBI-12 late timeout report without an error payload still carries the frozen timeout error.
+            errorCode = SimulationErrorCode.TASK_TIMEOUT.getCode();
+            errorReason = "TIMEOUT";
+            errorMessage = "Task timed out";
+            errorRetryable = false;
+        }
+        int progressPercent = message.progressPercent();
+        if (progressPercent < 100 && (newStatus == SimulationTaskStatus.TIMEOUT
+                || newStatus == SimulationTaskStatus.CANCELLED)) {
+            progressPercent = 100;
         }
         String engineJson = message.engine() != null
                 ? JacksonUtil.writeValueAsString(message.engine()) : existing.engineJson();
         Long startedTime = message.startedAt() != null ? parseIso(message.startedAt()) : existing.startedTime();
         Long finishedTime = message.finishedAt() != null ? parseIso(message.finishedAt()) : existing.finishedTime();
+        if (finishedTime == null && (newStatus == SimulationTaskStatus.TIMEOUT
+                || newStatus == SimulationTaskStatus.CANCELLED)) {
+            finishedTime = now;
+        }
         Long durationMs = message.durationMs() != null ? message.durationMs() : existing.durationMs();
         String traceId = message.traceId() == null || message.traceId().isBlank()
                 ? existing.traceId() : message.traceId();
         TaskRow update = new TaskRow(existing.id(), existing.tenantId(), existing.modelId(), existing.modelSha256(),
-                existing.name(), existing.taskType(), newStatus, message.progressPercent(),
+                existing.name(), existing.taskType(), newStatus, progressPercent,
                 existing.parametersJson(), summaryJson, resultObjectKey, resultSha256, diagramSldKey,
                 diagramNadKey, errorCode, errorReason, errorMessage, errorRetryable, engineJson, traceId,
                 existing.createdBy(), existing.createdTime(), startedTime, finishedTime, durationMs, now,
@@ -743,18 +862,20 @@ public class SimulationOrchestrationService {
             return false;
         }
         String tenantId = existing.tenantId() == null ? message.tenantId() : existing.tenantId().toString();
-        wsNotifier.notifyStatus(tenantId, taskId.toString(), newStatus, message.progressPercent(),
+        wsNotifier.notifyStatus(tenantId, taskId.toString(), newStatus, progressPercent,
                 Instant.ofEpochMilli(now).toString(), errorCode, traceId);
         if (newStatus == SimulationTaskStatus.SUCCEEDED) {
-            triggerViolationStub(existing, message);
+            triggerViolationHandling(existing, message);
         }
         return true;
     }
 
-    private void triggerViolationStub(TaskRow task, SimTaskResponseMessage message) {
-        if (!properties.isAlertStub()) {
-            return;
-        }
+    /**
+     * PBI-11: violation handling runs in both modes; {@link SimulationViolationStubService} emits the
+     * Sprint 1 log stub when {@code simulation.alert-stub=true} and creates real platform alarms when
+     * {@code false}. Any failure here is swallowed so the SUCCEEDED task is never affected.
+     */
+    private void triggerViolationHandling(TaskRow task, SimTaskResponseMessage message) {
         try {
             String resultJson = storageService.readResultText(task.id().toString());
             violationStubService.recordViolations(
@@ -763,8 +884,78 @@ public class SimulationOrchestrationService {
                     task.modelId() == null ? null : task.modelId().toString(),
                     resultJson);
         } catch (RuntimeException e) {
-            log.warn("Simulation violation stub skipped for task {}: {}", task.id(), e.getMessage());
+            log.warn("Simulation violation handling skipped for task {}: {}", task.id(), e.getMessage());
         }
+    }
+
+    // --- PBI-12 60s timeout Saga fallback (AC-12-7 / AC-12-8) ---
+
+    /**
+     * Periodically times out {@code PENDING}/{@code RUNNING} tasks that exceeded
+     * {@code simulation.task-timeout-seconds} (RUNNING gets a +2s grace window so
+     * {@code simulation-service} can report first). No-op when {@code simulation.timeout-enabled=false}.
+     */
+    @Scheduled(fixedDelayString = "${sc.sim.timeout-sweep-ms:5000}")
+    public int sweepTimedOutTasks() {
+        if (!properties.isTimeoutEnabled()) {
+            return 0;
+        }
+        long timeoutMs = properties.getTaskTimeoutSeconds() * 1000L;
+        long now = System.currentTimeMillis();
+        long pendingCutoff = now - timeoutMs;
+        long runningCutoff = now - timeoutMs - 2000L;
+        List<TaskRow> timedOut;
+        try {
+            timedOut = repository.listTimedOutActiveTasks(pendingCutoff, runningCutoff);
+        } catch (RuntimeException e) {
+            log.warn("Simulation timeout sweep failed: {}", e.getMessage());
+            return 0;
+        }
+        if (timedOut == null || timedOut.isEmpty()) {
+            return 0;
+        }
+        int swept = 0;
+        for (TaskRow task : timedOut) {
+            if (task == null || isTerminalStatus(task.status())) {
+                continue;
+            }
+            TaskRow update = new TaskRow(task.id(), task.tenantId(), task.modelId(), task.modelSha256(), task.name(),
+                    task.taskType(), SimulationTaskStatus.TIMEOUT, 100, task.parametersJson(), task.summaryJson(),
+                    task.resultObjectKey(), task.resultSha256(), task.diagramSldKey(), task.diagramNadKey(),
+                    SimulationErrorCode.TASK_TIMEOUT.getCode(), "TIMEOUT", "Task timed out", false,
+                    task.engineJson(), task.traceId(), task.createdBy(), task.createdTime(), task.startedTime(),
+                    now, task.durationMs(), now, task.modelSourceType(), task.modelFormat());
+            if (!repository.updateStatusMonotonic(update)) {
+                continue;
+            }
+            try {
+                internalClient.cancelTask(task.id());
+            } catch (RuntimeException e) {
+                log.warn("Best-effort internal cancel failed for timed out task {}: {}", task.id(), e.getMessage());
+            }
+            String tenantId = task.tenantId() == null ? null : task.tenantId().toString();
+            wsNotifier.notifyStatus(tenantId, task.id().toString(), SimulationTaskStatus.TIMEOUT, 100,
+                    Instant.ofEpochMilli(now).toString(), SimulationErrorCode.TASK_TIMEOUT.getCode(),
+                    update.traceId());
+            auditTask("SIMULATION_TASK_TIMEOUT", task.tenantId(), null, task.id(), "TIMEOUT",
+                    SimulationErrorCode.TASK_TIMEOUT.getCode());
+            swept++;
+        }
+        return swept;
+    }
+
+    private static void auditTask(String event, UUID tenantId, UUID userId, UUID taskId, String outcome,
+                                  String code) {
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("event", event);
+        entry.put("tenantId", tenantId == null ? "" : tenantId.toString());
+        entry.put("userId", userId == null ? "" : userId.toString());
+        entry.put("taskId", taskId == null ? "" : taskId.toString());
+        entry.put("outcome", outcome == null ? "" : outcome);
+        if (code != null) {
+            entry.put("code", code);
+        }
+        AUDIT_LOG.info(JacksonUtil.writeValueAsString(entry));
     }
 
     // --- helpers ---
