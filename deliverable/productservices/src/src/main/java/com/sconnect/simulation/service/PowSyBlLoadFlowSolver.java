@@ -55,7 +55,7 @@ public class PowSyBlLoadFlowSolver {
     public static final String POWSYBL_VERSION = "7.5.0";
     public static final String SOLVER_NAME = "open-loadflow";
     public static final String SOLVER_VERSION = "3.0.2";
-    public static final String SERVICE_VERSION = "4.4.3";
+    public static final String SERVICE_VERSION = "4.4.4";
 
     /** Standard rated apparent power base used when the model carries no explicit branch limits (IEEE CDF). */
     public static final double BASE_APPARENT_POWER_MVA = 200.0;

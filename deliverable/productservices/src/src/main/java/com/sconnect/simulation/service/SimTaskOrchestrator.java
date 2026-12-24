@@ -21,6 +21,9 @@ import com.sconnect.simulation.model.SimulationContracts.SimulationTaskType;
 import com.sconnect.simulation.model.SimulationContracts.TaskResultReference;
 import com.sconnect.simulation.model.SimulationContracts.TaskResultSummary;
 import com.sconnect.simulation.model.SimulationException;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -33,15 +36,16 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
-import java.util.concurrent.Semaphore;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Task orchestrator: idempotent per taskId, bounded concurrency, RUNNING(10) -> terminal(100) events,
@@ -64,8 +68,8 @@ public class SimTaskOrchestrator {
     private final TaskResponsePublisher publisher;
     private final ObjectMapper objectMapper;
     private final SimulationProperties properties;
-    private final Semaphore permits;
-    private final ExecutorService workers;
+    private final ThreadPoolExecutor workers;
+    private final AtomicInteger workerSeq = new AtomicInteger(1);
 
     private final ConcurrentHashMap<String, SimulationTaskStatusView> views = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, SimTaskResponseMessage> terminalMessages = new ConcurrentHashMap<>();
@@ -81,9 +85,11 @@ public class SimTaskOrchestrator {
                                SimulationProperties properties,
                                NetworkModelLoader modelLoader,
                                PowSyBlSecurityAnalysisSolver securityAnalysisSolver,
-                               PowSyBlDiagramGenerator diagramGenerator) {
+                               PowSyBlDiagramGenerator diagramGenerator,
+                               ObjectProvider<MeterRegistry> meterRegistryProvider) {
         this(storage, solver, publisherProvider.getIfAvailable(() -> message -> { }), objectMapper,
-                properties, modelLoader, securityAnalysisSolver, diagramGenerator);
+                properties, modelLoader, securityAnalysisSolver, diagramGenerator,
+                meterRegistryProvider == null ? null : meterRegistryProvider.getIfAvailable());
     }
 
     /**
@@ -126,6 +132,19 @@ public class SimTaskOrchestrator {
                                NetworkModelLoader modelLoader,
                                PowSyBlSecurityAnalysisSolver securityAnalysisSolver,
                                PowSyBlDiagramGenerator diagramGenerator) {
+        this(storage, solver, publisher, objectMapper, properties, modelLoader,
+                securityAnalysisSolver, diagramGenerator, null);
+    }
+
+    public SimTaskOrchestrator(SharedStorageService storage,
+                               PowSyBlLoadFlowSolver solver,
+                               TaskResponsePublisher publisher,
+                               ObjectMapper objectMapper,
+                               SimulationProperties properties,
+                               NetworkModelLoader modelLoader,
+                               PowSyBlSecurityAnalysisSolver securityAnalysisSolver,
+                               PowSyBlDiagramGenerator diagramGenerator,
+                               MeterRegistry meterRegistry) {
         this.storage = storage;
         this.solver = solver;
         this.securityAnalysisSolver = securityAnalysisSolver == null
@@ -136,12 +155,43 @@ public class SimTaskOrchestrator {
         this.publisher = publisher;
         this.objectMapper = objectMapper;
         this.properties = properties;
-        this.permits = new Semaphore(Math.max(1, properties.getMaxConcurrent()));
-        this.workers = Executors.newCachedThreadPool(runnable -> {
-            Thread thread = new Thread(runnable, "sim-worker");
-            thread.setDaemon(true);
-            return thread;
-        });
+        int maxConcurrent = Math.max(1, properties.getMaxConcurrent());
+        int queueCapacity = Math.max(1, properties.getQueueCapacity());
+        this.workers = new ThreadPoolExecutor(
+                maxConcurrent,
+                maxConcurrent,
+                0L,
+                TimeUnit.MILLISECONDS,
+                new ArrayBlockingQueue<>(queueCapacity),
+                runnable -> {
+                    Thread thread = new Thread(runnable, "sim-worker-" + workerSeq.getAndIncrement());
+                    thread.setDaemon(true);
+                    return thread;
+                },
+                new ThreadPoolExecutor.AbortPolicy());
+        if (meterRegistry != null) {
+            Gauge.builder("executor.active.threads", this, SimTaskOrchestrator::getActiveThreads)
+                    .description("Active simulation solver worker threads")
+                    .tag("name", "simulation-solver")
+                    .register(meterRegistry);
+            Gauge.builder("executor.queued.tasks", this, SimTaskOrchestrator::getQueuedTasks)
+                    .description("Queued simulation tasks awaiting a solver worker")
+                    .tag("name", "simulation-solver")
+                    .register(meterRegistry);
+        }
+    }
+
+    public int getActiveThreads() {
+        return workers.getActiveCount();
+    }
+
+    public int getQueuedTasks() {
+        return workers.getQueue().size();
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        workers.shutdownNow();
     }
 
     /**
@@ -162,31 +212,7 @@ public class SimTaskOrchestrator {
             if (cancelledTaskIds.remove(taskKey)) {
                 return publishCancelledBeforeStart(request);
             }
-            boolean acquired = false;
-            try {
-                permits.acquire();
-                acquired = true;
-                cached = terminalMessages.get(taskId);
-                if (cached != null) {
-                    publisher.publish(cached);
-                    return cached;
-                }
-                if (cancelledTaskIds.remove(taskKey)) {
-                    return publishCancelledBeforeStart(request);
-                }
-                return execute(request, taskKey);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                if (cancelledTaskIds.remove(taskKey)) {
-                    return publishCancelledBeforeStart(request);
-                }
-                return publishFailedWithoutContext(request, Instant.now(), new SimulationException(
-                        "SIM-500-001", "Task execution was interrupted", true, "INTERNAL_ERROR", Map.of()));
-            } finally {
-                if (acquired) {
-                    permits.release();
-                }
-            }
+            return execute(request, taskKey);
         }
     }
 
@@ -274,8 +300,23 @@ public class SimTaskOrchestrator {
                 null,
                 null);
         views.put(taskId, new SimulationTaskStatusView(taskId, SimulationTaskStatus.RUNNING, RUNNING_PROGRESS, startedAt, null));
+        try {
+            workers.execute(futureTask);
+        } catch (RejectedExecutionException rejected) {
+            runningTasks.remove(taskKey, handle);
+            if (properties.isRateLimitEnabled()) {
+                return finishFailed(context, new SimulationException(
+                        "SIM-429-001",
+                        "Simulation worker queue is full, please retry later",
+                        true,
+                        "QUEUE_FULL",
+                        Map.of("maxConcurrent", properties.getMaxConcurrent(),
+                                "queueCapacity", properties.getQueueCapacity())));
+            }
+            // When rate-limit flag is disabled (overlay testing), execute on caller thread rather than injecting 429
+            futureTask.run();
+        }
         publisher.publish(running);
-        workers.execute(futureTask);
         try {
             SimulationResult result;
             if (properties.isTimeoutEnabled()) {
