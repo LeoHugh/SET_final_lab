@@ -244,6 +244,52 @@
         "first_seen": 1798100905.2970438,
         "last_seen": 1798101009.265126
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T09:19:21Z",
+      "role": "tester-reg-a",
+      "label": "stage4-fix-ec1-smoke-444",
+      "branch": "fix/sprint3-ec1-smoke-bugs",
+      "changed_files": [
+        "tests/qa-suite/ec1/smoke.sh"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-ac0f58fe4f3303202050c4af3202369e58b865d0185421b22c714cad235f57eb",
+        "model": "deepseek-flash",
+        "api_call_count": 5,
+        "input_tokens": 8272,
+        "output_tokens": 4223,
+        "cache_read_tokens": 82688,
+        "reasoning_tokens": 1883,
+        "estimated_cost_usd": 0.0040226640000000004,
+        "cost_status": "estimated",
+        "first_seen": 1798103872.9009774,
+        "last_seen": 1798103904.518111
+      }
     }
   ]
 }
