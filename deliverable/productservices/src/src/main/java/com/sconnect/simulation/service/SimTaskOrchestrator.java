@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.powsybl.iidm.network.Network;
 import com.sconnect.simulation.config.SimulationProperties;
 import com.sconnect.simulation.model.SimulationContracts;
+import com.sconnect.simulation.model.SimulationContracts.DiagramReference;
 import com.sconnect.simulation.model.SimulationContracts.EngineMetadata;
 import com.sconnect.simulation.model.SimulationContracts.LoadFlowRequestParameters;
 import com.sconnect.simulation.model.SimulationContracts.LoadFlowResultDto;
@@ -49,6 +50,7 @@ public class SimTaskOrchestrator {
     private final SharedStorageService storage;
     private final PowSyBlLoadFlowSolver solver;
     private final PowSyBlSecurityAnalysisSolver securityAnalysisSolver;
+    private final PowSyBlDiagramGenerator diagramGenerator;
     private final NetworkModelLoader modelLoader;
     private final TaskResponsePublisher publisher;
     private final ObjectMapper objectMapper;
@@ -66,9 +68,10 @@ public class SimTaskOrchestrator {
                                ObjectMapper objectMapper,
                                SimulationProperties properties,
                                NetworkModelLoader modelLoader,
-                               PowSyBlSecurityAnalysisSolver securityAnalysisSolver) {
+                               PowSyBlSecurityAnalysisSolver securityAnalysisSolver,
+                               PowSyBlDiagramGenerator diagramGenerator) {
         this(storage, solver, publisherProvider.getIfAvailable(() -> message -> { }), objectMapper,
-                properties, modelLoader, securityAnalysisSolver);
+                properties, modelLoader, securityAnalysisSolver, diagramGenerator);
     }
 
     /**
@@ -99,11 +102,24 @@ public class SimTaskOrchestrator {
                                SimulationProperties properties,
                                NetworkModelLoader modelLoader,
                                PowSyBlSecurityAnalysisSolver securityAnalysisSolver) {
+        this(storage, solver, publisher, objectMapper, properties, modelLoader, securityAnalysisSolver,
+                new PowSyBlDiagramGenerator());
+    }
+
+    public SimTaskOrchestrator(SharedStorageService storage,
+                               PowSyBlLoadFlowSolver solver,
+                               TaskResponsePublisher publisher,
+                               ObjectMapper objectMapper,
+                               SimulationProperties properties,
+                               NetworkModelLoader modelLoader,
+                               PowSyBlSecurityAnalysisSolver securityAnalysisSolver,
+                               PowSyBlDiagramGenerator diagramGenerator) {
         this.storage = storage;
         this.solver = solver;
         this.securityAnalysisSolver = securityAnalysisSolver == null
                 ? new PowSyBlSecurityAnalysisSolver(solver)
                 : securityAnalysisSolver;
+        this.diagramGenerator = diagramGenerator == null ? new PowSyBlDiagramGenerator() : diagramGenerator;
         this.modelLoader = modelLoader;
         this.publisher = publisher;
         this.objectMapper = objectMapper;
@@ -206,11 +222,11 @@ public class SimTaskOrchestrator {
                         Map.of("sizeBytes", model.sizeBytes()));
             }
             LoadFlowRequestParameters parameters = request.parameters();
-            SimulationResult result;
+            SolveOutcome outcome;
             if (taskType == SimulationTaskType.N1_SECURITY_ANALYSIS) {
-                result = solveSecurityAnalysis(model, taskId, parameters);
+                outcome = solveSecurityAnalysis(model, taskId, parameters);
             } else if (SOURCE_TYPE_UPLOAD.equals(model.sourceType())) {
-                result = solveUploadModel(model, taskId, parameters);
+                outcome = solveUploadModel(model, taskId, parameters);
             } else {
                 byte[] modelBytes = storage.read(model.objectKey(), model.sha256());
                 if (modelBytes.length > MAX_MODEL_BYTES) {
@@ -220,13 +236,28 @@ public class SimTaskOrchestrator {
                             "INVALID_MODEL",
                             Map.of("sizeBytes", modelBytes.length));
                 }
-                result = solver.solve(modelBytes, taskId, model.modelId(), model.sha256(), parameters);
+                if (shouldGenerateDiagram(parameters)) {
+                    String format = model.format() == null || model.format().isBlank()
+                            ? NetworkModelLoader.FORMAT_XIIDM
+                            : model.format();
+                    Network network = modelLoader.load(format, modelBytes);
+                    SimulationResult solved = solver.solve(network, taskId, model.modelId(), model.sha256(), parameters);
+                    outcome = new SolveOutcome(solved, network);
+                } else {
+                    SimulationResult solved = solver.solve(modelBytes, taskId, model.modelId(), model.sha256(), parameters);
+                    outcome = new SolveOutcome(solved, null);
+                }
+            }
+            SimulationResult result = outcome.result();
+            if (shouldGenerateDiagram(parameters)) {
+                result = attachDiagram(taskId, parameters, result, outcome.network());
             }
             byte[] resultJson = objectMapper.writeValueAsBytes(result);
             SharedStorageService.ResultWrite written = storage.writeResult(taskId, resultJson);
             TaskResultSummary summary = buildTaskResultSummary(result);
             Instant finished = Instant.now();
-            TaskResultReference reference = new TaskResultReference(written.objectKey(), written.sha256(), null, summary);
+            TaskResultReference reference = new TaskResultReference(
+                    written.objectKey(), written.sha256(), result.diagram(), summary);
             SimTaskResponseMessage succeeded = buildMessage(request,
                     SimulationTaskStatus.SUCCEEDED,
                     TERMINAL_PROGRESS,
@@ -281,13 +312,14 @@ public class SimTaskOrchestrator {
      * N-1 path: reads the model bytes once, parses once through the injected loader and
      * delegates the full contingency scan to the security analysis solver (AC-09-8).
      */
-    private SimulationResult solveSecurityAnalysis(ModelRef model,
-                                                   String taskId,
-                                                   LoadFlowRequestParameters parameters) {
+    private SolveOutcome solveSecurityAnalysis(ModelRef model,
+                                               String taskId,
+                                               LoadFlowRequestParameters parameters) {
         byte[] modelBytes = readSecurityAnalysisModelBytes(model);
         Network network = modelLoader.load(model.format(), modelBytes);
         securityAnalysisSolver.recordModelParse();
-        return securityAnalysisSolver.solve(network, taskId, model.modelId(), model.sha256(), parameters);
+        SimulationResult solved = securityAnalysisSolver.solve(network, taskId, model.modelId(), model.sha256(), parameters);
+        return new SolveOutcome(solved, network);
     }
 
     private byte[] readSecurityAnalysisModelBytes(ModelRef model) {
@@ -327,9 +359,9 @@ public class SimTaskOrchestrator {
         return modelBytes;
     }
 
-    private SimulationResult solveUploadModel(ModelRef model,
-                                              String taskId,
-                                              LoadFlowRequestParameters parameters) {
+    private SolveOutcome solveUploadModel(ModelRef model,
+                                          String taskId,
+                                          LoadFlowRequestParameters parameters) {
         if (model.objectKey() == null || model.objectKey().isBlank()) {
             throw invalidUploadRef("objectKey");
         }
@@ -354,7 +386,59 @@ public class SimTaskOrchestrator {
                     Map.of("objectKey", model.objectKey()));
         }
         Network network = modelLoader.load(model.format(), modelBytes);
-        return solver.solve(network, taskId, model.modelId(), model.sha256(), parameters);
+        SimulationResult solved = solver.solve(network, taskId, model.modelId(), model.sha256(), parameters);
+        return new SolveOutcome(solved, network);
+    }
+
+    private boolean shouldGenerateDiagram(LoadFlowRequestParameters parameters) {
+        return parameters != null
+                && Boolean.TRUE.equals(parameters.generateDiagram())
+                && properties.isDiagramEnabled();
+    }
+
+    /**
+     * Generates and validates the SVG on the already solved {@link Network}, stores it atomically
+     * and returns a copy of the result carrying the frozen {@link DiagramReference}.
+     */
+    private SimulationResult attachDiagram(String taskId,
+                                           LoadFlowRequestParameters parameters,
+                                           SimulationResult result,
+                                           Network network) {
+        if (network == null) {
+            throw new SimulationException("SIM-500-001",
+                    "Diagram generation failed",
+                    true,
+                    "INTERNAL_ERROR",
+                    Map.of("field", "network"));
+        }
+        String diagramType = PowSyBlDiagramGenerator.normalizeDiagramType(parameters.diagramType());
+        byte[] svgBytes = diagramGenerator.generate(network, diagramType);
+        UUID taskUuid;
+        try {
+            taskUuid = UUID.fromString(taskId);
+        } catch (IllegalArgumentException e) {
+            throw new SimulationException("SIM-400-001",
+                    "taskId must be a valid UUID for diagram storage",
+                    false,
+                    "INVALID_MODEL",
+                    Map.of("field", "taskId"));
+        }
+        DiagramReference reference = storage.writeDiagram(taskUuid, diagramType, svgBytes);
+        return new SimulationResult(
+                result.schemaVersion(),
+                result.taskId(),
+                result.taskType(),
+                result.modelId(),
+                result.modelSha256(),
+                result.generatedAt(),
+                result.engine(),
+                result.loadFlow(),
+                result.securityAnalysis(),
+                result.violations(),
+                reference);
+    }
+
+    private record SolveOutcome(SimulationResult result, Network network) {
     }
 
     private static SimulationException invalidUploadRef(String field) {

@@ -525,4 +525,166 @@ class SimTaskOrchestratorTest {
         assertThat(orchestrator.getStatus(TASK_ID).orElseThrow().error().code())
                 .isEqualTo("SIM-501-001");
     }
+
+    // --- Slice 3A: SLD/NAD diagram generation through the orchestrator (PBI-10) ---
+
+    private static LoadFlowRequestParameters diagramParams(String mode, String diagramType) {
+        return new LoadFlowRequestParameters(mode, 1e-6, 30, 1.0, null,
+                new VoltageLimitsDto(0.9, 1.1), 100.0, true, diagramType);
+    }
+
+    private SimulationProperties diagramProperties() {
+        SimulationProperties properties = properties(2);
+        properties.setDiagramEnabled(true);
+        return properties;
+    }
+
+    @Test
+    void generateDiagramTrueSldWritesSvgAndResultDiagram() throws Exception {
+        String sha = storeIeee14Model();
+        SimTaskOrchestrator orchestrator = new SimTaskOrchestrator(
+                storage, new PowSyBlLoadFlowSolver(), published::add, objectMapper, diagramProperties());
+
+        SimTaskResponseMessage terminal = orchestrator.handleRequest(
+                request(sha, diagramParams("AC", "SLD")));
+
+        assertThat(terminal.status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
+        assertThat(terminal.result()).isNotNull();
+        assertThat(terminal.result().diagram()).isInstanceOf(
+                SimulationContracts.DiagramReference.class);
+        SimulationContracts.DiagramReference ref =
+                (SimulationContracts.DiagramReference) terminal.result().diagram();
+        assertThat(ref.type()).isEqualTo("SLD");
+        assertThat(ref.objectKey())
+                .isEqualTo("simulation/results/" + TASK_ID + "/diagram-sld.svg");
+        assertThat(ref.sha256()).matches("[0-9a-f]{64}");
+
+        Path svgFile = storageRoot.resolve(ref.objectKey());
+        assertThat(Files.isRegularFile(svgFile)).isTrue();
+        byte[] svgBytes = Files.readAllBytes(svgFile);
+        assertThat(SharedStorageService.sha256Hex(svgBytes)).isEqualTo(ref.sha256());
+        String svg = new String(svgBytes, java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(svg).contains("<svg");
+        assertThat(svg.toLowerCase(java.util.Locale.ROOT)).doesNotContain("<script", "javascript:", "<foreignobject");
+
+        byte[] resultBytes = Files.readAllBytes(
+                storageRoot.resolve(terminal.result().resultObjectKey()));
+        SimulationResult parsed = objectMapper.readValue(resultBytes, SimulationResult.class);
+        assertThat(parsed.diagram()).isNotNull();
+        assertThat(parsed.diagram().type()).isEqualTo("SLD");
+        assertThat(parsed.diagram().objectKey()).isEqualTo(ref.objectKey());
+        assertThat(parsed.diagram().sha256()).isEqualTo(ref.sha256());
+    }
+
+    @Test
+    void generateDiagramTrueNadWritesNadSvg() throws Exception {
+        String sha = storeIeee14Model();
+        SimTaskOrchestrator orchestrator = new SimTaskOrchestrator(
+                storage, new PowSyBlLoadFlowSolver(), published::add, objectMapper, diagramProperties());
+
+        SimTaskResponseMessage terminal = orchestrator.handleRequest(
+                request(sha, diagramParams("AC", "NAD")));
+
+        assertThat(terminal.status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
+        SimulationContracts.DiagramReference ref =
+                (SimulationContracts.DiagramReference) terminal.result().diagram();
+        assertThat(ref.type()).isEqualTo("NAD");
+        assertThat(ref.objectKey())
+                .isEqualTo("simulation/results/" + TASK_ID + "/diagram-nad.svg");
+        Path svgFile = storageRoot.resolve(ref.objectKey());
+        assertThat(Files.isRegularFile(svgFile)).isTrue();
+        assertThat(SharedStorageService.sha256Hex(Files.readAllBytes(svgFile)))
+                .isEqualTo(ref.sha256());
+        assertThat(Files.exists(storageRoot.resolve(
+                "simulation/results/" + TASK_ID + "/diagram-sld.svg"))).isFalse();
+    }
+
+    @Test
+    void generateDiagramTrueDcModeStillWritesDiagram() {
+        String sha = storeIeee14Model();
+        SimTaskOrchestrator orchestrator = new SimTaskOrchestrator(
+                storage, new PowSyBlLoadFlowSolver(), published::add, objectMapper, diagramProperties());
+
+        SimTaskResponseMessage terminal = orchestrator.handleRequest(
+                request(sha, diagramParams("DC", "SLD")));
+
+        assertThat(terminal.status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
+        assertThat(terminal.result().diagram()).isNotNull();
+        assertThat(Files.isRegularFile(storageRoot.resolve(
+                "simulation/results/" + TASK_ID + "/diagram-sld.svg"))).isTrue();
+    }
+
+    @Test
+    void generateDiagramFalseLeavesDiagramNullAndWritesNoSvg() {
+        String sha = storeIeee14Model();
+        SimTaskOrchestrator orchestrator = new SimTaskOrchestrator(
+                storage, new PowSyBlLoadFlowSolver(), published::add, objectMapper, diagramProperties());
+
+        SimTaskResponseMessage terminal = orchestrator.handleRequest(request(sha, ac(30)));
+
+        assertThat(terminal.status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
+        assertThat(terminal.result().diagram()).isNull();
+        assertThat(Files.exists(storageRoot.resolve(
+                "simulation/results/" + TASK_ID + "/diagram-sld.svg"))).isFalse();
+        assertThat(Files.exists(storageRoot.resolve(
+                "simulation/results/" + TASK_ID + "/diagram-nad.svg"))).isFalse();
+    }
+
+    @Test
+    void diagramFeatureFlagDisabledLeavesDiagramNullAndWritesNoSvg() {
+        String sha = storeIeee14Model();
+        SimulationProperties disabled = properties(2);
+        disabled.setDiagramEnabled(false);
+        SimTaskOrchestrator orchestrator = new SimTaskOrchestrator(
+                storage, new PowSyBlLoadFlowSolver(), published::add, objectMapper, disabled);
+
+        SimTaskResponseMessage terminal = orchestrator.handleRequest(
+                request(sha, diagramParams("AC", "SLD")));
+
+        assertThat(terminal.status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
+        assertThat(terminal.result().diagram()).isNull();
+        assertThat(Files.exists(storageRoot.resolve(
+                "simulation/results/" + TASK_ID + "/diagram-sld.svg"))).isFalse();
+    }
+
+    @Test
+    void n1SecurityAnalysisWithGenerateDiagramReusesSingleParsedNetworkAndWritesSvg() throws Exception {
+        String sha = storeModel("IEEE_30");
+        long size = cases.findCase("IEEE_30").orElseThrow().xiidmBytes().length;
+        NetworkModelLoader modelLoader = spy(new NetworkModelLoader());
+        PowSyBlLoadFlowSolver loadFlowSolver = new PowSyBlLoadFlowSolver();
+        PowSyBlSecurityAnalysisSolver securityAnalysisSolver =
+                new PowSyBlSecurityAnalysisSolver(loadFlowSolver);
+        SimulationProperties properties = properties(2);
+        properties.setN1Enabled(true);
+        properties.setDiagramEnabled(true);
+        SimTaskOrchestrator orchestrator = new SimTaskOrchestrator(
+                storage, loadFlowSolver, published::add, objectMapper, properties,
+                modelLoader, securityAnalysisSolver, new PowSyBlDiagramGenerator());
+        LoadFlowRequestParameters parameters = new LoadFlowRequestParameters(
+                "AC", 1e-6, 30, 1.0, null, new VoltageLimitsDto(0.9, 1.1), 100.0, true, "SLD",
+                List.of(), List.of(new ContingencySpec("C-001", "BRANCH", "L6-7-1")));
+
+        SimTaskResponseMessage terminal = orchestrator.handleRequest(
+                n1Request(sha, size, parameters));
+
+        verify(modelLoader, times(1)).load(any(), any());
+        assertThat(securityAnalysisSolver.modelParseCount()).isEqualTo(1);
+        assertThat(terminal.status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
+        assertThat(terminal.result().diagram()).isNotNull();
+        SimulationContracts.DiagramReference ref =
+                (SimulationContracts.DiagramReference) terminal.result().diagram();
+        assertThat(ref.type()).isEqualTo("SLD");
+        assertThat(ref.objectKey())
+                .isEqualTo("simulation/results/" + TASK_ID + "/diagram-sld.svg");
+        Path svgFile = storageRoot.resolve(ref.objectKey());
+        assertThat(Files.isRegularFile(svgFile)).isTrue();
+        assertThat(SharedStorageService.sha256Hex(Files.readAllBytes(svgFile)))
+                .isEqualTo(ref.sha256());
+        SimulationResult parsed = objectMapper.readValue(
+                Files.readAllBytes(storageRoot.resolve(terminal.result().resultObjectKey())),
+                SimulationResult.class);
+        assertThat(parsed.diagram()).isNotNull();
+        assertThat(parsed.diagram().sha256()).isEqualTo(ref.sha256());
+    }
 }

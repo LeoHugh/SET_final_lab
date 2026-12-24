@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sconnect.common.util.JacksonUtil;
 import com.sconnect.server.common.data.id.TenantId;
 import com.sconnect.server.common.data.id.UserId;
+import com.sconnect.server.common.data.security.Authority;
 import com.sconnect.server.service.security.model.SecurityUser;
 import com.sconnect.server.simulation.config.CoreSimulationProperties;
 import com.sconnect.server.simulation.dao.SimulationRepository;
@@ -1543,5 +1544,263 @@ class SimulationOrchestrationServiceTest {
         verify(storageService).readResultText(TASK_ID.toString());
         verify(violationStubService).recordViolations(TENANT_ID.toString(), TASK_ID.toString(),
                 MODEL_ID.toString(), resultJson);
+    }
+
+    // --- PBI-10 SLD/NAD diagram retrieval (AC-10-1 / AC-10-2 / AC-10-9) ---
+
+    private static final String SLD_KEY = "simulation/results/" + TASK_ID + "/diagram-sld.svg";
+    private static final String NAD_KEY = "simulation/results/" + TASK_ID + "/diagram-nad.svg";
+    private static final byte[] SLD_SVG = "<svg xmlns=\"http://www.w3.org/2000/svg\"><text>Bus 1</text></svg>"
+            .getBytes(StandardCharsets.UTF_8);
+    private static final byte[] NAD_SVG = "<svg xmlns=\"http://www.w3.org/2000/svg\"><text>North</text></svg>"
+            .getBytes(StandardCharsets.UTF_8);
+
+    private static SecurityUser userWithAuthority(Authority authority, UUID tenantId) {
+        SecurityUser user = new SecurityUser(new UserId(USER_ID));
+        user.setTenantId(TenantId.fromUUID(tenantId));
+        user.setAuthority(authority);
+        return user;
+    }
+
+    private static SecurityUser engineerUser() {
+        return userWithAuthority(Authority.SIMULATION_ENGINEER, TENANT_ID);
+    }
+
+    private static TaskRow taskRowWithDiagrams(UUID tenantId, SimulationTaskStatus status,
+                                               String sldKey, String nadKey) {
+        return new TaskRow(
+                TASK_ID, tenantId, MODEL_ID, MODEL_SHA256, "Load flow run",
+                SimulationTaskType.LOAD_FLOW, status, 100,
+                "{\"mode\":\"AC\",\"generateDiagram\":true,\"diagramType\":\"SLD\"}",
+                "{\"resultObjectKey\":\"simulation/results/" + TASK_ID + "/result.json\"}",
+                "simulation/results/" + TASK_ID + "/result.json", MODEL_SHA256,
+                sldKey, nadKey,
+                null, null, null, null, null,
+                "trace-orig", USER_ID, CREATED_TIME,
+                null, null, null, UPDATED_TIME,
+                ModelSourceType.BUILT_IN, ModelFormat.XIIDM);
+    }
+
+    private static void assertDiagramError(ThrowingCallable call, int httpStatus,
+                                           SimulationErrorCode errorCode, String expectedCode) {
+        assertThatThrownBy(call).isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+            assertThat(e.getHttpStatus()).isEqualTo(httpStatus);
+            assertThat(e.getSimulationErrorCode()).isEqualTo(errorCode);
+            assertThat(e.getSimulationErrorCode().getCode()).isEqualTo(expectedCode);
+        });
+    }
+
+    @Test
+    void getTaskDiagramReturnsSvgBytesForSldDefaultAndNad() {
+        properties.setDiagramEnabled(true);
+        when(repository.findTaskById(TASK_ID)).thenReturn(Optional.of(
+                taskRowWithDiagrams(TENANT_ID, SimulationTaskStatus.SUCCEEDED, SLD_KEY, NAD_KEY)));
+        when(storageService.readDiagram(SLD_KEY)).thenReturn(Optional.of(SLD_SVG));
+        when(storageService.readDiagram(NAD_KEY)).thenReturn(Optional.of(NAD_SVG));
+        SecurityUser user = engineerUser();
+
+        assertThat(service.getTaskDiagram(user, TASK_ID, null)).isEqualTo(SLD_SVG);
+        assertThat(service.getTaskDiagram(user, TASK_ID, "SLD")).isEqualTo(SLD_SVG);
+        byte[] nad = service.getTaskDiagram(user, TASK_ID, "NAD");
+        assertThat(nad).isEqualTo(NAD_SVG);
+        assertThat(new String(nad, StandardCharsets.UTF_8)).startsWith("<svg");
+
+        verify(storageService, times(2)).readDiagram(SLD_KEY);
+        verify(storageService, times(1)).readDiagram(NAD_KEY);
+    }
+
+    @Test
+    void getTaskDiagramRejectsInvalidTypeWith400BeforeTaskLookup() {
+        properties.setDiagramEnabled(true);
+        SecurityUser user = engineerUser();
+
+        for (String invalid : List.of("", "sld", "nad", "XYZ", " SLD", "SLD ")) {
+            assertThatThrownBy(() -> service.getTaskDiagram(user, TASK_ID, invalid))
+                    .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                        assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.INVALID_ARGUMENT);
+                        assertThat(e.getSimulationErrorCode().getCode()).isEqualTo("SIM-400-001");
+                        assertThat(e.getHttpStatus()).isEqualTo(400);
+                        assertThat(e.getDetails())
+                                .containsEntry("field", "type")
+                                .containsEntry("rejectedValue", invalid);
+                    });
+        }
+        verifyNoInteractions(repository, storageService);
+    }
+
+    @Test
+    void getTaskDiagramReturns501WhenDiagramDisabledBeforeAnyResourceCheck() {
+        properties.setDiagramEnabled(false);
+        SecurityUser customerUser = userWithAuthority(Authority.CUSTOMER_USER, TENANT_ID);
+
+        assertFeatureNotAvailable(() -> service.getTaskDiagram(customerUser, TASK_ID, "XYZ"), "diagramEnabled");
+        assertFeatureNotAvailable(() -> service.getTaskDiagram(engineerUser(), TASK_ID, null), "diagramEnabled");
+        assertFeatureNotAvailable(() -> service.getTaskDiagram(TENANT_ID, TASK_ID), "diagramEnabled");
+
+        verifyNoInteractions(repository, storageService, internalClient, kafkaBridge, wsNotifier, violationStubService);
+    }
+
+    @Test
+    void getTaskDiagramMapsMissingTaskTo404AndForeignTenantTo403() {
+        properties.setDiagramEnabled(true);
+        SecurityUser engineer = engineerUser();
+
+        when(repository.findTaskById(TASK_ID)).thenReturn(Optional.empty());
+        assertDiagramError(() -> service.getTaskDiagram(engineer, TASK_ID, "SLD"),
+                404, SimulationErrorCode.TASK_NOT_FOUND, "SIM-404-002");
+
+        when(repository.findTaskById(TASK_ID)).thenReturn(Optional.of(
+                taskRowWithDiagrams(OTHER_TENANT_ID, SimulationTaskStatus.SUCCEEDED, SLD_KEY, NAD_KEY)));
+        assertDiagramError(() -> service.getTaskDiagram(engineer, TASK_ID, "SLD"),
+                403, SimulationErrorCode.TENANT_ACCESS_DENIED, "SIM-403-002");
+        verifyNoInteractions(storageService);
+
+        when(storageService.readDiagram(SLD_KEY)).thenReturn(Optional.of(SLD_SVG));
+        SecurityUser sysAdmin = userWithAuthority(Authority.SYS_ADMIN, TENANT_ID);
+        assertThat(service.getTaskDiagram(sysAdmin, TASK_ID, "SLD")).isEqualTo(SLD_SVG);
+    }
+
+    @Test
+    void getTaskDiagramReturns409ForNonSucceededTaskStates() {
+        properties.setDiagramEnabled(true);
+        SecurityUser user = engineerUser();
+
+        for (SimulationTaskStatus status : List.of(SimulationTaskStatus.PENDING, SimulationTaskStatus.RUNNING,
+                SimulationTaskStatus.FAILED, SimulationTaskStatus.TIMEOUT, SimulationTaskStatus.CANCELLED)) {
+            when(repository.findTaskById(TASK_ID)).thenReturn(Optional.of(
+                    taskRowWithDiagrams(TENANT_ID, status, SLD_KEY, NAD_KEY)));
+
+            assertThatThrownBy(() -> service.getTaskDiagram(user, TASK_ID, "SLD"))
+                    .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                        assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.TASK_STATE_CONFLICT);
+                        assertThat(e.getSimulationErrorCode().getCode()).isEqualTo("SIM-409-001");
+                        assertThat(e.getHttpStatus()).isEqualTo(409);
+                        assertThat(e.getDetails())
+                                .containsEntry("taskId", TASK_ID.toString())
+                                .containsEntry("status", status.name());
+                    });
+        }
+        verifyNoInteractions(storageService);
+    }
+
+    @Test
+    void getTaskDiagramReturns404WhenNotGeneratedOrFileMissing() {
+        properties.setDiagramEnabled(true);
+        SecurityUser user = engineerUser();
+        when(storageService.readDiagram(anyString())).thenReturn(Optional.empty());
+
+        // generateDiagram=false: no diagram keys recorded and no SVG on disk
+        when(repository.findTaskById(TASK_ID)).thenReturn(Optional.of(
+                taskRowWithDiagrams(TENANT_ID, SimulationTaskStatus.SUCCEEDED, null, null)));
+        assertThatThrownBy(() -> service.getTaskDiagram(user, TASK_ID, "NAD"))
+                .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                    assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.RESULT_NOT_FOUND);
+                    assertThat(e.getSimulationErrorCode().getCode()).isEqualTo("SIM-404-003");
+                    assertThat(e.getHttpStatus()).isEqualTo(404);
+                    assertThat(e.getDetails())
+                            .containsEntry("taskId", TASK_ID.toString())
+                            .containsEntry("type", "NAD");
+                });
+        verify(storageService).readDiagram(NAD_KEY);
+
+        // recorded objectKey exists but the file is missing as well
+        String recordedKey = "simulation/results/" + TASK_ID + "/diagram-custom-sld.svg";
+        when(repository.findTaskById(TASK_ID)).thenReturn(Optional.of(
+                taskRowWithDiagrams(TENANT_ID, SimulationTaskStatus.SUCCEEDED, recordedKey, null)));
+        assertDiagramError(() -> service.getTaskDiagram(user, TASK_ID, "SLD"),
+                404, SimulationErrorCode.RESULT_NOT_FOUND, "SIM-404-003");
+        verify(storageService).readDiagram(SLD_KEY);
+        verify(storageService).readDiagram(recordedKey);
+    }
+
+    @Test
+    void getTaskDiagramFallsBackToRecordedDiagramObjectKey() {
+        properties.setDiagramEnabled(true);
+        String recordedKey = "simulation/results/" + TASK_ID + "/diagram-custom-sld.svg";
+        when(repository.findTaskById(TASK_ID)).thenReturn(Optional.of(
+                taskRowWithDiagrams(TENANT_ID, SimulationTaskStatus.SUCCEEDED, recordedKey, null)));
+        when(storageService.readDiagram(SLD_KEY)).thenReturn(Optional.empty());
+        when(storageService.readDiagram(recordedKey)).thenReturn(Optional.of(SLD_SVG));
+
+        assertThat(service.getTaskDiagram(engineerUser(), TASK_ID, "SLD")).isEqualTo(SLD_SVG);
+        verify(storageService).readDiagram(SLD_KEY);
+        verify(storageService).readDiagram(recordedKey);
+    }
+
+    @Test
+    void submitTaskNormalizesGenerateDiagramAndDiagramTypeIntoSnapshotAndRequest() {
+        properties.setDiagramEnabled(true);
+        when(repository.countActiveTasks(TENANT_ID)).thenReturn(0L);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(TENANT_ID, false)));
+        when(kafkaBridge.publishTaskRequest(any())).thenReturn(true);
+        ObjectNode body = validBody();
+        ((ObjectNode) body.get("parameters")).put("generateDiagram", true);
+        ((ObjectNode) body.get("parameters")).put("diagramType", "NAD");
+
+        SimulationTaskResponse response = service.submitTask(TENANT_ID, USER_ID, body, "trace-diagram");
+
+        assertThat(response.status()).isEqualTo(SimulationTaskStatus.PENDING);
+        assertThat(response.parameters().get("generateDiagram").asBoolean()).isTrue();
+        assertThat(response.parameters().get("diagramType").asText()).isEqualTo("NAD");
+
+        ArgumentCaptor<TaskRow> taskCaptor = ArgumentCaptor.forClass(TaskRow.class);
+        verify(repository).insertTaskWithOutbox(taskCaptor.capture(), any());
+        assertThat(taskCaptor.getValue().parametersJson())
+                .contains("\"generateDiagram\":true")
+                .contains("\"diagramType\":\"NAD\"");
+
+        ArgumentCaptor<SimTaskRequestMessage> requestCaptor = ArgumentCaptor.forClass(SimTaskRequestMessage.class);
+        verify(kafkaBridge).publishTaskRequest(requestCaptor.capture());
+        assertThat(requestCaptor.getValue().parameters().get("generateDiagram").asBoolean()).isTrue();
+        assertThat(requestCaptor.getValue().parameters().get("diagramType").asText()).isEqualTo("NAD");
+        verify(internalClient).assertHealthy();
+    }
+
+    @Test
+    void submitTaskDefaultsDiagramTypeToSldAndRejectsInvalidDiagramType() {
+        properties.setDiagramEnabled(true);
+        when(repository.countActiveTasks(TENANT_ID)).thenReturn(0L);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(TENANT_ID, false)));
+        when(kafkaBridge.publishTaskRequest(any())).thenReturn(true);
+        ObjectNode body = validBody();
+        ((ObjectNode) body.get("parameters")).put("generateDiagram", true);
+
+        SimulationTaskResponse response = service.submitTask(TENANT_ID, USER_ID, body, "trace-diagram-default");
+
+        assertThat(response.status()).isEqualTo(SimulationTaskStatus.PENDING);
+        assertThat(response.parameters().get("diagramType").asText()).isEqualTo("SLD");
+        assertThat(response.parameters().get("generateDiagram").asBoolean()).isTrue();
+
+        for (String invalid : List.of("", "sld", "XYZ")) {
+            ObjectNode invalidBody = validBody();
+            ((ObjectNode) invalidBody.get("parameters")).put("diagramType", invalid);
+            assertThatThrownBy(() -> service.submitTask(TENANT_ID, USER_ID, invalidBody, "trace-bad-diagram"))
+                    .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                        assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.INVALID_ARGUMENT);
+                        assertThat(e.getSimulationErrorCode().getCode()).isEqualTo("SIM-400-001");
+                        assertThat(e.getHttpStatus()).isEqualTo(400);
+                        assertThat(e.getDetails()).containsEntry("field", "diagramType");
+                    });
+        }
+        verify(repository, times(1)).insertTaskWithOutbox(any(), any());
+        verify(internalClient, times(1)).assertHealthy();
+    }
+
+    @Test
+    void submitTaskWithGenerateDiagramWhenSwitchDisabledIsNotBlocked() {
+        properties.setDiagramEnabled(false);
+        when(repository.countActiveTasks(TENANT_ID)).thenReturn(0L);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(TENANT_ID, false)));
+        when(kafkaBridge.publishTaskRequest(any())).thenReturn(true);
+        ObjectNode body = validBody();
+        ((ObjectNode) body.get("parameters")).put("generateDiagram", true);
+        ((ObjectNode) body.get("parameters")).put("diagramType", "NAD");
+
+        SimulationTaskResponse response = service.submitTask(TENANT_ID, USER_ID, body, "trace-diagram-off");
+
+        assertThat(response.status()).isEqualTo(SimulationTaskStatus.PENDING);
+        assertThat(response.parameters().get("generateDiagram").asBoolean()).isFalse();
+        assertThat(response.parameters().get("diagramType").asText()).isEqualTo("NAD");
+        verify(repository).insertTaskWithOutbox(any(), any());
     }
 }

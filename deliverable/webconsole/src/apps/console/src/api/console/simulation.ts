@@ -84,12 +84,94 @@ export interface VoltageLimits {
   minPu?: number;
 }
 
+/** 调整元件类型(AdjustmentElementType) */
+export type AdjustmentElementType = 'GENERATOR' | 'LOAD';
+
+/** 预想故障元件类型(ContingencyElementType) */
+export type ContingencyElementType = 'BRANCH' | 'TRANSFORMER';
+
+/** N-1 场景求解状态(ContingencyResultStatus) */
+export type ContingencyResultStatus =
+  | 'CONVERGED'
+  | 'ISLANDED'
+  | 'NON_CONVERGED'
+  | 'SKIPPED';
+
+/** 接线图类型(DiagramType) */
+export type DiagramType = 'NAD' | 'SLD';
+
+/** 潮流运行方式调整项(ElementAdjustment,契约 §8.2) */
+export interface ElementAdjustment {
+  elementId: string;
+  elementType: AdjustmentElementType;
+  targetPMw: number;
+  targetQMvar?: null | number;
+}
+
+/** N-1 预想故障定义(ContingencySpec,契约 §8.3) */
+export interface ContingencySpec {
+  contingencyId: string;
+  elementId: string;
+  elementType: ContingencyElementType;
+}
+
+/** 任务结果内的接线图引用(DiagramReference) */
+export interface DiagramReference {
+  objectKey: string;
+  sha256: string;
+  type: DiagramType;
+}
+
+/** 单个预想故障求解结果(ContingencyOutcome) */
+export interface ContingencyOutcome {
+  contingencyId: string;
+  elementId: string;
+  elementType?: ContingencyElementType | string;
+  iterationCount?: null | number;
+  maxLoadingPercent: null | number;
+  minVoltagePu: null | number;
+  status: ContingencyResultStatus;
+  violationCount: number;
+  violationIds?: string[];
+}
+
+/** N-1 基态潮流摘要(SecurityAnalysisBaseCase) */
+export interface SecurityAnalysisBaseCase {
+  converged: boolean;
+  iterationCount: number;
+}
+
+/** N-1 安全分析汇总(SecurityAnalysisSummary) */
+export interface SecurityAnalysisSummary {
+  contingencyCount: number;
+  convergedCount: number;
+  islandedCount: number;
+  maxLoadingPercent?: null | number;
+  minVoltagePu?: null | number;
+  nonConvergedCount: number;
+  skippedCount: number;
+  violationCount: number;
+}
+
+/** N-1 安全分析结果(SecurityAnalysisResult) */
+export interface SecurityAnalysisResult {
+  baseCase?: null | SecurityAnalysisBaseCase;
+  contingencies: ContingencyOutcome[];
+  mode: LoadFlowMode;
+  summary?: null | SecurityAnalysisSummary;
+}
+
 /** 稳态潮流参数(LoadFlowParameters) */
 export interface LoadFlowParametersInput {
+  adjustments?: ElementAdjustment[];
   branchLoadingLimitPercent?: number;
+  contingencies?: ContingencySpec[];
+  diagramType?: DiagramType;
+  generateDiagram?: boolean;
   loadScale?: number;
   maxIterations?: number;
   mode: LoadFlowMode;
+  slackBusId?: null | string;
   tolerance?: number;
   voltageLimits?: VoltageLimits;
 }
@@ -101,6 +183,9 @@ export interface SimulationTaskCreateRequest {
   parameters: LoadFlowParametersInput;
   taskType: SimulationTaskType;
 }
+
+/** 任务提交请求别名(页面层命名,与 SimulationTaskCreateRequest 等价) */
+export type CreateSimulationTaskPayload = SimulationTaskCreateRequest;
 
 /** 引擎元数据(EngineMetadata) */
 export interface EngineMetadata {
@@ -130,7 +215,7 @@ export interface LoadFlowSummary {
 
 /** 任务内结果引用(TaskResultReference) */
 export interface TaskResultReference {
-  diagram?: null | unknown;
+  diagram?: DiagramReference | null;
   resultObjectKey?: string;
   resultSha256?: string;
   summary?: LoadFlowSummary;
@@ -217,14 +302,14 @@ export interface LoadFlowResult {
 
 /** 仿真结果(SimulationResult) */
 export interface SimulationResult {
-  diagram?: null | unknown;
+  diagram?: DiagramReference | null;
   engine: EngineMetadata;
   generatedAt: string;
   loadFlow: LoadFlowResult;
   modelId: string;
   modelSha256: string;
   schemaVersion: string;
-  securityAnalysis?: null | unknown;
+  securityAnalysis?: null | SecurityAnalysisResult;
   taskId: string;
   taskType: SimulationTaskType;
   violations: Violation[];
@@ -239,10 +324,13 @@ export interface GridModelQuery {
 
 /** 任务列表查询参数 */
 export interface SimulationTaskQuery {
+  createdFrom?: string;
+  createdTo?: string;
   modelId?: string;
   page?: number;
   size?: number;
   status?: SimulationTaskStatus;
+  taskType?: SimulationTaskType;
 }
 
 /** 内置 IEEE 算例列表(GET /api/simulation/models/built-in) */
@@ -263,6 +351,16 @@ export function instantiateBuiltInCase(caseCode: BuiltInCaseCode) {
 export function listGridModels(query: GridModelQuery = {}) {
   return requestClient.get<GridModelPage>('/simulation/models', {
     params: query,
+  });
+}
+
+/** 上传自定义电网模型(POST /api/simulation/models, multipart/form-data) */
+export function uploadGridModel(file: File, name?: string) {
+  const form = new FormData();
+  form.append('file', file);
+  if (name && name.trim()) form.append('name', name.trim());
+  return requestClient.post<GridModel>('/simulation/models', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
   });
 }
 
@@ -296,5 +394,26 @@ export function getSimulationTask(taskId: string) {
 export function getSimulationTaskResult(taskId: string) {
   return requestClient.get<SimulationResult>(
     `/simulation/tasks/${encodeURIComponent(taskId)}/result`,
+  );
+}
+
+/** 查询任务接线图 SVG(GET /api/simulation/tasks/{taskId}/diagram) */
+export function getTaskDiagram(
+  taskId: string,
+  type: DiagramType = 'SLD',
+): Promise<string> {
+  return requestClient.get<string>(
+    `/simulation/tasks/${encodeURIComponent(taskId)}/diagram`,
+    {
+      params: { type },
+      responseType: 'text',
+    },
+  );
+}
+
+/** 取消仿真任务(POST /api/simulation/tasks/{taskId}/cancel) */
+export function cancelSimulationTask(taskId: string) {
+  return requestClient.post<SimulationTask>(
+    `/simulation/tasks/${encodeURIComponent(taskId)}/cancel`,
   );
 }

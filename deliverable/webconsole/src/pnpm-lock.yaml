@@ -669,6 +669,9 @@ importers:
       dayjs:
         specifier: 'catalog:'
         version: 1.11.23
+      dompurify:
+        specifier: 'catalog:'
+        version: 3.4.8
       js-beautify:
         specifier: 'catalog:'
         version: 1.15.4

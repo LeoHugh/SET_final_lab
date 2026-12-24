@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.sconnect.common.util.JacksonUtil;
 import com.sconnect.server.common.data.id.TenantId;
 import com.sconnect.server.common.data.id.UserId;
+import com.sconnect.server.common.data.security.Authority;
 import com.sconnect.server.service.security.model.SecurityUser;
 import com.sconnect.server.simulation.config.CoreSimulationProperties;
 import com.sconnect.server.simulation.dao.SimulationRepository;
@@ -54,6 +55,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -560,13 +562,86 @@ public class SimulationOrchestrationService {
         }
     }
 
+    /**
+     * PBI-10 / AC-10-2 diagram retrieval. Frozen evaluation order:
+     * P2 diagram switch (501) -> {@code type} enum check (400) -> task existence/tenant isolation
+     * (404/403) -> terminal state (409) -> stored SVG availability (404).
+     */
+    public byte[] getTaskDiagram(SecurityUser user, UUID taskId, String rawType) {
+        if (!properties.isDiagramEnabled()) {
+            throw CoreSimulationException.featureNotAvailable("diagramEnabled");
+        }
+        DiagramType type = parseDiagramType(rawType);
+        TaskRow task = requireTaskVisibleTo(user, taskId);
+        log.debug("Diagram requested for task {} in status {} (type={})", task.id(), task.status(), type);
+        return readDiagramBytes(task, type);
+    }
+
+    /**
+     * Legacy tenant-scoped signature kept for Sprint 1 callers/tests; defaults to {@code SLD}.
+     */
     public byte[] getTaskDiagram(UUID tenantId, UUID taskId) {
         if (!properties.isDiagramEnabled()) {
             throw CoreSimulationException.featureNotAvailable("diagramEnabled");
         }
         TaskRow task = requireTask(tenantId, taskId);
         log.debug("Diagram requested for task {} in status {}", task.id(), task.status());
-        throw CoreSimulationException.featureNotAvailable("diagramEnabled");
+        return readDiagramBytes(task, DiagramType.SLD);
+    }
+
+    /**
+     * {@code SYS_ADMIN} may read any tenant's task; every other role is bound to its own tenant
+     * (foreign tasks answer 403 SIM-403-002 without leaking existence, AC-10-2).
+     */
+    private TaskRow requireTaskVisibleTo(SecurityUser user, UUID taskId) {
+        TaskRow task = repository.findTaskById(taskId)
+                .orElseThrow(() -> CoreSimulationException.taskNotFound(taskId));
+        if (user != null && user.getAuthority() == Authority.SYS_ADMIN) {
+            return task;
+        }
+        UUID tenantId = user == null ? null : tenantIdOf(user);
+        if (task.tenantId() == null || !task.tenantId().equals(tenantId)) {
+            throw CoreSimulationException.forbiddenTenant();
+        }
+        return task;
+    }
+
+    private byte[] readDiagramBytes(TaskRow task, DiagramType type) {
+        if (task.status() != SimulationTaskStatus.SUCCEEDED) {
+            throw CoreSimulationException.stateConflict(
+                    "Simulation diagram is not available in the current task state",
+                    Map.of("taskId", task.id().toString(),
+                            "status", task.status() == null ? "UNKNOWN" : task.status().name()));
+        }
+        // Convention path first (contract §8.1), then the diagram.objectKey recorded from result.json.
+        String conventionKey = CoreSharedStorageService.diagramObjectKey(task.id().toString(), type);
+        String recordedKey = type == DiagramType.NAD ? task.diagramNadKey() : task.diagramSldKey();
+        Optional<byte[]> bytes = storageService.readDiagram(conventionKey);
+        if (bytes.isEmpty() && recordedKey != null && !recordedKey.isBlank()
+                && !recordedKey.equals(conventionKey)) {
+            bytes = storageService.readDiagram(recordedKey);
+        }
+        return bytes.orElseThrow(() -> diagramNotFound(task.id(), type));
+    }
+
+    private static DiagramType parseDiagramType(String rawType) {
+        if (rawType == null) {
+            return DiagramType.SLD;
+        }
+        return switch (rawType) {
+            case "SLD" -> DiagramType.SLD;
+            case "NAD" -> DiagramType.NAD;
+            default -> throw CoreSimulationException.badRequest(
+                    "type is invalid", "type", rawType, "SLD or NAD");
+        };
+    }
+
+    private static CoreSimulationException diagramNotFound(UUID taskId, DiagramType type) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("taskId", taskId.toString());
+        details.put("type", type.name());
+        return new CoreSimulationException(SimulationErrorCode.RESULT_NOT_FOUND,
+                "Diagram is not available for this simulation task", details);
     }
 
     private TaskRow requireTask(UUID tenantId, UUID taskId) {

@@ -119,6 +119,7 @@ catalog:
   czg: ^1.14.0
   dayjs: ^1.11.21
   defu: ^6.1.7
+  dompurify: ^3.4.8
   dotenv: ^17.4.2
   echarts: ^6.1.0
   element-plus: ^2.14.3

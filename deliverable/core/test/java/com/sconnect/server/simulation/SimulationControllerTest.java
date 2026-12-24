@@ -17,11 +17,17 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -32,6 +38,7 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,6 +49,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class SimulationControllerTest {
 
@@ -200,5 +211,126 @@ class SimulationControllerTest {
                 .contains("\"simulationErrorCode\":\"SIM-400-004\"")
                 .contains("\"traceId\":\"trace-upload-001\"")
                 .contains("\"details\":");
+    }
+
+    // --- PBI-10 diagram endpoint (AC-10-2 / AC-10-9) ---
+
+    private static final UUID DIAGRAM_TENANT_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    private static final UUID DIAGRAM_USER_ID = UUID.fromString("22222222-2222-2222-2222-222222222222");
+    private static final UUID DIAGRAM_TASK_ID = UUID.fromString("44444444-4444-4444-4444-444444444444");
+    private static final byte[] SLD_SVG_BYTES =
+            "<svg xmlns=\"http://www.w3.org/2000/svg\"><text>Bus 1</text></svg>"
+                    .getBytes(StandardCharsets.UTF_8);
+
+    private static SecurityUser diagramUser() {
+        SecurityUser user = new SecurityUser(new UserId(DIAGRAM_USER_ID));
+        user.setTenantId(TenantId.fromUUID(DIAGRAM_TENANT_ID));
+        return user;
+    }
+
+    private static MockMvc diagramMockMvc(SimulationOrchestrationService service) {
+        return MockMvcBuilders.standaloneSetup(new SimulationController(service))
+                .setControllerAdvice(new SimulationExceptionHandler())
+                .build();
+    }
+
+    @Test
+    void getTaskDiagramEndpointIsSvgReadEndpointWithOptionalTypeParam() throws Exception {
+        Method diagram = SimulationController.class.getDeclaredMethod("getTaskDiagram", UUID.class, String.class);
+
+        assertThat(diagram.getReturnType()).isEqualTo(ResponseEntity.class);
+        GetMapping mapping = diagram.getAnnotation(GetMapping.class);
+        assertThat(mapping).isNotNull();
+        assertThat(mapping.value()).containsExactly("/tasks/{taskId}/diagram");
+        PreAuthorize preAuthorize = diagram.getAnnotation(PreAuthorize.class);
+        assertThat(preAuthorize).isNotNull();
+        assertThat(preAuthorize.value())
+                .contains("SIMULATION_ENGINEER", "TENANT_ADMIN", "SYS_ADMIN")
+                .doesNotContain("CUSTOMER_USER");
+
+        Parameter[] parameters = diagram.getParameters();
+        assertThat(parameters[0].getAnnotation(PathVariable.class).value()).isEqualTo("taskId");
+        RequestParam typeParam = parameters[1].getAnnotation(RequestParam.class);
+        assertThat(typeParam).isNotNull();
+        assertThat(typeParam.value()).isEqualTo("type");
+        assertThat(typeParam.required()).isFalse();
+    }
+
+    @Test
+    void getTaskDiagramReturns200WithFrozenSvgContentTypeAndDefaultType() throws Exception {
+        SimulationOrchestrationService service = mock(SimulationOrchestrationService.class);
+        SecurityUser user = diagramUser();
+        when(service.getTaskDiagram(user, DIAGRAM_TASK_ID, null)).thenReturn(SLD_SVG_BYTES);
+        when(service.getTaskDiagram(user, DIAGRAM_TASK_ID, "SLD")).thenReturn(SLD_SVG_BYTES);
+        when(service.getTaskDiagram(user, DIAGRAM_TASK_ID, "NAD")).thenReturn(SLD_SVG_BYTES);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(user, null, List.of()));
+        try {
+            MockMvc mockMvc = diagramMockMvc(service);
+
+            // type omitted -> SLD
+            mockMvc.perform(get("/api/simulation/tasks/" + DIAGRAM_TASK_ID + "/diagram"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Content-Type", "image/svg+xml; charset=UTF-8"))
+                    .andExpect(content().contentTypeCompatibleWith(
+                            MediaType.parseMediaType("image/svg+xml;charset=UTF-8")))
+                    .andExpect(content().bytes(SLD_SVG_BYTES));
+
+            MvcResult sldResult = mockMvc.perform(get("/api/simulation/tasks/" + DIAGRAM_TASK_ID + "/diagram")
+                            .param("type", "SLD"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Content-Type", "image/svg+xml; charset=UTF-8"))
+                    .andReturn();
+            assertThat(sldResult.getResponse().getContentAsByteArray()).isEqualTo(SLD_SVG_BYTES);
+            assertThat(new String(sldResult.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8))
+                    .startsWith("<svg");
+
+            mockMvc.perform(get("/api/simulation/tasks/" + DIAGRAM_TASK_ID + "/diagram")
+                            .param("type", "NAD"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Content-Type", "image/svg+xml; charset=UTF-8"))
+                    .andExpect(content().bytes(SLD_SVG_BYTES));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void getTaskDiagramMapsServiceErrorsToFrozenEnvelopes() throws Exception {
+        SimulationOrchestrationService service = mock(SimulationOrchestrationService.class);
+        SecurityUser user = diagramUser();
+        when(service.getTaskDiagram(user, DIAGRAM_TASK_ID, ""))
+                .thenThrow(CoreSimulationException.badRequest("type is invalid", "type", "", "SLD or NAD"));
+        when(service.getTaskDiagram(user, DIAGRAM_TASK_ID, "XYZ"))
+                .thenThrow(CoreSimulationException.badRequest("type is invalid", "type", "XYZ", "SLD or NAD"));
+        when(service.getTaskDiagram(user, DIAGRAM_TASK_ID, null))
+                .thenThrow(CoreSimulationException.featureNotAvailable("diagramEnabled"));
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(user, null, List.of()));
+        try {
+            MockMvc mockMvc = diagramMockMvc(service);
+
+            MockHttpServletResponse invalidType = mockMvc.perform(get("/api/simulation/tasks/" + DIAGRAM_TASK_ID
+                            + "/diagram").param("type", "XYZ"))
+                    .andExpect(status().isBadRequest())
+                    .andReturn().getResponse();
+            assertThat(invalidType.getContentAsString())
+                    .contains("\"simulationErrorCode\":\"SIM-400-001\"")
+                    .contains("\"field\":\"type\"");
+
+            MockHttpServletResponse emptyType = mockMvc.perform(get("/api/simulation/tasks/" + DIAGRAM_TASK_ID
+                            + "/diagram").param("type", ""))
+                    .andExpect(status().isBadRequest())
+                    .andReturn().getResponse();
+            assertThat(emptyType.getContentAsString()).contains("\"simulationErrorCode\":\"SIM-400-001\"");
+
+            MockHttpServletResponse disabled = mockMvc.perform(get("/api/simulation/tasks/" + DIAGRAM_TASK_ID
+                            + "/diagram"))
+                    .andExpect(status().isNotImplemented())
+                    .andReturn().getResponse();
+            assertThat(disabled.getContentAsString()).contains("\"simulationErrorCode\":\"SIM-501-001\"");
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 }
