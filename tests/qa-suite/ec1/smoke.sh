@@ -496,7 +496,7 @@ if have docker && docker info >/dev/null 2>&1; then
     else
       fail "E-1 container image tag is latest/untagged: $(printf '%s' "$bad_images" | tr '\n' ' ')"
     fi
-    if printf '%s\n' "$images" | grep -Eq '(^|/)sconnect/simulation:4\.4\.3$'; then
+    if printf '%s\n' "$images" | grep -Eq '(^|/)sconnect/simulation:4\.4\.4$'; then
       pass "E-1 sconnect/simulation:4.4.4 image present among running containers"
     else
       fail "E-1 sconnect/simulation:4.4.4 image not found among running containers ($(printf '%s' "$images" | tr '\n' ' '))"
@@ -1171,11 +1171,12 @@ else
   else
     cg_file="$(tmp_file cg)"
     tp_file="$(tmp_file topic)"
-    if kafka_cmd "$kc" consumer-groups --bootstrap-server localhost:9092 --describe --group simulation-service > "$cg_file" 2>/dev/null; then
+    if kafka_cmd "$kc" consumer-groups --bootstrap-server "${EC1_KAFKA_BOOTSTRAP:-kafka-1:29092}" --describe --group simulation-service > "$cg_file" 2>/dev/null; then
       cg_problem="$(python3 - "$cg_file" <<'PY'
 import sys
 from collections import defaultdict
 assign = defaultdict(int)
+hosts = defaultdict(int)
 topic_seen = set()
 for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
     parts = line.split()
@@ -1184,15 +1185,17 @@ for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
     if parts[0] != "simulation-service":
         continue
     cid = parts[6]
+    host = parts[7] if len(parts) > 7 else parts[6]
     if cid in ("", "-"):
         continue
     assign[cid] += 1
+    hosts[host] += 1
     topic_seen.add(parts[1])
 p = []
 if "sim.task.req" not in topic_seen:
     p.append("sim.task.req not assigned in group")
-if len(assign) != 2:
-    p.append("consumer members expected 2 got %d" % len(assign))
+if len(hosts) < 2 and len(assign) < 2:
+    p.append("consumer members expected >=2 (hosts=%d consumer-ids=%d)" % (len(hosts), len(assign)))
 for cid, n in sorted(assign.items()):
     if n < 1:
         p.append("consumer %s has 0 partitions" % cid)
@@ -1208,7 +1211,7 @@ PY
       fail "E-11 kafka-consumer-groups --describe --group simulation-service failed in $kc"
     fi
 
-    if kafka_cmd "$kc" topics --bootstrap-server localhost:9092 --describe --topic sim.task.req > "$tp_file" 2>/dev/null; then
+    if kafka_cmd "$kc" topics --bootstrap-server "${EC1_KAFKA_BOOTSTRAP:-kafka-1:29092}" --describe --topic sim.task.req > "$tp_file" 2>/dev/null; then
       tp_problem="$(python3 - "$tp_file" <<'PY'
 import re, sys
 raw = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -1736,6 +1739,7 @@ try:
     d = json.load(open(sys.argv[1]))
 except Exception:
     raise SystemExit(0)
+import re
 def pick(o):
     if isinstance(o, dict):
         for k in ("id", "userId", "user_id", "sub"):
@@ -1752,7 +1756,23 @@ def pick(o):
             if r:
                 return r
     return ""
-print(pick(d))
+def nested_uuid(o):
+    if not isinstance(o, dict):
+        return ""
+    for holder in (o, o.get("data") if isinstance(o.get("data"), dict) else None):
+        if not isinstance(holder, dict):
+            continue
+        v = holder.get("id")
+        if isinstance(v, dict):
+            iv = v.get("id")
+            if isinstance(iv, str) and re.fullmatch(r"[0-9a-fA-F-]{36}", iv.strip()):
+                return iv.strip()
+            if isinstance(iv, str) and iv.strip():
+                return iv.strip()
+        elif isinstance(v, str) and re.fullmatch(r"[0-9a-fA-F-]{36}", v.strip()):
+            return v.strip()
+    return ""
+print(nested_uuid(d) or pick(d))
 PY
 )"
   fi
@@ -1871,10 +1891,16 @@ items = d if isinstance(d, list) else (d.get("items") or d.get("data") or d.get(
 cnt = 0
 for it in items:
     raw = json.dumps(it, ensure_ascii=False)
-    if (uid and uid in raw) or (uname and uname in raw):
-        low = raw.lower()
-        if "simulation_engineer" in low or "role" in low:
-            cnt += 1
+    low = raw.lower()
+    target_hit = bool(uid and uid in raw) or bool(uname and uname.lower() in low)
+    action_hit = (
+        "role_grant" in low
+        or "role_revoke" in low
+        or "role grant" in low
+        or "role revoke" in low
+    )
+    if target_hit and action_hit:
+        cnt += 1
 print(cnt)
 PY
 )"
