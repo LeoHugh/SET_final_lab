@@ -144,6 +144,7 @@ services:
       - "${REPORT_HTTP_PORT:-28092}:${REPORT_HTTP_PORT:-28092}"
 
   simulation-service-1: &sim-service
+    container_name: simulation-service-1
     image: ${SIMULATION_IMAGE:-sconnect/simulation:4.4.4}
     restart: always
     env_file: [.generated/env/simulation-service.env]
@@ -163,6 +164,7 @@ services:
 
   simulation-service-2:
     <<: *sim-service
+    container_name: simulation-service-2
 
   webconsole:
     image: ${WEBCONSOLE_IMAGE:-sconnect/webconsole:local}
