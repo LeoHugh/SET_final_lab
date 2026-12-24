@@ -1986,6 +1986,52 @@
         "first_seen": 1798093753.5453916,
         "last_seen": 1798094079.440332
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T06:44:04Z",
+      "role": "tester-int",
+      "label": "stage4-fix-qa-upload-url",
+      "branch": "fix/sprint2-qa-upload-url",
+      "changed_files": [
+        "tests/qa-suite/integration/run-sprint2.sh"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-880ab3e08afd8d2b2d4a3f29356cd51eb5055ad43f271ce77eed8ec8a872f726",
+        "model": "deepseek-flash",
+        "api_call_count": 5,
+        "input_tokens": 22619,
+        "output_tokens": 2010,
+        "cache_read_tokens": 75904,
+        "reasoning_tokens": 994,
+        "estimated_cost_usd": 0.004826562,
+        "cost_status": "estimated",
+        "first_seen": 1798094574.6071515,
+        "last_seen": 1798094595.061974
+      }
     }
   ]
 }
