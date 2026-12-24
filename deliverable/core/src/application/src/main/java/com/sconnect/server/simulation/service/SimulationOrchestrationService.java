@@ -63,7 +63,8 @@ import java.util.UUID;
 /**
  * Orchestrates all 12 frozen {@code /api/simulation/**} paths: P1..P6 task submission,
  * model registry, result lookup and the {@code sim.task.res} state machine
- * (monotonic DB update -> WebSocket push -> violation stub on SUCCEEDED).
+ * (violation stub on SUCCEEDED -> monotonic DB update -> WebSocket push) so the 1:1 alarm
+ * records are visible before a task is observable as SUCCEEDED (BUG-SIM-0010).
  */
 @Service
 public class SimulationOrchestrationService {
@@ -857,6 +858,12 @@ public class SimulationOrchestrationService {
                 diagramNadKey, errorCode, errorReason, errorMessage, errorRetryable, engineJson, traceId,
                 existing.createdBy(), existing.createdTime(), startedTime, finishedTime, durationMs, now,
                 existing.modelSourceType(), existing.modelFormat());
+        // BUG-SIM-0010: violation records must be committed 1:1 before the task becomes visible as
+        // SUCCEEDED, otherwise clients polling /api/alarms right after the SUCCEEDED transition observe
+        // a partial alarm set. Only non-terminal originals record (a replayed terminal message never does).
+        if (newStatus == SimulationTaskStatus.SUCCEEDED && !isTerminalStatus(existing.status())) {
+            triggerViolationHandling(existing, message);
+        }
         if (!repository.updateStatusMonotonic(update)) {
             log.debug("Ignoring sim.task.res for task {} already in terminal state", taskId);
             return false;
@@ -864,9 +871,6 @@ public class SimulationOrchestrationService {
         String tenantId = existing.tenantId() == null ? message.tenantId() : existing.tenantId().toString();
         wsNotifier.notifyStatus(tenantId, taskId.toString(), newStatus, progressPercent,
                 Instant.ofEpochMilli(now).toString(), errorCode, traceId);
-        if (newStatus == SimulationTaskStatus.SUCCEEDED) {
-            triggerViolationHandling(existing, message);
-        }
         return true;
     }
 

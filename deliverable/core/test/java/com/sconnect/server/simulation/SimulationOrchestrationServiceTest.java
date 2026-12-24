@@ -54,6 +54,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -74,6 +75,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -84,7 +86,7 @@ import static org.mockito.Mockito.when;
 /**
  * 1:1 unit tests for {@link SimulationOrchestrationService}: built-in models, model registry,
  * P1..P6 task submission, the five Sprint 1 501 stubs (zero DB side effects), result lookup and the
- * {@code sim.task.res} state machine (monotonic update -> WS push -> violation stub).
+ * {@code sim.task.res} state machine (violation stub on SUCCEEDED -> monotonic update -> WS push).
  */
 class SimulationOrchestrationServiceTest {
 
@@ -1246,6 +1248,27 @@ class SimulationOrchestrationServiceTest {
         verify(storageService).readResultText(TASK_ID.toString());
         verify(violationStubService).recordViolations(TENANT_ID.toString(), TASK_ID.toString(),
                 MODEL_ID.toString(), resultJson);
+    }
+
+    @Test
+    void handleTaskResponseRecordsViolationsBeforeSucceededStatusBecomesVisible() {
+        // BUG-SIM-0010: the 1:1 alarm records must be committed before the task can be observed as
+        // SUCCEEDED, otherwise clients polling /api/alarms right after SUCCEEDED see a partial set.
+        when(repository.findTaskById(TASK_ID))
+                .thenReturn(Optional.of(taskRow(TENANT_ID, SimulationTaskStatus.RUNNING)));
+        when(repository.updateStatusMonotonic(any())).thenReturn(true);
+        String resultJson = "{\"schemaVersion\":\"1.0\",\"violations\":[{\"violationId\":\"x\"}]}";
+        when(storageService.readResultText(TASK_ID.toString())).thenReturn(resultJson);
+
+        assertThat(service.handleTaskResponse(responseMessage(TENANT_ID.toString(), TASK_ID.toString(),
+                SimulationTaskStatus.SUCCEEDED, 100, null, null))).isTrue();
+
+        InOrder order = inOrder(violationStubService, repository, wsNotifier);
+        order.verify(violationStubService).recordViolations(TENANT_ID.toString(), TASK_ID.toString(),
+                MODEL_ID.toString(), resultJson);
+        order.verify(repository).updateStatusMonotonic(any());
+        order.verify(wsNotifier).notifyStatus(eq(TENANT_ID.toString()), eq(TASK_ID.toString()),
+                eq(SimulationTaskStatus.SUCCEEDED), eq(100), anyString(), isNull(), eq("trace-abc"));
     }
 
     @Test

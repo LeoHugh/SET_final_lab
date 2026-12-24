@@ -195,15 +195,14 @@ public class PowSyBlSecurityAnalysisSolver {
                         // A contingency-scoped solver failure never aborts the remaining scan.
                     }
                     if (contingencyLoadFlow == null || !contingencyLoadFlow.isFullyConverged()) {
-                        Integer iterations = contingencyLoadFlow == null
-                                ? null
-                                : PowSyBlLoadFlowSolver.resolveIterationCount(contingencyLoadFlow);
+                        // Contract §8.3: NON_CONVERGED (like ISLANDED) reports iterationCount=null,
+                        // violationCount=0 and empty violationIds.
                         outcome = new ContingencyOutcome(
                                 spec.contingencyId(),
                                 spec.elementType(),
                                 spec.elementId(),
                                 ContingencyResultStatus.NON_CONVERGED,
-                                iterations,
+                                null,
                                 0,
                                 List.of(),
                                 null,
