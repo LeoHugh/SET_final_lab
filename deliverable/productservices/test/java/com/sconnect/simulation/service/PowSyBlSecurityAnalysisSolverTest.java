@@ -238,6 +238,47 @@ class PowSyBlSecurityAnalysisSolverTest {
     }
 
     @Test
+    void nonConvergedContingencyReportsNullIterationCountZeroViolationsAndKeepsScanning() {
+        // BUG-SIM-0009 / contract §8.3: NON_CONVERGED scenarios must carry iterationCount=null,
+        // violationCount=0 and violationIds=[] just like ISLANDED scenarios.
+        Network network = ieee30Network();
+        List<ContingencySpec> contingencies = contingenciesFor(network,
+                List.of(NON_CONVERGING_BRANCH, "L6-7-1"));
+
+        SimulationResult result = solver.solve(network, TASK_ID, MODEL_ID, ieee30Sha(),
+                ac(0.9, 1.1, 100.0, contingencies));
+
+        assertThat(result.securityAnalysis().baseCase().converged()).isTrue();
+        List<ContingencyOutcome> outcomes = result.securityAnalysis().contingencies();
+        assertThat(outcomes).hasSize(2);
+
+        ContingencyOutcome nonConverged = outcomes.get(0);
+        assertThat(nonConverged.contingencyId()).isEqualTo("C-001");
+        assertThat(nonConverged.elementId()).isEqualTo(NON_CONVERGING_BRANCH);
+        assertThat(nonConverged.elementType()).isEqualTo("BRANCH");
+        assertThat(nonConverged.status()).isEqualTo(ContingencyResultStatus.NON_CONVERGED);
+        assertThat(nonConverged.iterationCount()).isNull();
+        assertThat(nonConverged.violationCount()).isZero();
+        assertThat(nonConverged.violationIds()).isEmpty();
+        assertThat(nonConverged.maxLoadingPercent()).isNull();
+        assertThat(nonConverged.minVoltagePu()).isNull();
+
+        ContingencyOutcome converged = outcomes.get(1);
+        assertThat(converged.contingencyId()).isEqualTo("C-002");
+        assertThat(converged.status()).isEqualTo(ContingencyResultStatus.CONVERGED);
+        assertThat(converged.iterationCount()).isNotNull().isPositive();
+
+        SecurityAnalysisSummary summary = result.securityAnalysis().summary();
+        assertThat(summary.contingencyCount()).isEqualTo(2);
+        assertThat(summary.convergedCount()).isEqualTo(1);
+        assertThat(summary.nonConvergedCount()).isEqualTo(1);
+        assertThat(summary.islandedCount()).isZero();
+        assertThat(summary.skippedCount()).isZero();
+        assertThat(summary.convergedCount() + summary.nonConvergedCount()
+                + summary.islandedCount() + summary.skippedCount()).isEqualTo(2);
+    }
+
+    @Test
     void baseCaseNonConvergenceWithMaxIterationsOneThrowsSim422001() {
         Network network = ieee30Network();
         LoadFlowRequestParameters parameters = params("AC", 1, 1.0, 0.9, 1.1, 100.0,
