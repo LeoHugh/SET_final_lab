@@ -149,6 +149,53 @@
         "first_seen": 1798099870.4449854,
         "last_seen": 1798100136.9171767
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T08:27:26Z",
+      "role": "tester-reg-b",
+      "label": "stage2-track-c-tdd",
+      "branch": "feature/sprint3-tdd-red",
+      "changed_files": [
+        "tests/qa-suite/regression-powsybl/run-sprint3.sh",
+        "tests/qa-suite/regression-powsybl/test-cases-sprint3.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-c4ba792f22e1a4e2d414009998f976200b3c7480fc064002c8c2332eca889512",
+        "model": "deepseek-flash",
+        "api_call_count": 18,
+        "input_tokens": 96907,
+        "output_tokens": 86259,
+        "cache_read_tokens": 1925504,
+        "reasoning_tokens": 29078,
+        "estimated_cost_usd": 0.07206796200000001,
+        "cost_status": "estimated",
+        "first_seen": 1798100316.8248715,
+        "last_seen": 1798100805.192434
+      }
     }
   ]
 }
