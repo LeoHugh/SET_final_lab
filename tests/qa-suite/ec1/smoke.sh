@@ -1721,8 +1721,10 @@ gov_target_user="${EC1_GOV_TARGET_USER:-$customer_user}"
 gov_target_pass="${EC1_GOV_TARGET_PASSWORD:-$customer_password}"
 gov_target_id="${EC1_GOV_TARGET_USER_ID:-}"
 gov_base="${EC1_GOV_URL:-$core_url}"
-gov_grant_url="${EC1_GOV_GRANT_URL:-$gov_base/api/admin/users/{userId}/roles/SIMULATION_ENGINEER}"
-gov_revoke_url="${EC1_GOV_REVOKE_URL:-$gov_base/api/admin/users/{userId}/roles/SIMULATION_ENGINEER}"
+default_gov_grant_url="$gov_base/api/admin/users/__USER_ID__/roles/SIMULATION_ENGINEER"
+default_gov_revoke_url="$gov_base/api/admin/users/__USER_ID__/roles/SIMULATION_ENGINEER"
+gov_grant_url="${EC1_GOV_GRANT_URL:-$default_gov_grant_url}"
+gov_revoke_url="${EC1_GOV_REVOKE_URL:-$default_gov_revoke_url}"
 gov_grant_method="${EC1_GOV_GRANT_METHOD:-POST}"
 gov_revoke_method="${EC1_GOV_REVOKE_METHOD:-DELETE}"
 gov_grant_body="${EC1_GOV_GRANT_BODY:-}"
@@ -1791,8 +1793,8 @@ fi
 if [[ -z "$gov_admin_token" || -z "$gov_target_id" ]]; then
   fail "E-14 blocked: admin token or target userId unavailable (admin=${gov_admin_token:+yes} userId=${gov_target_id:-none})"
 else
-  grant_url="${gov_grant_url//\{userId\}/$gov_target_id}"
-  revoke_url="${gov_revoke_url//\{userId\}/$gov_target_id}"
+  grant_url="$(python3 -c 'import sys; print(sys.argv[1].replace("{userId}", sys.argv[2]).replace("__USER_ID__", sys.argv[2]))' "$gov_grant_url" "$gov_target_id")"
+  revoke_url="$(python3 -c 'import sys; print(sys.argv[1].replace("{userId}", sys.argv[2]).replace("__USER_ID__", sys.argv[2]))' "$gov_revoke_url" "$gov_target_id")"
   t_grant0="$(date +%s)"
   code="$(api_to "$gov_grant_method" "$grant_url" "$gov_admin_token" "$gov_grant_body")"
   if [[ "$code" == "200" || "$code" == "201" || "$code" == "204" ]]; then
