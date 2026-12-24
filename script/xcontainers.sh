@@ -172,6 +172,17 @@ do_up() {
     bash "$(dirname "${BASH_SOURCE[0]}")/xinfra.sh" --profile=containers seed
   fi
 
+  # Ensure Kafka sim.task.req has >= 2 partitions for dual-replica consumer group load balancing (AC-15-2)
+  local kafka_c="${COMPOSE_PROJECT_NAME}-kafka-1-1"
+  if docker ps --format '{{.Names}}' | grep -qx "$kafka_c"; then
+    docker exec "$kafka_c" /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:29092 \
+      --create --if-not-exists --topic sim.task.req --partitions 4 --replication-factor 1 >/dev/null 2>&1 || true
+    docker exec "$kafka_c" /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:29092 \
+      --alter --topic sim.task.req --partitions 4 >/dev/null 2>&1 || true
+    docker exec "$kafka_c" /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:29092 \
+      --create --if-not-exists --topic sim.task.res --partitions 4 --replication-factor 1 >/dev/null 2>&1 || true
+  fi
+
   log "starting application containers"
   compose_app up -d --wait --wait-timeout 600
   compose_app ps --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}'

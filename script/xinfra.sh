@@ -170,12 +170,40 @@ database_initialised() {
   esac
 }
 
+seed_edge_database() {
+  local container edge_db sql_dir has_queue fn
+  container="$(infra_container postgres)"
+  edge_db="${INFRA_EDGE_DB:-sconnect_edge}"
+  sql_dir="$SX_ROOT/deliverable/edgeruntime/src/dao/src/main/resources/sql"
+  [ -d "$sql_dir" ] || return 0
+
+  # Ensure edge database exists
+  if [ "$(docker exec "$container" psql -U "$INFRA_PG_USER" -d postgres -tAc "select 1 from pg_database where datname='${edge_db}'" 2>/dev/null || true)" != "1" ]; then
+    docker exec "$container" psql -U "$INFRA_PG_USER" -d postgres -c "CREATE DATABASE \"${edge_db}\";" >/dev/null
+  fi
+
+  has_queue="$(docker exec "$container" psql -U "$INFRA_PG_USER" -d "$edge_db" -tAc "select to_regclass('public.queue') is not null" 2>/dev/null || true)"
+  if [ "$has_queue" = "t" ]; then
+    log "edge database '$edge_db' already initialised (public.queue present) — skipping"
+    return 0
+  fi
+
+  log "initialising edge database '$edge_db' from official edgeruntime DDL"
+  for fn in schema-entities.sql schema-entities-idx.sql schema-ts-psql.sql schema-ts-latest-psql.sql; do
+    if [ -f "$sql_dir/$fn" ]; then
+      docker exec -i "$container" psql -U "$INFRA_PG_USER" -d "$edge_db" -v ON_ERROR_STOP=0 <"$sql_dir/$fn" >/dev/null
+    fi
+  done
+  log "edge database '$edge_db' initialised"
+}
+
 do_seed() {
   require_infra
   local app_dir="$SX_ROOT/deliverable/core/src/application"
 
   if database_initialised; then
     log "database of $SX_PROFILE already contains an installation — nothing to do"
+    seed_edge_database
     log "to rebuild from scratch: bash script/xinfra.sh --profile=$SX_PROFILE reset --up --seed"
     return 0
   fi
@@ -186,6 +214,7 @@ do_seed() {
   fi
   log "running installer (schema + system data) against localhost:$INFRA_PG_PORT"
   SC_ENV_FILE="$SX_ENV_DIR/core.env" bash "$SX_DEPLOY/install.sh"
+  seed_edge_database
   log "next: the administrator account and the demo content are created by the"
   log "      application layer once core is up (xcontainers.sh up --seed)"
 }
