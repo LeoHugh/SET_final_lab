@@ -1,0 +1,843 @@
+{
+  "files": {
+    "integration-s1": {
+      "path": "/workspace/tests/qa-suite/integration/test-cases-sprint1.md",
+      "bytes": 116355,
+      "cr_bytes": 431,
+      "total_lines": 432,
+      "table_rows": 326,
+      "header_7col_count": 19,
+      "tc_rows": 227,
+      "bad_width": [],
+      "first_id": "TC-SIMINT-001",
+      "last_id": "TC-SIMINT-227",
+      "prio": {
+        "P0": 154,
+        "P1": 73
+      },
+      "prefixes": {
+        "TC-SIMINT": 227
+      }
+    },
+    "integration-s2": {
+      "path": "/workspace/tests/qa-suite/integration/test-cases-sprint2.md",
+      "bytes": 225231,
+      "cr_bytes": 544,
+      "total_lines": 545,
+      "table_rows": 414,
+      "header_7col_count": 25,
+      "tc_rows": 297,
+      "bad_width": [],
+      "first_id": "TC-SIMINT-228",
+      "last_id": "TC-SIMINT-524",
+      "prio": {
+        "P0": 218,
+        "P1": 79
+      },
+      "prefixes": {
+        "TC-SIMINT": 297
+      }
+    },
+    "integration-s3": {
+      "path": "/workspace/tests/qa-suite/integration/test-cases-sprint3.md",
+      "bytes": 67028,
+      "cr_bytes": 0,
+      "total_lines": 207,
+      "table_rows": 168,
+      "header_7col_count": 1,
+      "tc_rows": 120,
+      "bad_width": [],
+      "first_id": "TC-SIMINT-525",
+      "last_id": "TC-SIMINT-644",
+      "prio": {
+        "P0": 88,
+        "P1": 32
+      },
+      "prefixes": {
+        "TC-SIMINT": 120
+      }
+    },
+    "regression-sconnect-s1": {
+      "path": "/workspace/tests/qa-suite/regression-sconnect/test-cases-sprint1.md",
+      "bytes": 23188,
+      "cr_bytes": 89,
+      "total_lines": 90,
+      "table_rows": 66,
+      "header_7col_count": 2,
+      "tc_rows": 48,
+      "bad_width": [],
+      "first_id": "TC-REGA-001",
+      "last_id": "TC-EC1-017",
+      "prio": {
+        "P0": 32,
+        "P1": 15,
+        "P2": 1
+      },
+      "prefixes": {
+        "TC-REGA": 31,
+        "TC-EC1": 17
+      }
+    },
+    "regression-sconnect-s2": {
+      "path": "/workspace/tests/qa-suite/regression-sconnect/test-cases-sprint2.md",
+      "bytes": 32239,
+      "cr_bytes": 109,
+      "total_lines": 110,
+      "table_rows": 85,
+      "header_7col_count": 2,
+      "tc_rows": 57,
+      "bad_width": [],
+      "first_id": "TC-REGA-032",
+      "last_id": "TC-EC1-048",
+      "prio": {
+        "P0": 43,
+        "P1": 14
+      },
+      "prefixes": {
+        "TC-REGA": 26,
+        "TC-EC1": 31
+      }
+    },
+    "regression-sconnect-s3": {
+      "path": "/workspace/tests/qa-suite/regression-sconnect/test-cases-sprint3.md",
+      "bytes": 49130,
+      "cr_bytes": 0,
+      "total_lines": 226,
+      "table_rows": 165,
+      "header_7col_count": 14,
+      "tc_rows": 80,
+      "bad_width": [],
+      "first_id": "TC-REGA-058",
+      "last_id": "TC-EC1-064",
+      "prio": {
+        "P0": 63,
+        "P1": 16,
+        "P2": 1
+      },
+      "prefixes": {
+        "TC-REGA": 64,
+        "TC-EC1": 16
+      }
+    },
+    "regression-powsybl-s1": {
+      "path": "/workspace/tests/qa-suite/regression-powsybl/test-cases-sprint1.md",
+      "bytes": 24343,
+      "cr_bytes": 82,
+      "total_lines": 83,
+      "table_rows": 59,
+      "header_7col_count": 1,
+      "tc_rows": 45,
+      "bad_width": [],
+      "first_id": "TC-REGB-001",
+      "last_id": "TC-REGB-045",
+      "prio": {
+        "P0": 34,
+        "P1": 11
+      },
+      "prefixes": {
+        "TC-REGB": 45
+      }
+    },
+    "regression-powsybl-s2": {
+      "path": "/workspace/tests/qa-suite/regression-powsybl/test-cases-sprint2.md",
+      "bytes": 34718,
+      "cr_bytes": 98,
+      "total_lines": 99,
+      "table_rows": 62,
+      "header_7col_count": 1,
+      "tc_rows": 48,
+      "bad_width": [],
+      "first_id": "TC-REGB-046",
+      "last_id": "TC-REGB-093",
+      "prio": {
+        "P0": 33,
+        "P1": 15
+      },
+      "prefixes": {
+        "TC-REGB": 48
+      }
+    },
+    "regression-powsybl-s3": {
+      "path": "/workspace/tests/qa-suite/regression-powsybl/test-cases-sprint3.md",
+      "bytes": 31740,
+      "cr_bytes": 0,
+      "total_lines": 103,
+      "table_rows": 66,
+      "header_7col_count": 1,
+      "tc_rows": 50,
+      "bad_width": [],
+      "first_id": "TC-REGB-094",
+      "last_id": "TC-REGB-143",
+      "prio": {
+        "P0": 33,
+        "P1": 17
+      },
+      "prefixes": {
+        "TC-REGB": 50
+      }
+    }
+  },
+  "global": {
+    "duplicates": {},
+    "dup_count": 0,
+    "unique_ids_total": 972,
+    "continuity": {
+      "integration-s1": [
+        {
+          "prefix": "TC-SIMINT",
+          "first": 1,
+          "last": 227,
+          "count": 227,
+          "continuous": true
+        }
+      ],
+      "integration-s2": [
+        {
+          "prefix": "TC-SIMINT",
+          "first": 228,
+          "last": 524,
+          "count": 297,
+          "continuous": true
+        }
+      ],
+      "integration-s3": [
+        {
+          "prefix": "TC-SIMINT",
+          "first": 525,
+          "last": 644,
+          "count": 120,
+          "continuous": true
+        }
+      ],
+      "regression-sconnect-s1": [
+        {
+          "prefix": "TC-REGA",
+          "first": 1,
+          "last": 31,
+          "count": 31,
+          "continuous": true
+        },
+        {
+          "prefix": "TC-EC1",
+          "first": 1,
+          "last": 17,
+          "count": 17,
+          "continuous": true
+        }
+      ],
+      "regression-sconnect-s2": [
+        {
+          "prefix": "TC-REGA",
+          "first": 32,
+          "last": 57,
+          "count": 26,
+          "continuous": true
+        },
+        {
+          "prefix": "TC-EC1",
+          "first": 18,
+          "last": 48,
+          "count": 31,
+          "continuous": true
+        }
+      ],
+      "regression-sconnect-s3": [
+        {
+          "prefix": "TC-REGA",
+          "first": 58,
+          "last": 121,
+          "count": 64,
+          "continuous": true
+        },
+        {
+          "prefix": "TC-EC1",
+          "first": 49,
+          "last": 64,
+          "count": 16,
+          "continuous": true
+        }
+      ],
+      "regression-powsybl-s1": [
+        {
+          "prefix": "TC-REGB",
+          "first": 1,
+          "last": 45,
+          "count": 45,
+          "continuous": true
+        }
+      ],
+      "regression-powsybl-s2": [
+        {
+          "prefix": "TC-REGB",
+          "first": 46,
+          "last": 93,
+          "count": 48,
+          "continuous": true
+        }
+      ],
+      "regression-powsybl-s3": [
+        {
+          "prefix": "TC-REGB",
+          "first": 94,
+          "last": 143,
+          "count": 50,
+          "continuous": true
+        }
+      ]
+    }
+  },
+  "sprint_totals": {
+    "sprint1": {
+      "per_track": {
+        "integration": 227,
+        "regression-sconnect": 48,
+        "regression-powsybl": 45
+      },
+      "total": 320
+    },
+    "sprint2": {
+      "per_track": {
+        "integration": 297,
+        "regression-sconnect": 57,
+        "regression-powsybl": 48
+      },
+      "total": 402
+    },
+    "sprint3": {
+      "per_track": {
+        "integration": 120,
+        "regression-sconnect": 80,
+        "regression-powsybl": 50
+      },
+      "total": 250
+    }
+  },
+  "grand_total": 972,
+  "sprint3": {
+    "per_track": {
+      "integration": {
+        "tag": "integration-s3",
+        "tc_rows": 120,
+        "first": "TC-SIMINT-525",
+        "last": "TC-SIMINT-644",
+        "prio": {
+          "P0": 88,
+          "P1": 32
+        },
+        "prefixes": {
+          "TC-SIMINT": 120
+        },
+        "ranges": [
+          {
+            "prefix": "TC-SIMINT",
+            "first": "TC-SIMINT",
+            "min": 525,
+            "max": 644,
+            "count": 120,
+            "continuous": true
+          }
+        ],
+        "bad_width": 0
+      },
+      "regression-sconnect": {
+        "tag": "regression-sconnect-s3",
+        "tc_rows": 80,
+        "first": "TC-REGA-058",
+        "last": "TC-EC1-064",
+        "prio": {
+          "P0": 63,
+          "P1": 16,
+          "P2": 1
+        },
+        "prefixes": {
+          "TC-REGA": 64,
+          "TC-EC1": 16
+        },
+        "ranges": [
+          {
+            "prefix": "TC-REGA",
+            "first": "TC-REGA",
+            "min": 58,
+            "max": 121,
+            "count": 64,
+            "continuous": true
+          },
+          {
+            "prefix": "TC-EC1",
+            "first": "TC-EC1",
+            "min": 49,
+            "max": 64,
+            "count": 16,
+            "continuous": true
+          }
+        ],
+        "bad_width": 0
+      },
+      "regression-powsybl": {
+        "tag": "regression-powsybl-s3",
+        "tc_rows": 50,
+        "first": "TC-REGB-094",
+        "last": "TC-REGB-143",
+        "prio": {
+          "P0": 33,
+          "P1": 17
+        },
+        "prefixes": {
+          "TC-REGB": 50
+        },
+        "ranges": [
+          {
+            "prefix": "TC-REGB",
+            "first": "TC-REGB",
+            "min": 94,
+            "max": 143,
+            "count": 50,
+            "continuous": true
+          }
+        ],
+        "bad_width": 0
+      }
+    },
+    "total": 250,
+    "range_check": {
+      "TC-SIMINT": {
+        "expected": "525..644",
+        "expected_count": 120,
+        "actual_count": 120,
+        "actual": "525..644",
+        "contiguous_complete": true
+      },
+      "TC-REGA": {
+        "expected": "58..121",
+        "expected_count": 64,
+        "actual_count": 64,
+        "actual": "58..121",
+        "contiguous_complete": true
+      },
+      "TC-EC1": {
+        "expected": "49..64",
+        "expected_count": 16,
+        "actual_count": 16,
+        "actual": "49..64",
+        "contiguous_complete": true
+      },
+      "TC-REGB": {
+        "expected": "94..143",
+        "expected_count": 50,
+        "actual_count": 50,
+        "actual": "94..143",
+        "contiguous_complete": true
+      }
+    }
+  },
+  "matrix": {
+    "integration": {
+      "matrix_rows": 24,
+      "uc_rows": 24,
+      "pbi_rows": 0,
+      "uc_pairs_covered": 24,
+      "status_counter": {
+        "Covered": 24
+      },
+      "not_covered_rows": [],
+      "gap_blocked_rows": [],
+      "refs_total": 120,
+      "dangling_refs_same_file": [],
+      "dangling_refs_global": [],
+      "dangling_count": 0,
+      "unlinked_tcs": [],
+      "unlinked_count": 0,
+      "declared_scope": [
+        [
+          "UC-01",
+          "AF1"
+        ],
+        [
+          "UC-01",
+          "AF2"
+        ],
+        [
+          "UC-01",
+          "AF3"
+        ],
+        [
+          "UC-01",
+          "MF"
+        ],
+        [
+          "UC-02",
+          "AF1"
+        ],
+        [
+          "UC-03",
+          "AF2"
+        ],
+        [
+          "UC-05",
+          "AF3"
+        ],
+        [
+          "UC-08",
+          "AF1"
+        ],
+        [
+          "UC-08",
+          "AF2"
+        ],
+        [
+          "UC-08",
+          "MF"
+        ],
+        [
+          "UC-09",
+          "AF1"
+        ],
+        [
+          "UC-09",
+          "AF2"
+        ],
+        [
+          "UC-09",
+          "MF"
+        ],
+        [
+          "UC-10",
+          "AF1"
+        ]
+      ],
+      "declared_scope_count": 14,
+      "missing_declared_paths": [],
+      "pairs_not_in_4_1": []
+    },
+    "regression-sconnect": {
+      "matrix_rows": 55,
+      "uc_rows": 37,
+      "pbi_rows": 18,
+      "uc_pairs_covered": 37,
+      "status_counter": {
+        "Covered": 55
+      },
+      "not_covered_rows": [],
+      "gap_blocked_rows": [],
+      "refs_total": 80,
+      "dangling_refs_same_file": [],
+      "dangling_refs_global": [],
+      "dangling_count": 0,
+      "unlinked_tcs": [],
+      "unlinked_count": 0,
+      "declared_scope": [
+        [
+          "UC-01",
+          "AF1"
+        ],
+        [
+          "UC-01",
+          "AF2"
+        ],
+        [
+          "UC-01",
+          "AF3"
+        ],
+        [
+          "UC-01",
+          "MF"
+        ],
+        [
+          "UC-02",
+          "MF"
+        ],
+        [
+          "UC-08",
+          "AF1"
+        ],
+        [
+          "UC-08",
+          "MF"
+        ],
+        [
+          "UC-09",
+          "AF2"
+        ],
+        [
+          "UC-10",
+          "AF1"
+        ],
+        [
+          "UC-10",
+          "AF2"
+        ],
+        [
+          "UC-10",
+          "MF"
+        ]
+      ],
+      "declared_scope_count": 11,
+      "missing_declared_paths": [],
+      "pairs_not_in_4_1": []
+    },
+    "regression-powsybl": {
+      "matrix_rows": 12,
+      "uc_rows": 12,
+      "pbi_rows": 0,
+      "uc_pairs_covered": 12,
+      "status_counter": {
+        "Covered": 12
+      },
+      "not_covered_rows": [],
+      "gap_blocked_rows": [],
+      "refs_total": 50,
+      "dangling_refs_same_file": [],
+      "dangling_refs_global": [],
+      "dangling_count": 0,
+      "unlinked_tcs": [],
+      "unlinked_count": 0,
+      "declared_scope": [
+        [
+          "UC-02",
+          "MF"
+        ],
+        [
+          "UC-03",
+          "MF"
+        ],
+        [
+          "UC-04",
+          "AF2"
+        ],
+        [
+          "UC-04",
+          "AF3"
+        ],
+        [
+          "UC-04",
+          "MF"
+        ],
+        [
+          "UC-05",
+          "AF3"
+        ],
+        [
+          "UC-05",
+          "MF"
+        ],
+        [
+          "UC-06",
+          "AF1"
+        ],
+        [
+          "UC-06",
+          "AF3"
+        ],
+        [
+          "UC-06",
+          "MF"
+        ],
+        [
+          "UC-09",
+          "AF1"
+        ],
+        [
+          "UC-09",
+          "MF"
+        ]
+      ],
+      "declared_scope_count": 12,
+      "missing_declared_paths": [],
+      "pairs_not_in_4_1": []
+    }
+  },
+  "coverage_37": {
+    "backlog_4_1_paths": 37,
+    "union_covered_paths": 37,
+    "gap_count": 0,
+    "gap": [],
+    "union_extra_not_in_4_1": [],
+    "covered_paths_by_uc": {
+      "UC-01": 4,
+      "UC-02": 4,
+      "UC-03": 4,
+      "UC-04": 4,
+      "UC-05": 4,
+      "UC-06": 4,
+      "UC-07": 4,
+      "UC-08": 3,
+      "UC-09": 3,
+      "UC-10": 3
+    },
+    "all_37_covered": true
+  },
+  "redlight": {
+    "files": {
+      "integration-fixtures.log": {
+        "exit_code": 0,
+        "expected_exit": 0,
+        "ok": true,
+        "kind": "fixtures-only",
+        "bytes": 2206,
+        "cr_bytes": 55,
+        "command": "bash tests/qa-suite/integration/run-sprint3.sh --fixtures-only",
+        "pass_markers": 48,
+        "fail_markers": 0,
+        "has_result_line": true
+      },
+      "integration-redlight.log": {
+        "exit_code": 1,
+        "expected_exit": 1,
+        "ok": true,
+        "kind": "red-light",
+        "bytes": 8574,
+        "cr_bytes": 144,
+        "command": "bash tests/qa-suite/integration/run-sprint3.sh --group A-S3-14",
+        "pass_markers": 51,
+        "fail_markers": 33,
+        "has_result_line": true
+      },
+      "regression-sconnect-fixtures.log": {
+        "exit_code": 0,
+        "expected_exit": 0,
+        "ok": true,
+        "kind": "fixtures-only",
+        "bytes": 630,
+        "cr_bytes": 12,
+        "command": "bash tests/qa-suite/regression-sconnect/run-sprint3.sh --fixtures-only",
+        "pass_markers": 7,
+        "fail_markers": 0,
+        "has_result_line": false
+      },
+      "regression-sconnect-redlight.log": {
+        "exit_code": 1,
+        "expected_exit": 1,
+        "ok": true,
+        "kind": "red-light",
+        "bytes": 1307,
+        "cr_bytes": 18,
+        "command": "bash tests/qa-suite/regression-sconnect/run-sprint3.sh --group B-S3-1",
+        "pass_markers": 0,
+        "fail_markers": 4,
+        "has_result_line": false
+      },
+      "regression-powsybl-fixtures.log": {
+        "exit_code": 0,
+        "expected_exit": 0,
+        "ok": true,
+        "kind": "fixtures-only",
+        "bytes": 781,
+        "cr_bytes": 11,
+        "command": "bash tests/qa-suite/regression-powsybl/run-sprint3.sh --fixtures-only",
+        "pass_markers": 3,
+        "fail_markers": 0,
+        "has_result_line": true
+      },
+      "regression-powsybl-redlight.log": {
+        "exit_code": 1,
+        "expected_exit": 1,
+        "ok": true,
+        "kind": "red-light",
+        "bytes": 861,
+        "cr_bytes": 12,
+        "command": "bash tests/qa-suite/regression-powsybl/run-sprint3.sh --group C-S3-1",
+        "pass_markers": 3,
+        "fail_markers": 1,
+        "has_result_line": true
+      },
+      "ec1-fixtures.log": {
+        "exit_code": 0,
+        "expected_exit": 0,
+        "ok": true,
+        "kind": "fixtures-only",
+        "bytes": 845,
+        "cr_bytes": 16,
+        "command": "bash tests/qa-suite/ec1/smoke.sh --fixtures-only",
+        "pass_markers": 11,
+        "fail_markers": 0,
+        "has_result_line": false
+      },
+      "ec1-redlight.log": {
+        "exit_code": 1,
+        "expected_exit": 1,
+        "ok": true,
+        "kind": "red-light",
+        "bytes": 6828,
+        "cr_bytes": 107,
+        "command": "bash tests/qa-suite/ec1/smoke.sh",
+        "pass_markers": 12,
+        "fail_markers": 29,
+        "has_result_line": false
+      }
+    },
+    "missing": [],
+    "unexpected": [],
+    "expected_count": 8
+  },
+  "hygiene": {
+    "integration": {
+      "tbd_todo": [],
+      "signoff": [],
+      "signoff_negated_ignored": [
+        [
+          205,
+          "执行阶段发现的缺陷按 `templates/交付与度量模板集.md` 第 3 节全属性缺陷单登记（`BUG-<模块>-<四位序号>`，含 Severity / Priority / Detection Stage / Fix Time / "
+        ]
+      ]
+    },
+    "regression-sconnect": {
+      "tbd_todo": [],
+      "signoff": [],
+      "signoff_negated_ignored": []
+    },
+    "regression-powsybl": {
+      "tbd_todo": [],
+      "signoff": [],
+      "signoff_negated_ignored": []
+    }
+  },
+  "width_summary": {
+    "integration-s1": {
+      "tc_rows": 227,
+      "bad_width": 0,
+      "header_7col": 19
+    },
+    "integration-s2": {
+      "tc_rows": 297,
+      "bad_width": 0,
+      "header_7col": 25
+    },
+    "integration-s3": {
+      "tc_rows": 120,
+      "bad_width": 0,
+      "header_7col": 1
+    },
+    "regression-sconnect-s1": {
+      "tc_rows": 48,
+      "bad_width": 0,
+      "header_7col": 2
+    },
+    "regression-sconnect-s2": {
+      "tc_rows": 57,
+      "bad_width": 0,
+      "header_7col": 2
+    },
+    "regression-sconnect-s3": {
+      "tc_rows": 80,
+      "bad_width": 0,
+      "header_7col": 14
+    },
+    "regression-powsybl-s1": {
+      "tc_rows": 45,
+      "bad_width": 0,
+      "header_7col": 1
+    },
+    "regression-powsybl-s2": {
+      "tc_rows": 48,
+      "bad_width": 0,
+      "header_7col": 1
+    },
+    "regression-powsybl-s3": {
+      "tc_rows": 50,
+      "bad_width": 0,
+      "header_7col": 1
+    }
+  },
+  "findings": [],
+  "gate": "GO"
+}

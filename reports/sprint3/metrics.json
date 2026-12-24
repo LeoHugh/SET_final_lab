@@ -46,6 +46,204 @@
         "first_seen": 1798097787.4908462,
         "last_seen": 1798098368.3436654
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T07:57:20Z",
+      "role": "tester-int",
+      "label": "stage2-track-a-tdd",
+      "branch": "feature/sprint3-tdd-red",
+      "changed_files": [
+        "tests/qa-suite/integration/fixtures-sprint3/concurrency-overlays.json",
+        "tests/qa-suite/integration/fixtures-sprint3/manifest.json",
+        "tests/qa-suite/integration/fixtures-sprint3/n1-invalid-sets.json",
+        "tests/qa-suite/integration/fixtures-sprint3/simulation-flags.sprint3.json",
+        "tests/qa-suite/integration/fixtures-sprint3/sqli-payloads.json",
+        "tests/qa-suite/integration/fixtures-sprint3/three-tenant-accounts.json",
+        "tests/qa-suite/integration/fixtures-sprint3/token-tamper.json",
+        "tests/qa-suite/integration/fixtures-sprint3/xss-payloads.json",
+        "tests/qa-suite/integration/run-sprint3.sh",
+        "tests/qa-suite/integration/test-cases-sprint3.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-3a291fce7f8a4254bd6329f78d88d74732c435388c687d8031a117f7ba8e7ba6",
+        "model": "deepseek-flash",
+        "api_call_count": 18,
+        "input_tokens": 127896,
+        "output_tokens": 122635,
+        "cache_read_tokens": 2413696,
+        "reasoning_tokens": 35750,
+        "estimated_cost_usd": 0.100006488,
+        "cost_status": "estimated",
+        "first_seen": 1798098522.35812,
+        "last_seen": 1798099017.7186852
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T08:17:51Z",
+      "role": "tester-reg-a",
+      "label": "stage2-track-b-tdd",
+      "branch": "feature/sprint3-tdd-red",
+      "changed_files": [
+        "tests/qa-suite/ec1/smoke.sh",
+        "tests/qa-suite/regression-sconnect/run-sprint3.sh",
+        "tests/qa-suite/regression-sconnect/test-cases-sprint3.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-d29cef692291b98ee18597ed89092fdcf8683a5717cb712aab252459e2253997",
+        "model": "deepseek-flash",
+        "api_call_count": 20,
+        "input_tokens": 111259,
+        "output_tokens": 58079,
+        "cache_read_tokens": 1517696,
+        "reasoning_tokens": 26544,
+        "estimated_cost_usd": 0.056089337999999996,
+        "cost_status": "estimated",
+        "first_seen": 1798099870.4449854,
+        "last_seen": 1798100136.9171767
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T08:27:26Z",
+      "role": "tester-reg-b",
+      "label": "stage2-track-c-tdd",
+      "branch": "feature/sprint3-tdd-red",
+      "changed_files": [
+        "tests/qa-suite/regression-powsybl/run-sprint3.sh",
+        "tests/qa-suite/regression-powsybl/test-cases-sprint3.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-c4ba792f22e1a4e2d414009998f976200b3c7480fc064002c8c2332eca889512",
+        "model": "deepseek-flash",
+        "api_call_count": 18,
+        "input_tokens": 96907,
+        "output_tokens": 86259,
+        "cache_read_tokens": 1925504,
+        "reasoning_tokens": 29078,
+        "estimated_cost_usd": 0.07206796200000001,
+        "cost_status": "estimated",
+        "first_seen": 1798100316.8248715,
+        "last_seen": 1798100805.192434
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T08:31:48Z",
+      "role": "scrum-master",
+      "label": "stage2-sm-tdd-gate",
+      "branch": "feature/sprint3-tdd-red",
+      "changed_files": [
+        "reports/sprint3/audit/stage2-tdd-audit.json",
+        "reports/sprint3/audit/stage2-tdd-audit.py",
+        "reports/sprint3/stage2-tdd-gate.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-2b412524f15815f78655b21cb5be43b4d713bdc586ec658e8636e03cebdb3375",
+        "model": "deepseek-flash",
+        "api_call_count": 14,
+        "input_tokens": 86652,
+        "output_tokens": 14849,
+        "cache_read_tokens": 794752,
+        "reasoning_tokens": 5182,
+        "estimated_cost_usd": 0.024291456,
+        "cost_status": "estimated",
+        "first_seen": 1798100905.2970438,
+        "last_seen": 1798101009.265126
+      }
     }
   ]
 }

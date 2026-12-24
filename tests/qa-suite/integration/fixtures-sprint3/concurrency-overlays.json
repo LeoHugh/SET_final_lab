@@ -1,0 +1,93 @@
+{
+  "fixture": "concurrency-overlays.v1",
+  "sprint": "Sprint 3 / 4.4.4",
+  "note": "§5.5 集 S3-A 6N+1：并发/队列/超时取值域与越界启动期校验；容量 = 存活副本数 * (MAX_CONCURRENT + QUEUE_CAPACITY)。",
+  "bounds": {
+    "SC_SIM_MAX_CONCURRENT": {
+      "min": 1,
+      "max": 8,
+      "nominal": 2,
+      "values": [
+        0,
+        1,
+        2,
+        7,
+        8,
+        9
+      ]
+    },
+    "SC_SIM_QUEUE_CAPACITY": {
+      "min": 1,
+      "max": 50,
+      "nominal": 10,
+      "values": [
+        0,
+        1,
+        2,
+        49,
+        50,
+        51
+      ]
+    },
+    "SC_SIM_TASK_TIMEOUT_SECONDS": {
+      "min": 1,
+      "max": 3600,
+      "nominal": 60,
+      "values": [
+        0,
+        1,
+        2,
+        3599,
+        3600,
+        3601
+      ]
+    }
+  },
+  "submitCountBoundary": {
+    "nominal": 3,
+    "values": [
+      0,
+      1,
+      2,
+      23,
+      24,
+      25
+    ],
+    "expect429At": 25
+  },
+  "invalidOverlays": [
+    {
+      "SC_SIM_MAX_CONCURRENT": "0"
+    },
+    {
+      "SC_SIM_MAX_CONCURRENT": "9"
+    },
+    {
+      "SC_SIM_MAX_CONCURRENT": "abc"
+    },
+    {
+      "SC_SIM_QUEUE_CAPACITY": "0"
+    },
+    {
+      "SC_SIM_QUEUE_CAPACITY": "51"
+    },
+    {
+      "SC_SIM_QUEUE_CAPACITY": "abc"
+    },
+    {
+      "SC_SIM_TASK_TIMEOUT_SECONDS": "0"
+    },
+    {
+      "SC_SIM_TASK_TIMEOUT_SECONDS": "3601"
+    },
+    {
+      "SC_SIM_TASK_TIMEOUT_SECONDS": "abc"
+    }
+  ],
+  "capacity": {
+    "twoReplicas": 24,
+    "oneReplica": 12,
+    "zeroReplicas": "503 SIM-503-001",
+    "formula": "replicas * (SC_SIM_MAX_CONCURRENT + SC_SIM_QUEUE_CAPACITY)"
+  }
+}

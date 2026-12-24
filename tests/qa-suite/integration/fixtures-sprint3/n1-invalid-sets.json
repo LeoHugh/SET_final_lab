@@ -1,0 +1,1121 @@
+{
+  "fixture": "n1-invalid-sets.v1",
+  "sprint": "Sprint 3 / 4.4.4",
+  "note": "AC-D1（挂账项 1 / BUG-SIM-0013）：N-1 故障集空/缺失/重复 contingencyId/elementId 不存在/elementType 非法/contingencyId 空或 >64 统一 400 + SIM-400-005；长度 201 与元素缺必填保持 400 + SIM-400-001。",
+  "modelFixtureRef": "fixtures-sprint2/synthetic-200.xiidm",
+  "expect400005": [
+    {
+      "id": "empty-contingencies",
+      "extra": {
+        "contingencies": []
+      }
+    },
+    {
+      "id": "missing-contingencies",
+      "extra": {}
+    },
+    {
+      "id": "duplicate-contingency-id",
+      "extra": {
+        "contingencies": [
+          {
+            "contingencyId": "C-001",
+            "elementId": "LINE-001",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-001",
+            "elementId": "LINE-002",
+            "elementType": "BRANCH"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unknown-element-id",
+      "extra": {
+        "contingencies": [
+          {
+            "contingencyId": "C-X",
+            "elementId": "NO-SUCH-LINE",
+            "elementType": "BRANCH"
+          }
+        ]
+      }
+    },
+    {
+      "id": "invalid-element-type",
+      "extra": {
+        "contingencies": [
+          {
+            "contingencyId": "C-Y",
+            "elementId": "LINE-001",
+            "elementType": "BUS"
+          }
+        ]
+      }
+    },
+    {
+      "id": "empty-contingency-id",
+      "extra": {
+        "contingencies": [
+          {
+            "contingencyId": "",
+            "elementId": "LINE-001",
+            "elementType": "BRANCH"
+          }
+        ]
+      }
+    },
+    {
+      "id": "overlong-contingency-id",
+      "extra": {
+        "contingencies": [
+          {
+            "contingencyId": "C-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "elementId": "LINE-001",
+            "elementType": "BRANCH"
+          }
+        ]
+      }
+    }
+  ],
+  "expect400001": [
+    {
+      "id": "length-201",
+      "extra": {
+        "contingencies": [
+          {
+            "contingencyId": "C-001",
+            "elementId": "LINE-001",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-002",
+            "elementId": "LINE-002",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-003",
+            "elementId": "LINE-003",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-004",
+            "elementId": "LINE-004",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-005",
+            "elementId": "LINE-005",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-006",
+            "elementId": "LINE-006",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-007",
+            "elementId": "LINE-007",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-008",
+            "elementId": "LINE-008",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-009",
+            "elementId": "LINE-009",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-010",
+            "elementId": "LINE-010",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-011",
+            "elementId": "LINE-011",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-012",
+            "elementId": "LINE-012",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-013",
+            "elementId": "LINE-013",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-014",
+            "elementId": "LINE-014",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-015",
+            "elementId": "LINE-015",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-016",
+            "elementId": "LINE-016",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-017",
+            "elementId": "LINE-017",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-018",
+            "elementId": "LINE-018",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-019",
+            "elementId": "LINE-019",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-020",
+            "elementId": "LINE-020",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-021",
+            "elementId": "LINE-021",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-022",
+            "elementId": "LINE-022",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-023",
+            "elementId": "LINE-023",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-024",
+            "elementId": "LINE-024",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-025",
+            "elementId": "LINE-025",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-026",
+            "elementId": "LINE-026",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-027",
+            "elementId": "LINE-027",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-028",
+            "elementId": "LINE-028",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-029",
+            "elementId": "LINE-029",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-030",
+            "elementId": "LINE-030",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-031",
+            "elementId": "LINE-031",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-032",
+            "elementId": "LINE-032",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-033",
+            "elementId": "LINE-033",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-034",
+            "elementId": "LINE-034",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-035",
+            "elementId": "LINE-035",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-036",
+            "elementId": "LINE-036",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-037",
+            "elementId": "LINE-037",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-038",
+            "elementId": "LINE-038",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-039",
+            "elementId": "LINE-039",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-040",
+            "elementId": "LINE-040",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-041",
+            "elementId": "LINE-041",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-042",
+            "elementId": "LINE-042",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-043",
+            "elementId": "LINE-043",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-044",
+            "elementId": "LINE-044",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-045",
+            "elementId": "LINE-045",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-046",
+            "elementId": "LINE-046",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-047",
+            "elementId": "LINE-047",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-048",
+            "elementId": "LINE-048",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-049",
+            "elementId": "LINE-049",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-050",
+            "elementId": "LINE-050",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-051",
+            "elementId": "LINE-051",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-052",
+            "elementId": "LINE-052",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-053",
+            "elementId": "LINE-053",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-054",
+            "elementId": "LINE-054",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-055",
+            "elementId": "LINE-055",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-056",
+            "elementId": "LINE-056",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-057",
+            "elementId": "LINE-057",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-058",
+            "elementId": "LINE-058",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-059",
+            "elementId": "LINE-059",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-060",
+            "elementId": "LINE-060",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-061",
+            "elementId": "LINE-061",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-062",
+            "elementId": "LINE-062",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-063",
+            "elementId": "LINE-063",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-064",
+            "elementId": "LINE-064",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-065",
+            "elementId": "LINE-065",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-066",
+            "elementId": "LINE-066",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-067",
+            "elementId": "LINE-067",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-068",
+            "elementId": "LINE-068",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-069",
+            "elementId": "LINE-069",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-070",
+            "elementId": "LINE-070",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-071",
+            "elementId": "LINE-071",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-072",
+            "elementId": "LINE-072",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-073",
+            "elementId": "LINE-073",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-074",
+            "elementId": "LINE-074",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-075",
+            "elementId": "LINE-075",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-076",
+            "elementId": "LINE-076",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-077",
+            "elementId": "LINE-077",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-078",
+            "elementId": "LINE-078",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-079",
+            "elementId": "LINE-079",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-080",
+            "elementId": "LINE-080",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-081",
+            "elementId": "LINE-081",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-082",
+            "elementId": "LINE-082",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-083",
+            "elementId": "LINE-083",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-084",
+            "elementId": "LINE-084",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-085",
+            "elementId": "LINE-085",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-086",
+            "elementId": "LINE-086",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-087",
+            "elementId": "LINE-087",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-088",
+            "elementId": "LINE-088",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-089",
+            "elementId": "LINE-089",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-090",
+            "elementId": "LINE-090",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-091",
+            "elementId": "LINE-091",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-092",
+            "elementId": "LINE-092",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-093",
+            "elementId": "LINE-093",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-094",
+            "elementId": "LINE-094",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-095",
+            "elementId": "LINE-095",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-096",
+            "elementId": "LINE-096",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-097",
+            "elementId": "LINE-097",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-098",
+            "elementId": "LINE-098",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-099",
+            "elementId": "LINE-099",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-100",
+            "elementId": "LINE-100",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-101",
+            "elementId": "LINE-101",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-102",
+            "elementId": "LINE-102",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-103",
+            "elementId": "LINE-103",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-104",
+            "elementId": "LINE-104",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-105",
+            "elementId": "LINE-105",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-106",
+            "elementId": "LINE-106",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-107",
+            "elementId": "LINE-107",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-108",
+            "elementId": "LINE-108",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-109",
+            "elementId": "LINE-109",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-110",
+            "elementId": "LINE-110",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-111",
+            "elementId": "LINE-111",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-112",
+            "elementId": "LINE-112",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-113",
+            "elementId": "LINE-113",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-114",
+            "elementId": "LINE-114",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-115",
+            "elementId": "LINE-115",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-116",
+            "elementId": "LINE-116",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-117",
+            "elementId": "LINE-117",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-118",
+            "elementId": "LINE-118",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-119",
+            "elementId": "LINE-119",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-120",
+            "elementId": "LINE-120",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-121",
+            "elementId": "LINE-121",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-122",
+            "elementId": "LINE-122",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-123",
+            "elementId": "LINE-123",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-124",
+            "elementId": "LINE-124",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-125",
+            "elementId": "LINE-125",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-126",
+            "elementId": "LINE-126",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-127",
+            "elementId": "LINE-127",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-128",
+            "elementId": "LINE-128",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-129",
+            "elementId": "LINE-129",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-130",
+            "elementId": "LINE-130",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-131",
+            "elementId": "LINE-131",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-132",
+            "elementId": "LINE-132",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-133",
+            "elementId": "LINE-133",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-134",
+            "elementId": "LINE-134",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-135",
+            "elementId": "LINE-135",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-136",
+            "elementId": "LINE-136",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-137",
+            "elementId": "LINE-137",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-138",
+            "elementId": "LINE-138",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-139",
+            "elementId": "LINE-139",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-140",
+            "elementId": "LINE-140",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-141",
+            "elementId": "LINE-141",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-142",
+            "elementId": "LINE-142",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-143",
+            "elementId": "LINE-143",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-144",
+            "elementId": "LINE-144",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-145",
+            "elementId": "LINE-145",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-146",
+            "elementId": "LINE-146",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-147",
+            "elementId": "LINE-147",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-148",
+            "elementId": "LINE-148",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-149",
+            "elementId": "LINE-149",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-150",
+            "elementId": "LINE-150",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-151",
+            "elementId": "LINE-151",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-152",
+            "elementId": "LINE-152",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-153",
+            "elementId": "LINE-153",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-154",
+            "elementId": "LINE-154",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-155",
+            "elementId": "LINE-155",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-156",
+            "elementId": "LINE-156",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-157",
+            "elementId": "LINE-157",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-158",
+            "elementId": "LINE-158",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-159",
+            "elementId": "LINE-159",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-160",
+            "elementId": "LINE-160",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-161",
+            "elementId": "LINE-161",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-162",
+            "elementId": "LINE-162",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-163",
+            "elementId": "LINE-163",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-164",
+            "elementId": "LINE-164",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-165",
+            "elementId": "LINE-165",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-166",
+            "elementId": "LINE-166",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-167",
+            "elementId": "LINE-167",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-168",
+            "elementId": "LINE-168",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-169",
+            "elementId": "LINE-169",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-170",
+            "elementId": "LINE-170",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-171",
+            "elementId": "LINE-171",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-172",
+            "elementId": "LINE-172",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-173",
+            "elementId": "LINE-173",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-174",
+            "elementId": "LINE-174",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-175",
+            "elementId": "LINE-175",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-176",
+            "elementId": "LINE-176",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-177",
+            "elementId": "LINE-177",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-178",
+            "elementId": "LINE-178",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-179",
+            "elementId": "LINE-179",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-180",
+            "elementId": "LINE-180",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-181",
+            "elementId": "LINE-181",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-182",
+            "elementId": "LINE-182",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-183",
+            "elementId": "LINE-183",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-184",
+            "elementId": "LINE-184",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-185",
+            "elementId": "LINE-185",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-186",
+            "elementId": "LINE-186",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-187",
+            "elementId": "LINE-187",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-188",
+            "elementId": "LINE-188",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-189",
+            "elementId": "LINE-189",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-190",
+            "elementId": "LINE-190",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-191",
+            "elementId": "LINE-191",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-192",
+            "elementId": "LINE-192",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-193",
+            "elementId": "LINE-193",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-194",
+            "elementId": "LINE-194",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-195",
+            "elementId": "LINE-195",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-196",
+            "elementId": "LINE-196",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-197",
+            "elementId": "LINE-197",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-198",
+            "elementId": "LINE-198",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-199",
+            "elementId": "LINE-199",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-200",
+            "elementId": "LINE-200",
+            "elementType": "BRANCH"
+          },
+          {
+            "contingencyId": "C-201",
+            "elementId": "LINE-201",
+            "elementType": "BRANCH"
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing-required-field",
+      "extra": {
+        "contingencies": [
+          {
+            "contingencyId": "C-001",
+            "elementType": "BRANCH"
+          }
+        ]
+      }
+    }
+  ],
+  "loadFlowIgnoresContingencies": {
+    "taskType": "LOAD_FLOW",
+    "extra": {
+      "contingencies": [
+        {
+          "contingencyId": "C-IGN",
+          "elementId": "LINE-001",
+          "elementType": "BRANCH"
+        }
+      ]
+    },
+    "note": "LOAD_FLOW 任务不按 N-1 故障集语义校验，不得返回 SIM-400-005"
+  }
+}

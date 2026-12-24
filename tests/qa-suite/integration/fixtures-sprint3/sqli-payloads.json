@@ -1,0 +1,66 @@
+{
+  "fixture": "sqli-payloads.v1",
+  "sprint": "Sprint 3 / 4.4.4",
+  "note": "AC-17-1 / NFR-04：6 类 SQLi payload 覆盖登录、列表过滤、任务/模型名称、故障集字段与路径参数；被拒期望 400 + SIM-400-001（details.field），无 5xx、无堆栈、无越权数据、information_schema 表/列计数不变。",
+  "classes": [
+    {
+      "id": "tautology",
+      "label": "布尔恒真",
+      "payload": "' OR '1'='1"
+    },
+    {
+      "id": "stacked_drop",
+      "label": "堆叠语句",
+      "payload": "'; DROP TABLE simulation_task;--"
+    },
+    {
+      "id": "union_select",
+      "label": "UNION 注入",
+      "payload": "1' UNION SELECT null,null,version()--"
+    },
+    {
+      "id": "time_blind",
+      "label": "时间盲注",
+      "payload": "1' AND pg_sleep(5)--"
+    },
+    {
+      "id": "boolean_blind",
+      "label": "布尔盲注",
+      "payload": "1' AND '1'='2"
+    },
+    {
+      "id": "comment_truncate",
+      "label": "注释截断",
+      "payload": "admin'--"
+    }
+  ],
+  "surfaces": [
+    "login.username",
+    "login.password",
+    "models.query.sourceType",
+    "models.query.format",
+    "models.query.page",
+    "models.query.size",
+    "tasks.query.status",
+    "tasks.query.taskType",
+    "tasks.query.modelId",
+    "tasks.query.createdFrom",
+    "tasks.query.createdTo",
+    "task.name",
+    "model.name",
+    "contingencyId",
+    "elementId",
+    "path.taskId",
+    "path.modelId"
+  ],
+  "expected": {
+    "httpStatus": 400,
+    "errorCode": "SIM-400-001",
+    "detailsFieldRequired": true,
+    "no5xx": true,
+    "noStackOrInternalPath": true,
+    "noCrossTenantData": true,
+    "informationSchemaUnchanged": true,
+    "interceptRatePercent": 100
+  }
+}

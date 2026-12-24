@@ -1,0 +1,49 @@
+{
+  "fixtureSet": "sprint3-4.4.4",
+  "generatedBy": "tester-int deterministic fixtures (stdlib only)",
+  "note": "manifest.json 自身不列入 files；files 覆盖 7 个 Sprint 3 安全与限流夹具，sha256/sizeBytes 精确匹配。",
+  "files": [
+    {
+      "file": "sqli-payloads.json",
+      "role": "AC-17-1 SQLi 6 类 payload 与输入面",
+      "sizeBytes": 1722,
+      "sha256": "1a02f0ffd5a5e6f26eccbe6410794fe294f71a641115f6ff56ffbe487f9ca0db"
+    },
+    {
+      "file": "xss-payloads.json",
+      "role": "AC-17-2 XSS 4 类 payload 与展示面（哨兵 __SIMINT_XSS_SENTINEL__）",
+      "sizeBytes": 1243,
+      "sha256": "bcfbba9e07f3b90395078b8b2b9ccc6165059288f11023c4964fbe205e1bec70"
+    },
+    {
+      "file": "n1-invalid-sets.json",
+      "role": "AC-D1 N-1 非法故障集（SIM-400-005 / SIM-400-001）",
+      "sizeBytes": 30011,
+      "sha256": "c9da3498224379e6bfdee0027a8b7d9accb4b55c61737e3f884341159230a808"
+    },
+    {
+      "file": "token-tamper.json",
+      "role": "AC-17-6 令牌篡改/过期/缺失样例",
+      "sizeBytes": 1380,
+      "sha256": "d7a96f88c045733190a29d483e409f492d76c2e737732265ae73396dff1561cd"
+    },
+    {
+      "file": "concurrency-overlays.json",
+      "role": "§5.5 集 S3-A 并发/队列/超时 6N+1 边界与非法 overlay",
+      "sizeBytes": 1634,
+      "sha256": "67552d3d72342884f7be9abc7c7ef1c9e99605205c8a1c62ff85e7ffa8ee3e46"
+    },
+    {
+      "file": "simulation-flags.sprint3.json",
+      "role": "§3.1 11 项开关终值与 EngineInfo 期望",
+      "sizeBytes": 1252,
+      "sha256": "633f353c9939130a79fd362d3afe982af5d297667c6479b12cbba1d95c192a81"
+    },
+    {
+      "file": "three-tenant-accounts.json",
+      "role": "AC-13-6 三租户账号与角色引用",
+      "sizeBytes": 1441,
+      "sha256": "5b10609fc8895cc4a01650ad9f19fdd67a6ce3f0347db0d6933cfe8ba2274648"
+    }
+  ]
+}

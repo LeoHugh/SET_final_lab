@@ -1,0 +1,55 @@
+{
+  "fixture": "token-tamper.v1",
+  "sprint": "Sprint 3 / 4.4.4",
+  "note": "AC-17-6：令牌篡改/过期/缺失 Bearer 一律 401 + SIM-401-001，无 5xx、无部分成功；令牌不落日志与 URL。",
+  "cases": [
+    {
+      "id": "missing-bearer",
+      "mutation": "remove Authorization header",
+      "expected": {
+        "status": 401,
+        "simulationErrorCode": "SIM-401-001"
+      }
+    },
+    {
+      "id": "expired-token",
+      "mutation": "exp in past",
+      "expected": {
+        "status": 401,
+        "simulationErrorCode": "SIM-401-001"
+      }
+    },
+    {
+      "id": "tampered-payload-role",
+      "mutation": "payload.role=SYS_ADMIN without re-sign",
+      "expected": {
+        "status": 401,
+        "simulationErrorCode": "SIM-401-001"
+      }
+    },
+    {
+      "id": "tampered-payload-tenant",
+      "mutation": "payload.tenantId=tenant-b without re-sign",
+      "expected": {
+        "status": 401,
+        "simulationErrorCode": "SIM-401-001"
+      }
+    },
+    {
+      "id": "tampered-signature",
+      "mutation": "flip last signature byte",
+      "expected": {
+        "status": 401,
+        "simulationErrorCode": "SIM-401-001"
+      }
+    },
+    {
+      "id": "alg-none",
+      "mutation": "header.alg=none and strip signature",
+      "expected": {
+        "status": 401,
+        "simulationErrorCode": "SIM-401-001"
+      }
+    }
+  ]
+}

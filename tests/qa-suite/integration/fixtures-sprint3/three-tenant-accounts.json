@@ -1,0 +1,57 @@
+{
+  "fixture": "three-tenant-accounts.v1",
+  "sprint": "Sprint 3 / 4.4.4",
+  "note": "AC-13-6 / AC-D4：三租户自动化；tenant-b/tenant-c 由脚本以 SYS_ADMIN 自动初始化；凭据从测试环境配置读取，不入库不入日志。",
+  "tenants": [
+    {
+      "code": "tenant-a",
+      "role": "default",
+      "accounts": [
+        {
+          "username": "sim@sconnect.org",
+          "role": "SIMULATION_ENGINEER",
+          "credRef": "SIM_USER"
+        },
+        {
+          "username": "tenant@sconnect.org",
+          "role": "TENANT_ADMIN",
+          "credRef": "SIM_TENANT_USER"
+        },
+        {
+          "username": "admin@sconnect.org",
+          "role": "SYS_ADMIN",
+          "credRef": "SIM_SYS_USER"
+        },
+        {
+          "username": "customer@sconnect.org",
+          "role": "CUSTOMER_USER",
+          "credRef": "SIM_CUST_USER"
+        }
+      ]
+    },
+    {
+      "code": "tenant-b",
+      "role": "cross-tenant",
+      "autoInit": true,
+      "accounts": [
+        {
+          "username": "sim-b@sconnect.org",
+          "role": "SIMULATION_ENGINEER",
+          "credRef": "SIM_TENANT_B_USER"
+        }
+      ]
+    },
+    {
+      "code": "tenant-c",
+      "role": "cross-tenant-2",
+      "autoInit": true,
+      "accounts": [
+        {
+          "username": "sim-c@sconnect.org",
+          "role": "SIMULATION_ENGINEER",
+          "credRef": "SIM_TENANT_C_USER"
+        }
+      ]
+    }
+  ]
+}
