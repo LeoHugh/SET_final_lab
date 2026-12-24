@@ -84,6 +84,7 @@ public class SimulationOpsAndGovernanceService {
 
     public record ReplicaOpsView(
             String replicaId,
+            String name,
             String status,
             String kluStatus,
             Integer activeThreads,
@@ -142,6 +143,7 @@ public class SimulationOpsAndGovernanceService {
                 healthy++;
             }
             views.add(new ReplicaOpsView(
+                    snap.replicaId(),
                     snap.replicaId(),
                     up ? "UP" : "DOWN",
                     snap.kluStatus(),
