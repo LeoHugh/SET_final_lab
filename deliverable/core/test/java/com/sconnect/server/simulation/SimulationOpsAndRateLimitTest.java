@@ -5,6 +5,7 @@ package com.sconnect.server.simulation;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sconnect.server.common.data.User;
+import com.sconnect.server.common.data.id.CustomerId;
 import com.sconnect.server.common.data.id.TenantId;
 import com.sconnect.server.common.data.id.UserId;
 import com.sconnect.server.common.data.security.Authority;
@@ -168,16 +169,20 @@ class SimulationOpsAndRateLimitTest {
 
     @Test
     void grantAndRevokeTakeImmediateEffectOnLiveRoleGuardAndRecordAudit() {
+        CustomerId originalCustomer = new CustomerId(UUID.fromString("77777777-7777-7777-7777-777777777777"));
         User target = new User(new UserId(TARGET_USER_ID));
         target.setTenantId(TenantId.fromUUID(TENANT_A));
+        target.setCustomerId(originalCustomer);
         target.setAuthority(Authority.CUSTOMER_USER);
         when(userService.findUserById(TenantId.SYS_TENANT_ID, new UserId(TARGET_USER_ID))).thenReturn(target);
-        when(userService.saveUser(any(), any())).thenAnswer(inv -> inv.getArgument(1));
+        when(userService.saveUser(any(), any(), eq(false))).thenAnswer(inv -> inv.getArgument(1));
 
         SecurityUser admin = securityUser(ADMIN_ID, TENANT_A, Authority.TENANT_ADMIN);
         RoleGovernanceResponse granted = opsService.grantSimulationEngineer(admin, TARGET_USER_ID, "tr-grant");
         assertThat(granted.action()).isEqualTo("GRANTED");
         assertThat(granted.authority()).isEqualTo("SIMULATION_ENGINEER");
+        assertThat(target.getCustomerId().isNullUid()).isTrue();
+        verify(userService).saveUser(eq(TenantId.fromUUID(TENANT_A)), eq(target), eq(false));
 
         SecurityUser oldJwtUser = securityUser(TARGET_USER_ID, TENANT_A, Authority.SIMULATION_ENGINEER);
         assertThatCode(() -> liveRoleService.assertCanWriteSimulation(oldJwtUser)).doesNotThrowAnyException();
@@ -185,6 +190,7 @@ class SimulationOpsAndRateLimitTest {
         RoleGovernanceResponse revoked = opsService.revokeSimulationEngineer(admin, TARGET_USER_ID, "tr-revoke");
         assertThat(revoked.action()).isEqualTo("REVOKED");
         assertThat(revoked.authority()).isEqualTo("CUSTOMER_USER");
+        assertThat(target.getCustomerId()).isEqualTo(originalCustomer);
 
         // Old JWT carrying SIMULATION_ENGINEER is immediately blocked with 403 SIM-403-001
         assertThatThrownBy(() -> liveRoleService.assertCanReadSimulation(oldJwtUser))
@@ -207,6 +213,7 @@ class SimulationOpsAndRateLimitTest {
                 .extracting(e -> ((CoreSimulationException) e).getSimulationErrorCode())
                 .isEqualTo(SimulationErrorCode.TENANT_ACCESS_DENIED);
         verify(userService, never()).saveUser(any(), any());
+        verify(userService, never()).saveUser(any(), any(), eq(false));
         assertThat(opsService.listAuditRecords(tenantAAdmin, "ROLE_GRANT", 10)).hasSize(1);
     }
 

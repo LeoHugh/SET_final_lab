@@ -27,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 
 /**
@@ -54,6 +55,7 @@ public class SimulationOpsAndGovernanceService {
     private final UserService userService;
     private final SimulationLiveRoleService liveRoleService;
     private final Deque<AuditRecord> auditRing = new ConcurrentLinkedDeque<>();
+    private final Map<UUID, CustomerId> priorCustomerIds = new ConcurrentHashMap<>();
 
     @Autowired
     public SimulationOpsAndGovernanceService(CoreSimulationProperties properties,
@@ -220,7 +222,9 @@ public class SimulationOpsAndGovernanceService {
                     "Target user not found", Map.of("field", "userId"));
         }
         target.setTenantId(TenantId.fromUUID(newTenantId));
-        User saved = userService.saveUser(TenantId.SYS_TENANT_ID, target);
+        // Bypass UserDataValidator.validateUpdate which blocks tenantId changes on existing users
+        // (same pattern as UserServiceImpl.changeOwner).
+        User saved = userService.saveUser(TenantId.SYS_TENANT_ID, target, false);
         liveRoleService.recordAuthorityChange(targetUserId, saved.getAuthority());
         String now = Instant.now().toString();
         recordAudit("ROLE_TENANT_UPDATE", actor, targetUserId.toString(), newTenantId.toString(),
@@ -262,12 +266,21 @@ public class SimulationOpsAndGovernanceService {
         UUID targetTenantId = target.getTenantId() == null ? null : target.getTenantId().getId();
         Authority desired = grant ? Authority.SIMULATION_ENGINEER : Authority.CUSTOMER_USER;
         if (grant) {
+            if (target.getCustomerId() != null && !target.getCustomerId().isNullUid()) {
+                priorCustomerIds.put(targetUserId, target.getCustomerId());
+            }
             target.setAuthority(Authority.SIMULATION_ENGINEER);
             target.setCustomerId(new CustomerId(TenantId.NULL_UUID));
-            userService.saveUser(target.getTenantId(), target);
+            // Bypass UserDataValidator.validateUpdate which forbids authority/customerId changes on existing users
+            // (same pattern as UserServiceImpl.changeOwner).
+            userService.saveUser(target.getTenantId(), target, false);
         } else if (target.getAuthority() == Authority.SIMULATION_ENGINEER) {
             target.setAuthority(Authority.CUSTOMER_USER);
-            userService.saveUser(target.getTenantId(), target);
+            CustomerId priorCustomer = priorCustomerIds.remove(targetUserId);
+            if (priorCustomer != null) {
+                target.setCustomerId(priorCustomer);
+            }
+            userService.saveUser(target.getTenantId(), target, false);
         }
         // Always record live override immediately (also makes repeated revoke idempotent)
         liveRoleService.recordAuthorityChange(targetUserId, desired);
