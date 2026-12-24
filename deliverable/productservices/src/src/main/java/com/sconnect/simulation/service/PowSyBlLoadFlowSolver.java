@@ -2,6 +2,7 @@ package com.sconnect.simulation.service;
 
 import com.powsybl.iidm.network.Branch;
 import com.powsybl.iidm.network.Bus;
+import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.Load;
 import com.powsybl.iidm.network.LoadingLimits;
 import com.powsybl.iidm.network.Network;
@@ -16,6 +17,7 @@ import com.powsybl.openloadflow.OpenLoadFlowProvider;
 import com.sconnect.simulation.model.SimulationContracts;
 import com.sconnect.simulation.model.SimulationContracts.BranchResultDto;
 import com.sconnect.simulation.model.SimulationContracts.BusResultDto;
+import com.sconnect.simulation.model.SimulationContracts.ElementAdjustment;
 import com.sconnect.simulation.model.SimulationContracts.EngineMetadata;
 import com.sconnect.simulation.model.SimulationContracts.LoadFlowMode;
 import com.sconnect.simulation.model.SimulationContracts.LoadFlowRequestParameters;
@@ -36,10 +38,12 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Real AC/DC load flow solver backed by PowSyBl 7.5.0 + OpenLoadFlow 3.0.2.
@@ -76,54 +80,68 @@ public class PowSyBlLoadFlowSolver {
                                   String modelId,
                                   String modelSha256,
                                   LoadFlowRequestParameters rawParameters) {
-        NormalizedLoadFlowParameters params = normalizeParameters(rawParameters);
         Network network = readNetwork(xiidmBytes);
-        {
-            applyLoadScale(network, params.loadScale());
-            if (params.slackBusId() != null && network.getBusView().getBus(params.slackBusId()) == null) {
-                throw new SimulationException("SIM-400-001",
-                        "slackBusId does not exist in the target model",
-                        false,
-                        "UNKNOWN_ELEMENT",
-                        Map.of("field", "slackBusId", "rejectedValue", params.slackBusId()));
-            }
-            LoadFlowResult result = runLoadFlow(network, params);
-            int iterationCount = resolveIterationCount(result);
-            if (!result.isFullyConverged()) {
-                throw notConverged(params, result, iterationCount);
-            }
-            List<BusResultDto> buses = collectBuses(network, params.mode());
-            List<BranchResultDto> branches = collectBranches(network, params.mode());
-            double totalLoadMw = round6(totalLoadMw(network));
-            double totalLossMw = round6(totalActiveLossMw(branches));
-            double totalGenerationMw = round6(totalLoadMw + totalLossMw);
-            LoadFlowSummary summary = new LoadFlowSummary(
-                    totalGenerationMw,
-                    totalLoadMw,
-                    totalLossMw,
-                    buses.size(),
-                    branches.size());
-            List<ViolationDto> violations = collectViolations(buses, branches, params);
-            LoadFlowResultDto loadFlow = new LoadFlowResultDto(
-                    params.mode(),
-                    true,
-                    iterationCount,
-                    summary,
-                    buses,
-                    branches);
-            return new SimulationResult(
-                    SimulationContracts.SCHEMA_VERSION,
-                    taskId,
-                    SimulationTaskType.LOAD_FLOW,
-                    modelId,
-                    modelSha256,
-                    Instant.now().truncatedTo(ChronoUnit.SECONDS).toString(),
-                    engineMetadata(),
-                    loadFlow,
-                    null,
-                    violations,
-                    null);
+        return solve(network, taskId, modelId, modelSha256, rawParameters);
+    }
+
+    /**
+     * Solves an already loaded IIDM network (XIIDM, IEEE_CDF or MATPOWER).
+     * Frozen applied order: first {@code loadScale} over all loads, then {@code adjustments} in array order.
+     */
+    public SimulationResult solve(Network network,
+                                  String taskId,
+                                  String modelId,
+                                  String modelSha256,
+                                  LoadFlowRequestParameters rawParameters) {
+        if (network == null) {
+            throw new SimulationException("SIM-400-003", "Model has not been loaded", false, "INVALID_MODEL", Map.of());
         }
+        NormalizedLoadFlowParameters params = normalizeParameters(rawParameters);
+        applyLoadScale(network, params.loadScale());
+        applyAdjustments(network, params.adjustments());
+        if (params.slackBusId() != null && network.getBusView().getBus(params.slackBusId()) == null) {
+            throw new SimulationException("SIM-400-001",
+                    "slackBusId does not exist in the target model",
+                    false,
+                    "UNKNOWN_ELEMENT",
+                    Map.of("field", "slackBusId", "rejectedValue", params.slackBusId()));
+        }
+        LoadFlowResult result = runLoadFlow(network, params);
+        int iterationCount = resolveIterationCount(result);
+        if (!result.isFullyConverged()) {
+            throw notConverged(params, result, iterationCount);
+        }
+        List<BusResultDto> buses = collectBuses(network, params.mode());
+        List<BranchResultDto> branches = collectBranches(network, params.mode());
+        double totalLoadMw = round6(totalLoadMw(network));
+        double totalLossMw = round6(totalActiveLossMw(branches));
+        double totalGenerationMw = round6(totalLoadMw + totalLossMw);
+        LoadFlowSummary summary = new LoadFlowSummary(
+                totalGenerationMw,
+                totalLoadMw,
+                totalLossMw,
+                buses.size(),
+                branches.size());
+        List<ViolationDto> violations = collectViolations(buses, branches, params);
+        LoadFlowResultDto loadFlow = new LoadFlowResultDto(
+                params.mode(),
+                true,
+                iterationCount,
+                summary,
+                buses,
+                branches);
+        return new SimulationResult(
+                SimulationContracts.SCHEMA_VERSION,
+                taskId,
+                SimulationTaskType.LOAD_FLOW,
+                modelId,
+                modelSha256,
+                Instant.now().truncatedTo(ChronoUnit.SECONDS).toString(),
+                engineMetadata(),
+                loadFlow,
+                null,
+                violations,
+                null);
     }
 
     public NormalizedLoadFlowParameters normalizeParameters(LoadFlowRequestParameters raw) {
@@ -188,7 +206,8 @@ public class PowSyBlLoadFlowSolver {
                 maxPu,
                 branchLimit,
                 generateDiagram,
-                diagramType);
+                diagramType,
+                source.adjustments());
     }
 
     private static SimulationException invalidParameter(String field, Object rejected, String expected) {
@@ -223,6 +242,80 @@ public class PowSyBlLoadFlowSolver {
             load.setP0(load.getP0() * loadScale);
             load.setQ0(load.getQ0() * loadScale);
         }
+    }
+
+    /**
+     * Overrides element targets in array order after the global load scaling.
+     * {@code targetQMvar == null} keeps the current reactive target (already scaled for loads).
+     */
+    private static void applyAdjustments(Network network, List<ElementAdjustment> adjustments) {
+        if (adjustments == null || adjustments.isEmpty()) {
+            return;
+        }
+        Set<String> seenIds = new HashSet<>();
+        for (int i = 0; i < adjustments.size(); i++) {
+            ElementAdjustment adjustment = adjustments.get(i);
+            String elementField = "parameters.adjustments[" + i + "].elementId";
+            String typeField = "parameters.adjustments[" + i + "].elementType";
+            if (adjustment == null || adjustment.elementId() == null || adjustment.elementId().isBlank()) {
+                throw adjustmentError("INVALID_MODEL", elementField,
+                        adjustment == null ? null : adjustment.elementId(),
+                        "a non-blank elementId");
+            }
+            if (!seenIds.add(adjustment.elementId())) {
+                throw adjustmentError("INVALID_MODEL", elementField, adjustment.elementId(),
+                        "a unique elementId within one request");
+            }
+            if (!(adjustment.targetPMw() >= -10000.0 && adjustment.targetPMw() <= 10000.0)) {
+                throw adjustmentError("INVALID_MODEL", "parameters.adjustments[" + i + "].targetPMw",
+                        adjustment.targetPMw(), "[-10000, 10000]");
+            }
+            if ("LOAD".equals(adjustment.elementType())) {
+                Load load = network.getLoad(adjustment.elementId());
+                if (load == null) {
+                    throw unknownAdjustmentElement(elementField, adjustment);
+                }
+                load.setP0(adjustment.targetPMw());
+                if (adjustment.targetQMvar() != null) {
+                    load.setQ0(adjustment.targetQMvar());
+                }
+            } else if ("GENERATOR".equals(adjustment.elementType())) {
+                Generator generator = network.getGenerator(adjustment.elementId());
+                if (generator == null) {
+                    throw unknownAdjustmentElement(elementField, adjustment);
+                }
+                generator.setTargetP(adjustment.targetPMw());
+                if (adjustment.targetQMvar() != null) {
+                    generator.setTargetQ(adjustment.targetQMvar());
+                }
+            } else {
+                throw adjustmentError("INVALID_MODEL", typeField, adjustment.elementType(), "LOAD or GENERATOR");
+            }
+        }
+    }
+
+    private static SimulationException unknownAdjustmentElement(String field, ElementAdjustment adjustment) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("field", field);
+        details.put("rejectedValue", adjustment.elementId());
+        details.put("elementType", adjustment.elementType());
+        return new SimulationException("SIM-400-001",
+                "Adjustment references an element that does not exist with the declared type",
+                false,
+                "UNKNOWN_ELEMENT",
+                details);
+    }
+
+    private static SimulationException adjustmentError(String reason, String field, Object rejected, String expected) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("field", field);
+        details.put("rejectedValue", String.valueOf(rejected));
+        details.put("expected", expected);
+        return new SimulationException("SIM-400-001",
+                "Invalid element adjustment: " + field + " must be " + expected,
+                false,
+                reason,
+                details);
     }
 
     private static LoadFlowResult runLoadFlow(Network network, NormalizedLoadFlowParameters params) {

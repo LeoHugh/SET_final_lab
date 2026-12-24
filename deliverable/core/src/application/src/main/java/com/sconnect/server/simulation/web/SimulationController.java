@@ -33,6 +33,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
@@ -91,9 +92,12 @@ public class SimulationController {
     // --- model registry (write upload 501, read page/get, write delete) ---
 
     @PreAuthorize(WRITE_ROLE)
-    @PostMapping("/models")
-    public GridModelResponse uploadModel() {
-        return orchestrationService.uploadModel();
+    @PostMapping(value = "/models", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public GridModelResponse uploadModel(@RequestParam(value = "file", required = false) MultipartFile file,
+                                         @RequestParam(value = "name", required = false) String name) {
+        SecurityUser user = currentUser();
+        return orchestrationService.uploadModel(user, file, name);
     }
 
     @PreAuthorize(READ_ROLES)

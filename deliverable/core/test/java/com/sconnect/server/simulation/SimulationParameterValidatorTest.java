@@ -504,6 +504,124 @@ class SimulationParameterValidatorTest {
     // --- adjustments (enabled) ---
 
     @Test
+    void adjustmentsLengthBoundariesAccept0And200AndReject201() {
+        properties.setAdjustmentsEnabled(true);
+
+        ObjectNode empty = baseBody();
+        ((ObjectNode) empty.get("parameters")).putArray("adjustments");
+        assertThat(validator.validate(empty).parameters().has("adjustments")).isFalse();
+
+        ObjectNode nullAdjustments = baseBody();
+        ((ObjectNode) nullAdjustments.get("parameters")).putNull("adjustments");
+        assertThat(validator.validate(nullAdjustments).parameters().has("adjustments")).isFalse();
+
+        ObjectNode maxAllowed = baseBody();
+        ArrayNode maxArray = ((ObjectNode) maxAllowed.get("parameters")).putArray("adjustments");
+        for (int i = 0; i < 200; i++) {
+            maxArray.addObject()
+                    .put("elementType", i % 2 == 0 ? "LOAD" : "GENERATOR")
+                    .put("elementId", "E-" + i)
+                    .put("targetPMw", i)
+                    .putNull("targetQMvar");
+        }
+        ValidatedTaskRequest validated = validator.validate(maxAllowed);
+        assertThat(validated.parameters().get("adjustments")).hasSize(200);
+
+        ObjectNode tooMany = baseBody();
+        ArrayNode tooManyArray = ((ObjectNode) tooMany.get("parameters")).putArray("adjustments");
+        for (int i = 0; i < 201; i++) {
+            tooManyArray.addObject()
+                    .put("elementType", "LOAD")
+                    .put("elementId", "E-" + i)
+                    .put("targetPMw", i);
+        }
+        assertRejected(tooMany, "parameters.adjustments", "adjustments exceeds 200 items");
+    }
+
+    @Test
+    void adjustmentsTargetPMwAcceptsAndRejectsRangeBoundaries() {
+        properties.setAdjustmentsEnabled(true);
+
+        for (double value : new double[]{-10000.0, 10000.0}) {
+            ObjectNode body = baseBody();
+            ((ObjectNode) body.get("parameters")).putArray("adjustments").addObject()
+                    .put("elementType", "LOAD").put("elementId", "LOAD-1").put("targetPMw", value);
+            ValidatedTaskRequest validated = validator.validate(body);
+            assertThat(validated.parameters().get("adjustments").get(0).get("targetPMw").asDouble())
+                    .isEqualTo(value);
+        }
+
+        for (double value : new double[]{-10000.1, 10000.1}) {
+            ObjectNode body = baseBody();
+            ((ObjectNode) body.get("parameters")).putArray("adjustments").addObject()
+                    .put("elementType", "LOAD").put("elementId", "LOAD-1").put("targetPMw", value);
+            assertRejected(body, "adjustments[0].targetPMw", "out of range");
+        }
+    }
+
+    @Test
+    void adjustmentsTargetPMwMustBeFiniteAndTargetQMvarMustBeFiniteOrNull() {
+        properties.setAdjustmentsEnabled(true);
+
+        ObjectNode nanP = baseBody();
+        ArrayNode nanPItems = ((ObjectNode) nanP.get("parameters")).putArray("adjustments");
+        ObjectNode nanPItem = nanPItems.addObject();
+        nanPItem.put("elementType", "LOAD");
+        nanPItem.put("elementId", "LOAD-1");
+        nanPItem.put("targetPMw", Double.NaN);
+        assertRejected(nanP, "adjustments[0].targetPMw", "out of range");
+
+        ObjectNode infiniteP = baseBody();
+        ((ObjectNode) infiniteP.get("parameters")).putArray("adjustments").addObject()
+                .put("elementType", "LOAD").put("elementId", "LOAD-1")
+                .put("targetPMw", Double.POSITIVE_INFINITY);
+        assertRejected(infiniteP, "adjustments[0].targetPMw", "out of range");
+
+        ObjectNode nonNumericQ = baseBody();
+        ((ObjectNode) nonNumericQ.get("parameters")).putArray("adjustments").addObject()
+                .put("elementType", "LOAD").put("elementId", "LOAD-1")
+                .put("targetPMw", 1.0).put("targetQMvar", "5");
+        assertRejected(nonNumericQ, "adjustments[0].targetQMvar", "must be a number or null");
+
+        ObjectNode nanQ = baseBody();
+        ArrayNode nanQItems = ((ObjectNode) nanQ.get("parameters")).putArray("adjustments");
+        ObjectNode nanQItem = nanQItems.addObject();
+        nanQItem.put("elementType", "LOAD");
+        nanQItem.put("elementId", "LOAD-1");
+        nanQItem.put("targetPMw", 1.0);
+        nanQItem.put("targetQMvar", Double.NaN);
+        assertRejected(nanQ, "adjustments[0].targetQMvar", "must be finite");
+    }
+
+    @Test
+    void adjustmentsRequireLoadOrGeneratorEnumAndUniqueNonBlankElementIds() {
+        properties.setAdjustmentsEnabled(true);
+
+        ObjectNode badType = baseBody();
+        ((ObjectNode) badType.get("parameters")).putArray("adjustments").addObject()
+                .put("elementType", "BUS").put("elementId", "LOAD-1").put("targetPMw", 1.0);
+        assertRejected(badType, "adjustments[0].elementType", "elementType is invalid");
+
+        ObjectNode missingType = baseBody();
+        ((ObjectNode) missingType.get("parameters")).putArray("adjustments").addObject()
+                .put("elementId", "LOAD-1").put("targetPMw", 1.0);
+        assertRejected(missingType, "adjustments[0].elementType", "elementType is required");
+
+        ObjectNode blankId = baseBody();
+        ((ObjectNode) blankId.get("parameters")).putArray("adjustments").addObject()
+                .put("elementType", "LOAD").put("elementId", "  ").put("targetPMw", 1.0);
+        assertRejected(blankId, "adjustments[0].elementId", "elementId is required");
+
+        ObjectNode duplicate = baseBody();
+        ArrayNode items = ((ObjectNode) duplicate.get("parameters")).putArray("adjustments");
+        items.addObject().put("elementType", "LOAD").put("elementId", "SAME")
+                .put("targetPMw", 1.0);
+        items.addObject().put("elementType", "LOAD").put("elementId", "SAME")
+                .put("targetPMw", 2.0);
+        assertRejected(duplicate, "adjustments[1].elementId", "must be unique");
+    }
+
+    @Test
     void adjustmentsAreNormalizedWhenFeatureEnabled() {
         properties.setAdjustmentsEnabled(true);
         ObjectNode body = baseBody();

@@ -70,8 +70,18 @@ class SimTaskOrchestratorTest {
     }
 
     private SimTaskRequestMessage request(String sha256, LoadFlowRequestParameters parameters) {
-        ModelRef model = new ModelRef(MODEL_ID, "BUILT_IN", "XIIDM", "IEEE_14", OBJECT_KEY, sha256,
-                cases.findCase("IEEE_14").orElseThrow().xiidmBytes().length);
+        int size = cases.findCase("IEEE_14").orElseThrow().xiidmBytes().length;
+        return request("BUILT_IN", "XIIDM", "IEEE_14", OBJECT_KEY, sha256, size, parameters);
+    }
+
+    private SimTaskRequestMessage request(String sourceType,
+                                          String format,
+                                          String builtInCase,
+                                          String objectKey,
+                                          String sha256,
+                                          long sizeBytes,
+                                          LoadFlowRequestParameters parameters) {
+        ModelRef model = new ModelRef(MODEL_ID, sourceType, format, builtInCase, objectKey, sha256, sizeBytes);
         return new SimTaskRequestMessage(
                 "1.0",
                 "aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb",
@@ -156,7 +166,7 @@ class SimTaskOrchestratorTest {
                 null,
                 List.of(),
                 null);
-        when(solver.solve(any(), anyString(), anyString(), anyString(), any())).thenReturn(stubResult);
+        when(solver.solve(any(byte[].class), anyString(), anyString(), anyString(), any())).thenReturn(stubResult);
 
         SimTaskOrchestrator orchestrator = new SimTaskOrchestrator(
                 storage, solver, published::add, objectMapper, properties(2));
@@ -165,7 +175,7 @@ class SimTaskOrchestratorTest {
         SimTaskResponseMessage first = orchestrator.handleRequest(request);
         SimTaskResponseMessage second = orchestrator.handleRequest(request);
 
-        verify(solver, times(1)).solve(any(), anyString(), anyString(), anyString(), any());
+        verify(solver, times(1)).solve(any(byte[].class), anyString(), anyString(), anyString(), any());
         assertThat(first.status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
         assertThat(second.status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
         assertThat(second.result().resultObjectKey()).isEqualTo(first.result().resultObjectKey());
@@ -226,5 +236,134 @@ class SimTaskOrchestratorTest {
 
         assertThat(terminal.status()).isEqualTo(SimulationTaskStatus.FAILED);
         assertThat(terminal.error().code()).isEqualTo("SIM-501-001");
+    }
+
+    // --- PBI-07 / Slice 1A: UPLOAD model branch through NetworkModelLoader ---
+
+    private static final String MATPOWER_3BUS = """
+            mpc.baseMVA = 100;
+            mpc.bus = [
+              1 3 0 0 0 0 1 1 0 230 1 1.1 0.9;
+              2 1 20 10 0 0 1 1 0 230 1 1.1 0.9;
+              3 2 0 0 0 0 1 1 0 115 1 1.1 0.9;
+            ];
+            mpc.gen = [
+              1 30 0 100 -100 1.00 100 1 100 0;
+              3 10 0 100 -100 1.02 100 1 50 0;
+            ];
+            mpc.branch = [
+              1 2 0.01 0.10 0.02 100 100 100 0    0 1 -360 360;
+              1 3 0.00 0.05 0.00 100 100 100 0.95 0 1 -360 360;
+            ];
+            """;
+
+    private SimTaskOrchestrator uploadOrchestrator() {
+        return new SimTaskOrchestrator(storage, new PowSyBlLoadFlowSolver(), published::add,
+                objectMapper, properties(2), new NetworkModelLoader());
+    }
+
+    @Test
+    void uploadXiidmTaskLoadsThroughNetworkModelLoaderAndSucceeds() throws Exception {
+        String sha = storeIeee14Model();
+        long size = cases.findCase("IEEE_14").orElseThrow().xiidmBytes().length;
+        SimTaskOrchestrator orchestrator = uploadOrchestrator();
+
+        SimTaskResponseMessage terminal = orchestrator.handleRequest(
+                request("UPLOAD", "XIIDM", null, OBJECT_KEY, sha, size, ac(30)));
+
+        assertThat(published).hasSize(2);
+        assertThat(published.get(0).status()).isEqualTo(SimulationTaskStatus.RUNNING);
+        assertThat(terminal.status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
+        assertThat(terminal.error()).isNull();
+        assertThat(terminal.result().summary().converged()).isTrue();
+        assertThat(terminal.result().summary().busCount()).isEqualTo(14);
+        assertThat(terminal.result().summary().branchCount()).isEqualTo(20);
+        assertThat(terminal.result().summary().totalLossMw()).isCloseTo(13.393272, within(1e-4));
+
+        byte[] resultBytes = Files.readAllBytes(storageRoot.resolve(terminal.result().resultObjectKey()));
+        assertThat(SharedStorageService.sha256Hex(resultBytes)).isEqualTo(terminal.result().resultSha256());
+        SimulationResult parsed = objectMapper.readValue(resultBytes, SimulationResult.class);
+        assertThat(parsed.modelSha256()).isEqualTo(sha);
+        assertThat(parsed.loadFlow().summary().busCount()).isEqualTo(14);
+        assertThat(orchestrator.getStatus(TASK_ID).orElseThrow().status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
+    }
+
+    @Test
+    void uploadMatpowerTaskWithTransformerSucceedsThroughNetworkLoader() {
+        byte[] bytes = MATPOWER_3BUS.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        String key = "simulation/models/" + TENANT_ID + "/" + MODEL_ID + "/model.m";
+        storage.write(key, bytes);
+        String sha = SharedStorageService.sha256Hex(bytes);
+        SimTaskOrchestrator orchestrator = uploadOrchestrator();
+
+        SimTaskResponseMessage terminal = orchestrator.handleRequest(
+                request("UPLOAD", "MATPOWER", null, key, sha, bytes.length, ac(30)));
+
+        assertThat(terminal.status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
+        assertThat(terminal.error()).isNull();
+        assertThat(terminal.result().summary().busCount()).isEqualTo(3);
+        assertThat(terminal.result().summary().branchCount()).isEqualTo(2);
+        assertThat(terminal.result().summary().totalLoadMw()).isCloseTo(20.0, within(1e-4));
+    }
+
+    @Test
+    void uploadTaskWithTamperedStoredBytesFailsWithSim400003AndNoResultFile() {
+        byte[] bytes = cases.findCase("IEEE_14").orElseThrow().xiidmBytes();
+        String declaredSha = SharedStorageService.sha256Hex(bytes);
+        byte[] tampered = bytes.clone();
+        tampered[tampered.length - 1] = (byte) (tampered[tampered.length - 1] ^ 0x01);
+        storage.write(OBJECT_KEY, tampered);
+        SimTaskOrchestrator orchestrator = uploadOrchestrator();
+
+        SimTaskResponseMessage terminal = orchestrator.handleRequest(
+                request("UPLOAD", "XIIDM", null, OBJECT_KEY, declaredSha, bytes.length, ac(30)));
+
+        assertThat(published).hasSize(2);
+        assertThat(published.get(0).status()).isEqualTo(SimulationTaskStatus.RUNNING);
+        assertThat(terminal.status()).isEqualTo(SimulationTaskStatus.FAILED);
+        assertThat(terminal.progressPercent()).isEqualTo(100);
+        assertThat(terminal.result()).isNull();
+        assertThat(terminal.error()).isNotNull();
+        assertThat(terminal.error().code()).isEqualTo("SIM-400-003");
+        assertThat(terminal.error().reason()).isEqualTo("INVALID_MODEL");
+        assertThat(terminal.error().retryable()).isFalse();
+        assertThat(Files.exists(storageRoot.resolve("simulation/results/" + TASK_ID + "/result.json"))).isFalse();
+        assertThat(orchestrator.getStatus(TASK_ID).orElseThrow().error().code()).isEqualTo("SIM-400-003");
+    }
+
+    @Test
+    void uploadTaskWithMissingReferenceFieldsFailsWithSim400003() {
+        String sha = storeIeee14Model();
+        SimTaskOrchestrator missingKeyOrchestrator = uploadOrchestrator();
+        SimTaskResponseMessage missingKey = missingKeyOrchestrator.handleRequest(
+                request("UPLOAD", "XIIDM", null, "  ", sha, 100, ac(30)));
+        assertThat(missingKey.status()).isEqualTo(SimulationTaskStatus.FAILED);
+        assertThat(missingKey.error().code()).isEqualTo("SIM-400-003");
+        assertThat(missingKey.error().reason()).isEqualTo("INVALID_MODEL");
+        assertThat(missingKey.result()).isNull();
+
+        SimTaskOrchestrator missingShaOrchestrator = uploadOrchestrator();
+        SimTaskResponseMessage missingSha = missingShaOrchestrator.handleRequest(
+                request("UPLOAD", "XIIDM", null, OBJECT_KEY, "  ", 100, ac(30)));
+        assertThat(missingSha.status()).isEqualTo(SimulationTaskStatus.FAILED);
+        assertThat(missingSha.error().code()).isEqualTo("SIM-400-003");
+        assertThat(missingSha.error().reason()).isEqualTo("INVALID_MODEL");
+        assertThat(Files.exists(storageRoot.resolve("simulation/results/" + TASK_ID + "/result.json"))).isFalse();
+    }
+
+    @Test
+    void uploadTaskWithUnsupportedFormatFailsWithSim400003() {
+        String sha = storeIeee14Model();
+        long size = cases.findCase("IEEE_14").orElseThrow().xiidmBytes().length;
+        SimTaskOrchestrator orchestrator = uploadOrchestrator();
+
+        SimTaskResponseMessage terminal = orchestrator.handleRequest(
+                request("UPLOAD", "CGMES", null, OBJECT_KEY, sha, size, ac(30)));
+
+        assertThat(terminal.status()).isEqualTo(SimulationTaskStatus.FAILED);
+        assertThat(terminal.error().code()).isEqualTo("SIM-400-003");
+        assertThat(terminal.error().reason()).isEqualTo("INVALID_MODEL");
+        assertThat(terminal.error().retryable()).isFalse();
+        assertThat(terminal.result()).isNull();
     }
 }

@@ -3,9 +3,13 @@
 package com.sconnect.server.simulation;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sconnect.common.util.JacksonUtil;
+import com.sconnect.server.common.data.id.TenantId;
+import com.sconnect.server.common.data.id.UserId;
+import com.sconnect.server.service.security.model.SecurityUser;
 import com.sconnect.server.simulation.config.CoreSimulationProperties;
 import com.sconnect.server.simulation.dao.SimulationRepository;
 import com.sconnect.server.simulation.dao.SimulationRepository.ModelRow;
@@ -17,12 +21,14 @@ import com.sconnect.server.simulation.model.CoreSimulationContracts.BuiltInCase;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.BuiltInCaseDescriptor;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.DiagramReference;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.DiagramType;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.ElementSummary;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.EngineMetadata;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.Features;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.GridModelPageResponse;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.GridModelResponse;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.ModelFormat;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.ModelSourceType;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.ModelValidationResponse;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimTaskRequestMessage;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimTaskResponseMessage;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationErrorCode;
@@ -47,6 +53,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -117,6 +125,28 @@ class SimulationOrchestrationServiceTest {
         return new ModelRow(MODEL_ID, tenantId, "IEEE 14 Bus", ModelSourceType.BUILT_IN, BuiltInCase.IEEE_14,
                 ModelFormat.XIIDM, "simulation/models/" + tenantId + "/" + MODEL_ID + "/model.xiidm",
                 MODEL_SHA256, 2048L, 14, 20, 5, deleted, USER_ID, CREATED_TIME);
+    }
+
+    private static ModelRow uploadModelRow(ModelFormat format) {
+        String ext = switch (format) {
+            case XIIDM -> "xiidm";
+            case IEEE_CDF -> "cdf";
+            case MATPOWER -> "m";
+        };
+        return new ModelRow(MODEL_ID, TENANT_ID, "Uploaded model", ModelSourceType.UPLOAD, null, format,
+                "simulation/models/" + TENANT_ID + "/" + MODEL_ID + "/model." + ext,
+                MODEL_SHA256, 4096L, 14, 20, 5, false, USER_ID, CREATED_TIME);
+    }
+
+    private static SecurityUser securityUser() {
+        SecurityUser user = new SecurityUser(new UserId(USER_ID));
+        user.setTenantId(TenantId.fromUUID(TENANT_ID));
+        return user;
+    }
+
+    private static ElementSummary elementSummary() {
+        return new ElementSummary(List.of("LOAD-1", "LOAD-2"), List.of("GEN-1"), List.of("LINE-1"),
+                List.of("TR-1"));
     }
 
     private static TaskRow taskRow(UUID tenantId, SimulationTaskStatus status) {
@@ -583,14 +613,232 @@ class SimulationOrchestrationServiceTest {
         verifyNoInteractions(repository, internalClient, kafkaBridge, storageService, wsNotifier, violationStubService);
     }
 
-    // --- five Sprint 1 501 stubs with zero DB side effects ---
+    // --- upload model P2..P4 ---
 
     @Test
-    void uploadModelStubReturns501WithoutSideEffects() {
-        assertFeatureNotAvailable(() -> service.uploadModel(), "customModelUpload");
+    void uploadModelReturns501WhenCustomModelDisabledEvenForMissingFile() {
+        assertFeatureNotAvailable(() -> service.uploadModel(securityUser(), null, null), "customModelUpload");
 
         verifyNoInteractions(repository, internalClient, kafkaBridge, storageService, wsNotifier, violationStubService);
     }
+
+    @Test
+    void uploadModelAcceptsThreeWhitelistedFormatsAndPersistsUploadMetadata() {
+        properties.setCustomModelEnabled(true);
+        ElementSummary summary = elementSummary();
+        String[][] cases = {
+                {"case-xiidm.xiidm", "XIIDM", "xiidm"},
+                {"case-cdf.cdf", "IEEE_CDF", "cdf"},
+                {"case-matpower.m", "MATPOWER", "m"}
+        };
+        for (String[] testCase : cases) {
+            String filename = testCase[0];
+            String formatName = testCase[1];
+            String extension = testCase[2];
+            byte[] bytes = ("<network id=\"" + formatName + "\"/>").getBytes(StandardCharsets.UTF_8);
+            String sha = CoreSharedStorageService.sha256Hex(bytes);
+            when(storageService.writeModel(eq(TENANT_ID), any(UUID.class), eq(formatName), any(byte[].class)))
+                    .thenAnswer(invocation -> {
+                        UUID modelId = invocation.getArgument(1);
+                        byte[] content = invocation.getArgument(3);
+                        String key = CoreSharedStorageService.modelObjectKey(TENANT_ID, modelId, formatName);
+                        return new StoredModel(key, CoreSharedStorageService.sha256Hex(content), content.length);
+                    });
+            when(internalClient.validateModel(eq(formatName), anyString(), eq(sha)))
+                    .thenReturn(new ModelValidationResponse(14, 20, 5, summary));
+
+            MockMultipartFile file = new MockMultipartFile("file", filename, "application/octet-stream", bytes);
+            GridModelResponse response = service.uploadModel(securityUser(), file, null);
+
+            assertThat(response.tenantId()).isEqualTo(TENANT_ID.toString());
+            assertThat(response.name()).isEqualTo(filename.substring(0, filename.lastIndexOf('.')));
+            assertThat(response.sourceType()).isEqualTo(ModelSourceType.UPLOAD);
+            assertThat(response.builtInCase()).isNull();
+            assertThat(response.format().name()).isEqualTo(formatName);
+            assertThat(response.objectKey())
+                    .startsWith("simulation/models/" + TENANT_ID + "/")
+                    .endsWith("/model." + extension)
+                    .doesNotContain("..");
+            assertThat(response.sha256()).isEqualTo(sha).hasSize(64);
+            assertThat(response.sizeBytes()).isEqualTo(bytes.length);
+            assertThat(response.busCount()).isEqualTo(14);
+            assertThat(response.branchCount()).isEqualTo(20);
+            assertThat(response.generatorCount()).isEqualTo(5);
+            assertThat(response.deleted()).isFalse();
+            verify(internalClient).cacheElementSummary(UUID.fromString(response.id()), sha, summary);
+        }
+
+        ArgumentCaptor<ModelRow> modelCaptor = ArgumentCaptor.forClass(ModelRow.class);
+        verify(repository, times(3)).insertModel(modelCaptor.capture());
+        assertThat(modelCaptor.getAllValues()).allSatisfy(row -> {
+            assertThat(row.sourceType()).isEqualTo(ModelSourceType.UPLOAD);
+            assertThat(row.builtInCase()).isNull();
+            assertThat(row.deleted()).isFalse();
+            assertThat(row.createdBy()).isEqualTo(USER_ID);
+            assertThat(row.createdTime()).isGreaterThan(0L);
+        });
+        verify(storageService, times(3)).writeModel(eq(TENANT_ID), any(UUID.class), anyString(), any(byte[].class));
+    }
+
+    @Test
+    void uploadModelDerivesDefaultNameAndValidatesExplicitNameAndFilePresence() {
+        properties.setCustomModelEnabled(true);
+        byte[] bytes = "<network id=\"ok\"/>".getBytes(StandardCharsets.UTF_8);
+        String sha = CoreSharedStorageService.sha256Hex(bytes);
+        when(storageService.writeModel(eq(TENANT_ID), any(UUID.class), eq("XIIDM"), any(byte[].class)))
+                .thenAnswer(invocation -> {
+                    UUID modelId = invocation.getArgument(1);
+                    byte[] content = invocation.getArgument(3);
+                    String key = CoreSharedStorageService.modelObjectKey(TENANT_ID, modelId, "XIIDM");
+                    return new StoredModel(key, CoreSharedStorageService.sha256Hex(content), content.length);
+                });
+        when(internalClient.validateModel(eq("XIIDM"), anyString(), eq(sha)))
+                .thenReturn(new ModelValidationResponse(14, 20, 5, elementSummary()));
+
+        String longFilename = "n".repeat(200) + ".xiidm";
+        GridModelResponse derived = service.uploadModel(securityUser(),
+                new MockMultipartFile("file", longFilename, "application/xml", bytes), null);
+        assertThat(derived.name()).hasSize(128).isEqualTo("n".repeat(128));
+
+        GridModelResponse explicit = service.uploadModel(securityUser(),
+                new MockMultipartFile("file", "grid.xiidm", "application/xml", bytes), "  My Grid  ");
+        assertThat(explicit.name()).isEqualTo("My Grid");
+
+        MockMultipartFile file = new MockMultipartFile("file", "grid.xiidm", "application/xml", bytes);
+        assertCoreException(() -> service.uploadModel(securityUser(), null, null),
+                400, SimulationErrorCode.INVALID_ARGUMENT);
+        assertThatThrownBy(() -> service.uploadModel(securityUser(), file, "   "))
+                .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                    assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.INVALID_ARGUMENT);
+                    assertThat(e.getDetails()).containsEntry("field", "name");
+                });
+        assertCoreException(() -> service.uploadModel(securityUser(), file, "x".repeat(129)),
+                400, SimulationErrorCode.INVALID_ARGUMENT);
+        assertThatThrownBy(() -> service.uploadModel(securityUser(),
+                new MockMultipartFile("file", "   ", "application/xml", bytes), null))
+                .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                    assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.INVALID_ARGUMENT);
+                    assertThat(e.getDetails()).containsEntry("field", "file");
+                });
+    }
+
+    @Test
+    void uploadModelEnforcesP4PrecedenceAndRejectsUnsafeOrMalformedFilesWithoutSideEffects() throws Exception {
+        properties.setCustomModelEnabled(true);
+
+        MultipartFile hugeUnsupported = mock(MultipartFile.class);
+        when(hugeUnsupported.getOriginalFilename()).thenReturn("huge.cgmes");
+        when(hugeUnsupported.getSize()).thenReturn(25L * 1024L * 1024L);
+        assertCoreException(() -> service.uploadModel(securityUser(), hugeUnsupported, null),
+                400, SimulationErrorCode.UNSUPPORTED_MODEL_FORMAT);
+        verify(hugeUnsupported, never()).getBytes();
+
+        MultipartFile hugeXiidm = mock(MultipartFile.class);
+        when(hugeXiidm.getOriginalFilename()).thenReturn("huge.xiidm");
+        when(hugeXiidm.getSize()).thenReturn(20L * 1024L * 1024L + 1L);
+        assertCoreException(() -> service.uploadModel(securityUser(), hugeXiidm, null),
+                400, SimulationErrorCode.MODEL_FILE_TOO_LARGE);
+        verify(hugeXiidm, never()).getBytes();
+
+        for (String filename : List.of("model.mat", "model.cgmes", "model.ucte", "model.psse",
+                "model.raw", "noextension", "model.xiidm.exe", "model.")) {
+            MockMultipartFile file = new MockMultipartFile("file", filename, "application/octet-stream",
+                    new byte[]{1, 2, 3});
+            assertCoreException(() -> service.uploadModel(securityUser(), file, null),
+                    400, SimulationErrorCode.UNSUPPORTED_MODEL_FORMAT);
+        }
+
+        for (String filename : List.of("../evil.xiidm", "dir/evil.xiidm", "dir\\evil.xiidm",
+                "%2e%2e/evil.xiidm")) {
+            MockMultipartFile file = new MockMultipartFile("file", filename, "application/xml",
+                    "<network/>".getBytes(StandardCharsets.UTF_8));
+            assertCoreException(() -> service.uploadModel(securityUser(), file, null),
+                    400, SimulationErrorCode.INVALID_MODEL_FILE);
+        }
+
+        MockMultipartFile empty = new MockMultipartFile("file", "empty.xiidm", "application/xml", new byte[0]);
+        assertCoreException(() -> service.uploadModel(securityUser(), empty, null),
+                400, SimulationErrorCode.INVALID_MODEL_FILE);
+
+        for (String payload : List.of(
+                "<!DOCTYPE foo [<!ENTITY xxe SYSTEM \"http://127.0.0.1/x\">]><network/>",
+                "<!ENTITY xxe SYSTEM \"file:///etc/passwd\"><network/>",
+                "<network xmlns:xi=\"http://www.w3.org/2001/XInclude\"><xi:include href=\"file:///etc/passwd\"/></network>")) {
+            MockMultipartFile file = new MockMultipartFile("file", "xxe.xiidm", "application/xml",
+                    payload.getBytes(StandardCharsets.UTF_8));
+            assertCoreException(() -> service.uploadModel(securityUser(), file, null),
+                    400, SimulationErrorCode.INVALID_MODEL_FILE);
+        }
+
+        verifyNoInteractions(repository, internalClient, storageService);
+    }
+
+    @Test
+    void uploadModelAllowsExact20MbBoundaryWithout004() throws Exception {
+        properties.setCustomModelEnabled(true);
+        byte[] bytes = "<network/>".getBytes(StandardCharsets.UTF_8);
+        String sha = CoreSharedStorageService.sha256Hex(bytes);
+        MultipartFile file = mock(MultipartFile.class);
+        when(file.getOriginalFilename()).thenReturn("max.xiidm");
+        when(file.getSize()).thenReturn(20971520L);
+        when(file.getBytes()).thenReturn(bytes);
+        when(storageService.writeModel(eq(TENANT_ID), any(UUID.class), eq("XIIDM"), any(byte[].class)))
+                .thenAnswer(invocation -> new StoredModel(
+                        CoreSharedStorageService.modelObjectKey(TENANT_ID, invocation.getArgument(1), "XIIDM"),
+                        sha, bytes.length));
+        when(internalClient.validateModel(eq("XIIDM"), anyString(), eq(sha)))
+                .thenReturn(new ModelValidationResponse(1, 0, 0, elementSummary()));
+
+        GridModelResponse response = service.uploadModel(securityUser(), file, null);
+
+        assertThat(response.sourceType()).isEqualTo(ModelSourceType.UPLOAD);
+        assertThat(response.sha256()).isEqualTo(sha);
+    }
+
+    @Test
+    void uploadModelDeletesStoredObjectAndSkipsDbWhenValidationFails() {
+        properties.setCustomModelEnabled(true);
+        byte[] bytes = "<network/>".getBytes(StandardCharsets.UTF_8);
+        String sha = CoreSharedStorageService.sha256Hex(bytes);
+        when(storageService.writeModel(eq(TENANT_ID), any(UUID.class), eq("XIIDM"), any(byte[].class)))
+                .thenAnswer(invocation -> new StoredModel(
+                        CoreSharedStorageService.modelObjectKey(TENANT_ID, invocation.getArgument(1), "XIIDM"),
+                        sha, bytes.length));
+        when(internalClient.validateModel(eq("XIIDM"), anyString(), eq(sha)))
+                .thenThrow(CoreSimulationException.invalidModelFile("Malformed topology", null));
+        MockMultipartFile file = new MockMultipartFile("file", "broken.xiidm", "application/xml", bytes);
+
+        assertCoreException(() -> service.uploadModel(securityUser(), file, null),
+                400, SimulationErrorCode.INVALID_MODEL_FILE);
+
+        verify(storageService).deleteObject(
+                org.mockito.ArgumentMatchers.argThat(key -> key.startsWith("simulation/models/" + TENANT_ID + "/")
+                        && key.endsWith("/model.xiidm")));
+        verify(repository, never()).insertModel(any());
+        verify(internalClient, never()).cacheElementSummary(any(), anyString(), any());
+    }
+
+    @Test
+    void uploadModelCleansUpWhenSimulationServiceIsUnavailable() {
+        properties.setCustomModelEnabled(true);
+        byte[] bytes = "<network/>".getBytes(StandardCharsets.UTF_8);
+        String sha = CoreSharedStorageService.sha256Hex(bytes);
+        when(storageService.writeModel(eq(TENANT_ID), any(UUID.class), eq("XIIDM"), any(byte[].class)))
+                .thenAnswer(invocation -> new StoredModel(
+                        CoreSharedStorageService.modelObjectKey(TENANT_ID, invocation.getArgument(1), "XIIDM"),
+                        sha, bytes.length));
+        when(internalClient.validateModel(eq("XIIDM"), anyString(), eq(sha)))
+                .thenThrow(CoreSimulationException.serviceUnavailable());
+        MockMultipartFile file = new MockMultipartFile("file", "grid.xiidm", "application/xml", bytes);
+
+        assertCoreException(() -> service.uploadModel(securityUser(), file, null),
+                503, SimulationErrorCode.SERVICE_UNAVAILABLE);
+
+        verify(storageService).deleteObject(anyString());
+        verify(repository, never()).insertModel(any());
+    }
+
+    // --- five Sprint 1 501 stubs with zero DB side effects ---
 
     @Test
     void cancelTaskStubReturns501WithoutSideEffects() {
@@ -662,6 +910,139 @@ class SimulationOrchestrationServiceTest {
         verify(repository, never()).updateStatusMonotonic(any());
         verify(repository, never()).insertModel(any());
         verify(repository, never()).softDeleteModel(any(), any());
+    }
+
+    // --- UPLOAD model submission & adjustments semantic validation ---
+
+    @Test
+    void submitTaskPassesUploadModelMetadataToSimulationRequest() {
+        properties.getKafka().setEnabled(true);
+        ModelRow uploadModel = uploadModelRow(ModelFormat.MATPOWER);
+        when(repository.countActiveTasks(TENANT_ID)).thenReturn(0L);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(uploadModel));
+        when(kafkaBridge.publishTaskRequest(any())).thenReturn(true);
+
+        SimulationTaskResponse response = service.submitTask(TENANT_ID, USER_ID, validBody(), "trace-upload");
+
+        assertThat(response.modelSourceType()).isEqualTo(ModelSourceType.UPLOAD);
+        assertThat(response.modelFormat()).isEqualTo(ModelFormat.MATPOWER);
+        assertThat(response.modelSha256()).isEqualTo(MODEL_SHA256);
+
+        ArgumentCaptor<SimTaskRequestMessage> requestCaptor = ArgumentCaptor.forClass(SimTaskRequestMessage.class);
+        verify(kafkaBridge).publishTaskRequest(requestCaptor.capture());
+        SimTaskRequestMessage request = requestCaptor.getValue();
+        assertThat(request.model().sourceType()).isEqualTo(ModelSourceType.UPLOAD);
+        assertThat(request.model().format()).isEqualTo(ModelFormat.MATPOWER);
+        assertThat(request.model().builtInCase()).isNull();
+        assertThat(request.model().objectKey()).isEqualTo(uploadModel.objectKey());
+        assertThat(request.model().sha256()).isEqualTo(MODEL_SHA256);
+        assertThat(request.model().sizeBytes()).isEqualTo(4096L);
+    }
+
+    @Test
+    void submitTaskValidatesAdjustmentsAgainstModelElementSummary() {
+        properties.setAdjustmentsEnabled(true);
+        ModelRow builtIn = modelRow(TENANT_ID, false);
+        ElementSummary summary = elementSummary();
+        when(repository.countActiveTasks(TENANT_ID)).thenReturn(0L);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(builtIn));
+        when(internalClient.cachedElementSummary(MODEL_ID, MODEL_SHA256)).thenReturn(null);
+        when(internalClient.validateModel("XIIDM", builtIn.objectKey(), MODEL_SHA256))
+                .thenReturn(new ModelValidationResponse(14, 20, 5, summary));
+        when(kafkaBridge.publishTaskRequest(any())).thenReturn(true);
+        ObjectNode body = validBody();
+        ArrayNode adjustments = ((ObjectNode) body.get("parameters")).putArray("adjustments");
+        adjustments.addObject().put("elementType", "LOAD").put("elementId", "LOAD-1")
+                .put("targetPMw", 12.5).putNull("targetQMvar");
+        adjustments.addObject().put("elementType", "GENERATOR").put("elementId", "GEN-1")
+                .put("targetPMw", -5.0).put("targetQMvar", 2.0);
+
+        SimulationTaskResponse response = service.submitTask(TENANT_ID, USER_ID, body, "trace-adj");
+
+        assertThat(response.status()).isEqualTo(SimulationTaskStatus.PENDING);
+        verify(internalClient).cacheElementSummary(MODEL_ID, MODEL_SHA256, summary);
+        verify(internalClient).assertHealthy();
+        ArgumentCaptor<SimTaskRequestMessage> requestCaptor = ArgumentCaptor.forClass(SimTaskRequestMessage.class);
+        verify(kafkaBridge).publishTaskRequest(requestCaptor.capture());
+        JsonNode requestAdjustments = requestCaptor.getValue().parameters().get("adjustments");
+        assertThat(requestAdjustments).hasSize(2);
+        assertThat(requestAdjustments.get(0).get("elementId").asText()).isEqualTo("LOAD-1");
+        assertThat(requestAdjustments.get(0).get("targetQMvar").isNull()).isTrue();
+        assertThat(requestAdjustments.get(1).get("elementId").asText()).isEqualTo("GEN-1");
+        assertThat(requestAdjustments.get(1).get("elementType").asText()).isEqualTo("GENERATOR");
+    }
+
+    @Test
+    void submitTaskUsesCachedElementSummaryWhenAvailable() {
+        properties.setAdjustmentsEnabled(true);
+        ModelRow builtIn = modelRow(TENANT_ID, false);
+        when(repository.countActiveTasks(TENANT_ID)).thenReturn(0L);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(builtIn));
+        when(internalClient.cachedElementSummary(MODEL_ID, MODEL_SHA256)).thenReturn(elementSummary());
+        when(kafkaBridge.publishTaskRequest(any())).thenReturn(true);
+        ObjectNode body = validBody();
+        ((ObjectNode) body.get("parameters")).putArray("adjustments").addObject()
+                .put("elementType", "LOAD").put("elementId", "LOAD-2").put("targetPMw", 3.0);
+
+        SimulationTaskResponse response = service.submitTask(TENANT_ID, USER_ID, body, "trace-cached");
+
+        assertThat(response.status()).isEqualTo(SimulationTaskStatus.PENDING);
+        verify(internalClient, never()).validateModel(anyString(), any(), anyString());
+        verify(internalClient).assertHealthy();
+    }
+
+    @Test
+    void submitTaskRejectsMissingOrMismatchedAdjustmentElementWithFieldDetails() {
+        properties.setAdjustmentsEnabled(true);
+        ModelRow builtIn = modelRow(TENANT_ID, false);
+        when(repository.countActiveTasks(TENANT_ID)).thenReturn(0L);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(builtIn));
+        when(internalClient.cachedElementSummary(MODEL_ID, MODEL_SHA256)).thenReturn(elementSummary());
+
+        ObjectNode missing = validBody();
+        ((ObjectNode) missing.get("parameters")).putArray("adjustments").addObject()
+                .put("elementType", "LOAD").put("elementId", "MISSING-LOAD").put("targetPMw", 1.0);
+        assertThatThrownBy(() -> service.submitTask(TENANT_ID, USER_ID, missing, "trace-missing"))
+                .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                    assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.INVALID_ARGUMENT);
+                    assertThat(e.getHttpStatus()).isEqualTo(400);
+                    assertThat(e.getDetails())
+                            .containsEntry("field", "parameters.adjustments[0].elementId");
+                });
+
+        ObjectNode mismatched = validBody();
+        ((ObjectNode) mismatched.get("parameters")).putArray("adjustments").addObject()
+                .put("elementType", "GENERATOR").put("elementId", "LOAD-1").put("targetPMw", 1.0);
+        assertThatThrownBy(() -> service.submitTask(TENANT_ID, USER_ID, mismatched, "trace-mismatch"))
+                .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                    assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.INVALID_ARGUMENT);
+                    assertThat(e.getHttpStatus()).isEqualTo(400);
+                    assertThat(e.getDetails())
+                            .containsEntry("field", "parameters.adjustments[0].elementId");
+                });
+
+        verify(internalClient, never()).assertHealthy();
+        verify(repository, never()).insertTaskWithOutbox(any(), any());
+    }
+
+    @Test
+    void submitTaskTreatsEmptyAdjustmentsAsNoAdjustments() {
+        properties.setAdjustmentsEnabled(true);
+        ModelRow builtIn = modelRow(TENANT_ID, false);
+        when(repository.countActiveTasks(TENANT_ID)).thenReturn(0L);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(builtIn));
+        when(kafkaBridge.publishTaskRequest(any())).thenReturn(true);
+        ObjectNode body = validBody();
+        ((ObjectNode) body.get("parameters")).putArray("adjustments");
+
+        SimulationTaskResponse response = service.submitTask(TENANT_ID, USER_ID, body, "trace-empty-adj");
+
+        assertThat(response.status()).isEqualTo(SimulationTaskStatus.PENDING);
+        verify(internalClient, never()).cachedElementSummary(any(), anyString());
+        verify(internalClient, never()).validateModel(anyString(), any(), anyString());
+        ArgumentCaptor<SimTaskRequestMessage> requestCaptor = ArgumentCaptor.forClass(SimTaskRequestMessage.class);
+        verify(kafkaBridge).publishTaskRequest(requestCaptor.capture());
+        assertThat(requestCaptor.getValue().parameters().has("adjustments")).isFalse();
     }
 
     // --- task reads & result lookup ---

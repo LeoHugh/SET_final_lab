@@ -3,6 +3,7 @@
 package com.sconnect.server.simulation.service;
 
 import com.sconnect.server.simulation.config.CoreSimulationProperties;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationErrorCode;
 import com.sconnect.server.simulation.model.CoreSimulationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -16,6 +17,8 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -51,10 +54,25 @@ public class CoreSharedStorageService {
     }
 
     public static String modelObjectKey(UUID tenantId, UUID modelId) {
+        return modelObjectKey(tenantId, modelId, "XIIDM");
+    }
+
+    public static String modelObjectKey(UUID tenantId, UUID modelId, String format) {
         if (tenantId == null || modelId == null) {
             throw CoreSimulationException.badRequest("tenantId and modelId are required", "modelId", null, "UUID");
         }
-        return "simulation/models/" + tenantId + "/" + modelId + "/model.xiidm";
+        return "simulation/models/" + tenantId + "/" + modelId + "/model." + extensionForFormat(format);
+    }
+
+    private static String extensionForFormat(String format) {
+        String normalized = format == null ? "" : format.trim().toUpperCase(Locale.ROOT);
+        return switch (normalized) {
+            case "XIIDM" -> "xiidm";
+            case "IEEE_CDF", "CDF" -> "cdf";
+            case "MATPOWER", "M" -> "m";
+            default -> throw new CoreSimulationException(SimulationErrorCode.UNSUPPORTED_MODEL_FORMAT,
+                    "Unsupported model format", Map.of("field", "format"));
+        };
     }
 
     public static String resultObjectKey(String taskId) {
@@ -90,12 +108,25 @@ public class CoreSharedStorageService {
     }
 
     public StoredModel writeModel(UUID tenantId, UUID modelId, byte[] content) {
-        if (content == null) {
+        return writeModel(tenantId, modelId, "XIIDM", content);
+    }
+
+    public StoredModel writeModel(UUID tenantId, UUID modelId, String format, byte[] bytes) {
+        if (bytes == null) {
             throw CoreSimulationException.invalidModelFile("Model content is missing", modelId);
         }
-        String objectKey = modelObjectKey(tenantId, modelId);
-        write(objectKey, content);
-        return new StoredModel(objectKey, sha256Hex(content), content.length);
+        String objectKey = modelObjectKey(tenantId, modelId, format);
+        write(objectKey, bytes);
+        return new StoredModel(objectKey, sha256Hex(bytes), bytes.length);
+    }
+
+    public void deleteObject(String objectKey) {
+        Path target = resolve(objectKey);
+        try {
+            Files.deleteIfExists(target);
+        } catch (IOException e) {
+            throw CoreSimulationException.internalError("Failed to delete simulation object " + objectKey);
+        }
     }
 
     public void write(String objectKey, byte[] content) {

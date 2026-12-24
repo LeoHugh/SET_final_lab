@@ -800,6 +800,361 @@
         "first_seen": 1798066885.885866,
         "last_seen": 1798066936.4789476
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T23:47:41Z",
+      "role": "dev",
+      "label": "stage3-slice1-dev",
+      "branch": "feature/pbi-07-08-upload-adjustments",
+      "changed_files": [],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-871114516004fe9152788dedc42275ec84d569b6960b810a5164544ac4620f47",
+        "model": "deepseek-flash",
+        "api_call_count": 28,
+        "input_tokens": 181741,
+        "output_tokens": 25073,
+        "cache_read_tokens": 4132864,
+        "reasoning_tokens": 19614,
+        "estimated_cost_usd": 0.05470354200000001,
+        "cost_status": "estimated",
+        "first_seen": 1798069140.7834272,
+        "last_seen": 1798069639.6426563
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-23T23:58:01Z",
+      "role": "dev",
+      "label": "stage3-slice1a-sim",
+      "branch": "feature/pbi-07-08-upload-adjustments",
+      "changed_files": [
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/model/SimulationContracts.java",
+        "reports/sprint2/metrics.json"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-7be81df202bfcab4afb37e6621253e31036e297218970614859358afba5fe8cd",
+        "model": "deepseek-flash",
+        "api_call_count": 28,
+        "input_tokens": 105790,
+        "output_tokens": 51888,
+        "cache_read_tokens": 2470784,
+        "reasoning_tokens": 42814,
+        "estimated_cost_usd": 0.05441365199999998,
+        "cost_status": "estimated",
+        "first_seen": 1798069746.541109,
+        "last_seen": 1798070259.3997486
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T00:09:09Z",
+      "role": "dev",
+      "label": "stage3-slice1b-core",
+      "branch": "feature/pbi-07-08-upload-adjustments",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/model/CoreSimulationContracts.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/model/CoreSimulationException.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/CoreSharedStorageService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationInternalClient.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationOrchestrationService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationParameterValidator.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationController.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationExceptionHandler.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationControllerTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationOrchestrationServiceTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationParameterValidatorTest.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/model/SimulationContracts.java",
+        "reports/sprint2/metrics.json",
+        "reports/sprint2/build-logs/slice1-sim-jacoco.csv"
+      ],
+      "boundary_ok": false,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-d9072de1b275d3bd4381b0b3fe2654e3621219b721dbdb607462033ab8a01463",
+        "model": "deepseek-flash",
+        "api_call_count": 28,
+        "input_tokens": 186913,
+        "output_tokens": 57965,
+        "cache_read_tokens": 4757376,
+        "reasoning_tokens": 30475,
+        "estimated_cost_usd": 0.077088078,
+        "cost_status": "estimated",
+        "first_seen": 1798070363.535961,
+        "last_seen": 1798070926.0750895
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T00:21:20Z",
+      "role": "dev",
+      "label": "stage3-slice1-done",
+      "branch": "feature/pbi-07-08-upload-adjustments",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/model/CoreSimulationContracts.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/model/CoreSimulationException.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/CoreSharedStorageService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationInternalClient.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationOrchestrationService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationParameterValidator.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationController.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationExceptionHandler.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationControllerTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationOrchestrationServiceTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationParameterValidatorTest.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/model/SimulationContracts.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/PowSyBlLoadFlowSolver.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/web/InternalSimulationController.java",
+        "reports/sprint2/metrics.json",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/MatpowerMFileParser.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/ModelValidationService.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/NetworkModelLoader.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-7c065f3b6429a93ba7334fbd2605959635d6164e1792944b66310671443ccbfe",
+        "model": "deepseek-flash",
+        "api_call_count": 28,
+        "input_tokens": 96174,
+        "output_tokens": 38674,
+        "cache_read_tokens": 2108544,
+        "reasoning_tokens": 23925,
+        "estimated_cost_usd": 0.043956132,
+        "cost_status": "estimated",
+        "first_seen": 1798071212.993207,
+        "last_seen": 1798071654.1048648
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T00:27:30Z",
+      "role": "dev",
+      "label": "stage3-slice1-complete",
+      "branch": "feature/pbi-07-08-upload-adjustments",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/model/CoreSimulationContracts.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/model/CoreSimulationException.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/CoreSharedStorageService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationInternalClient.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationOrchestrationService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationParameterValidator.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationController.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationExceptionHandler.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationControllerTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationOrchestrationServiceTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationParameterValidatorTest.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/model/SimulationContracts.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/PowSyBlLoadFlowSolver.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/SimTaskOrchestrator.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/web/InternalSimulationController.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/PowSyBlLoadFlowSolverTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskOrchestratorTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/web/InternalSimulationControllerTest.java",
+        "reports/sprint2/metrics.json",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/MatpowerMFileParser.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/ModelValidationService.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/NetworkModelLoader.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/SimulationContextStartupTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/MatpowerMFileParserTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/ModelValidationServiceTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/NetworkModelLoaderTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-c6f22e4b318d5e9ebf4a60e44e5fdbaed51a3ab46a26bd19892fa5d51907773c",
+        "model": "deepseek-flash",
+        "api_call_count": 28,
+        "input_tokens": 124834,
+        "output_tokens": 43161,
+        "cache_read_tokens": 3052928,
+        "reasoning_tokens": 19860,
+        "estimated_cost_usd": 0.053780483999999996,
+        "cost_status": "estimated",
+        "first_seen": 1798071749.0616715,
+        "last_seen": 1798072017.5523593
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T00:30:37Z",
+      "role": "dev",
+      "label": "stage3-slice1-fix",
+      "branch": "feature/pbi-07-08-upload-adjustments",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/model/CoreSimulationContracts.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/model/CoreSimulationException.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/CoreSharedStorageService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationInternalClient.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationOrchestrationService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationParameterValidator.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationController.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationExceptionHandler.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationControllerTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationOrchestrationServiceTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationParameterValidatorTest.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/model/SimulationContracts.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/PowSyBlLoadFlowSolver.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/SimTaskOrchestrator.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/web/InternalSimulationController.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/PowSyBlLoadFlowSolverTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskOrchestratorTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/web/InternalSimulationControllerTest.java",
+        "reports/sprint2/metrics.json",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/MatpowerMFileParser.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/ModelValidationService.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/NetworkModelLoader.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/SimulationContextStartupTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/MatpowerMFileParserTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/ModelValidationServiceTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/NetworkModelLoaderTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-54a2acad3c7ed104358a54c103607dcef5d124a642844377feed0b5e2e98b281",
+        "model": "deepseek-flash",
+        "api_call_count": 7,
+        "input_tokens": 19146,
+        "output_tokens": 6299,
+        "cache_read_tokens": 163456,
+        "reasoning_tokens": 2857,
+        "estimated_cost_usd": 0.0071416679999999995,
+        "cost_status": "estimated",
+        "first_seen": 1798072161.7695436,
+        "last_seen": 1798072222.2540793
+      }
     }
   ]
 }
