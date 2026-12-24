@@ -1,0 +1,42 @@
+{
+  "fixture": "simulation-flags.sprint3.v1",
+  "sprint": "Sprint 3 / 4.4.4",
+  "sourceOfTruth": "docs/02-requirements/contracts/simulation-flags.defaults.env",
+  "note": "§3.1 11 项冻结开关终值：1 项翻转 SC_SIM_RATE_LIMIT_ENABLED=false->true，10 项保持；scope=per-replica 的三项并发参数。",
+  "flags": {
+    "SC_SIM_CUSTOM_MODEL_ENABLED": "true",
+    "SC_SIM_ADJUSTMENTS_ENABLED": "true",
+    "SC_SIM_N1_ENABLED": "true",
+    "SC_SIM_DIAGRAM_ENABLED": "true",
+    "SC_SIM_CANCEL_ENABLED": "true",
+    "SC_SIM_TIMEOUT_ENABLED": "true",
+    "SC_SIM_ALERT_STUB": "false",
+    "SC_SIM_RATE_LIMIT_ENABLED": "true",
+    "SC_SIM_MAX_CONCURRENT": "2",
+    "SC_SIM_QUEUE_CAPACITY": "10",
+    "SC_SIM_TASK_TIMEOUT_SECONDS": "60"
+  },
+  "featuresExpected": {
+    "customModelUpload": true,
+    "loadFlow": true,
+    "n1SecurityAnalysis": true,
+    "diagram": true,
+    "cancel": true
+  },
+  "engineInfoExpected": {
+    "serviceVersion": "4.4.4",
+    "powsyblVersion": "7.5.0",
+    "solverName": "open-loadflow",
+    "solverVersion": "3.0.2",
+    "jvmVersion": "25",
+    "supportedTaskTypes": [
+      "LOAD_FLOW",
+      "N1_SECURITY_ANALYSIS"
+    ],
+    "supportedFormats": [
+      "XIIDM",
+      "IEEE_CDF",
+      "MATPOWER"
+    ]
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "fixture": "xss-payloads.v1",
+  "sprint": "Sprint 3 / 4.4.4",
+  "sentinel": "__SIMINT_XSS_SENTINEL__",
+  "note": "AC-17-2：4 类 XSS payload 注入模型名、任务名、contingencyId、运维面板展示字段（副本名/错误消息）；服务端存储保持输入原值，渲染后 DOM script=0、事件属性=0、哨兵未置位。",
+  "classes": [
+    {
+      "id": "script_tag",
+      "label": "script 标签",
+      "payload": "<script>window.__SIMINT_XSS_SENTINEL__=1</script>"
+    },
+    {
+      "id": "img_onerror",
+      "label": "img onerror",
+      "payload": "<img src=x onerror=\"window.__SIMINT_XSS_SENTINEL__=1\">"
+    },
+    {
+      "id": "javascript_url",
+      "label": "javascript: 协议",
+      "payload": "javascript:window.__SIMINT_XSS_SENTINEL__=1"
+    },
+    {
+      "id": "svg_onload",
+      "label": "svg onload 属性逃逸",
+      "payload": "\"><svg onload=window.__SIMINT_XSS_SENTINEL__=1>"
+    }
+  ],
+  "surfaces": [
+    "model.name",
+    "task.name",
+    "contingencyId",
+    "ops.panel.replicaName",
+    "ops.panel.errorMessage"
+  ],
+  "expected": {
+    "domScriptNodes": 0,
+    "domEventAttributes": 0,
+    "sentinelSet": false,
+    "consoleScriptErrors": 0,
+    "storedValueUnchanged": true
+  }
+}
