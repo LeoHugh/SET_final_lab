@@ -18,6 +18,7 @@ import com.sconnect.server.simulation.model.CoreSimulationContracts.AdjustmentEl
 import com.sconnect.server.simulation.model.CoreSimulationContracts.BuiltInCase;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.BuiltInCaseDescriptor;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.CancelResponse;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.ContingencyElementType;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.DiagramReference;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.DiagramType;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.ElementSummary;
@@ -37,6 +38,7 @@ import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationTa
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationTaskResponse;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationTaskStatus;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationTaskStatusView;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationTaskType;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.TaskResultReference;
 import com.sconnect.server.simulation.model.CoreSimulationException;
 import org.slf4j.Logger;
@@ -47,10 +49,12 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -375,6 +379,7 @@ public class SimulationOrchestrationService {
         // P4: feature gates (501) followed by strict field validation (400/422)
         SimulationParameterValidator.ValidatedTaskRequest validated = validator.validate(body);
         validateAdjustmentsAgainstModel(model, validated.parameters());
+        validateContingenciesAgainstModel(model, validated.taskType(), validated.parameters());
         // P5: engine health check
         internalClient.assertHealthy();
         // P6: persist task + outbox, then publish sim.task.req
@@ -425,19 +430,7 @@ public class SimulationOrchestrationService {
         if (!properties.isAdjustmentsEnabled()) {
             throw CoreSimulationException.featureNotAvailable("adjustments");
         }
-        ElementSummary summary = internalClient.cachedElementSummary(model.id(), model.sha256());
-        if (summary == null) {
-            ModelFormat format = model.format() == null ? ModelFormat.XIIDM : model.format();
-            ModelValidationResponse validation = internalClient.validateModel(format.name(), model.objectKey(),
-                    model.sha256());
-            summary = validation == null ? null : validation.elementSummary();
-            if (summary != null) {
-                internalClient.cacheElementSummary(model.id(), model.sha256(), summary);
-            }
-        }
-        if (summary == null) {
-            summary = new ElementSummary(List.of(), List.of(), List.of(), List.of());
-        }
+        ElementSummary summary = resolveElementSummary(model);
         for (int i = 0; i < adjustments.size(); i++) {
             JsonNode item = adjustments.get(i);
             String elementTypeText = item == null ? null : item.path("elementType").asText(null);
@@ -456,6 +449,73 @@ public class SimulationOrchestrationService {
                         "existing " + elementType.name() + " element id");
             }
         }
+    }
+
+    /**
+     * N-1 semantic validation (PBI-09, SIM-400-005) against the target model's {@link ElementSummary}.
+     * {@code BRANCH} covers both AC branches and two-winding transformers (both are {@code Branch} in
+     * IIDM); {@code TRANSFORMER} only matches {@code transformerIds}. The element summary is resolved
+     * once per request and shared across the contingency loop.
+     */
+    private void validateContingenciesAgainstModel(ModelRow model,
+                                                   SimulationTaskType taskType,
+                                                   JsonNode parameters) {
+        if (taskType != SimulationTaskType.N1_SECURITY_ANALYSIS || parameters == null) {
+            return;
+        }
+        JsonNode contingencies = parameters.get("contingencies");
+        if (contingencies == null || contingencies.isNull() || !contingencies.isArray() || contingencies.isEmpty()) {
+            return;
+        }
+        ElementSummary summary = resolveElementSummary(model);
+        Set<String> branchIds = new HashSet<>(summary.branchIds());
+        Set<String> transformerIds = new HashSet<>(summary.transformerIds());
+        for (int i = 0; i < contingencies.size(); i++) {
+            JsonNode item = contingencies.get(i);
+            String contingencyId = item == null ? null : item.path("contingencyId").asText(null);
+            String elementId = item == null ? null : item.path("elementId").asText(null);
+            String elementTypeText = item == null ? null : item.path("elementType").asText(null);
+            ContingencyElementType elementType;
+            try {
+                elementType = ContingencyElementType.valueOf(elementTypeText);
+            } catch (RuntimeException e) {
+                throw CoreSimulationException.invalidContingencySet(
+                        "contingency elementType is invalid",
+                        "parameters.contingencies[" + i + "].elementType", elementTypeText,
+                        "BRANCH or TRANSFORMER", i, contingencyId);
+            }
+            boolean exists = switch (elementType) {
+                case BRANCH -> elementId != null
+                        && (branchIds.contains(elementId) || transformerIds.contains(elementId));
+                case TRANSFORMER -> elementId != null && transformerIds.contains(elementId);
+            };
+            if (!exists) {
+                String expected = elementType == ContingencyElementType.TRANSFORMER
+                        ? "existing transformer element id"
+                        : "existing branch or transformer element id";
+                throw CoreSimulationException.invalidContingencySet(
+                        "contingency element does not exist in the target model or has a mismatched elementType",
+                        "parameters.contingencies[" + i + "].elementId", elementId, expected,
+                        i, contingencyId);
+            }
+        }
+    }
+
+    private ElementSummary resolveElementSummary(ModelRow model) {
+        ElementSummary summary = internalClient.cachedElementSummary(model.id(), model.sha256());
+        if (summary == null) {
+            ModelFormat format = model.format() == null ? ModelFormat.XIIDM : model.format();
+            ModelValidationResponse validation = internalClient.validateModel(format.name(), model.objectKey(),
+                    model.sha256());
+            summary = validation == null ? null : validation.elementSummary();
+            if (summary != null) {
+                internalClient.cacheElementSummary(model.id(), model.sha256(), summary);
+            }
+        }
+        if (summary == null) {
+            summary = new ElementSummary(List.of(), List.of(), List.of(), List.of());
+        }
+        return summary;
     }
 
     public SimulationTaskPageResponse listTasks(UUID tenantId, int page, int size, String status, UUID modelId) {

@@ -40,6 +40,14 @@ public final class SimulationContracts {
         CRITICAL, MAJOR, MINOR, WARNING, INDETERMINATE
     }
 
+    public enum ContingencyElementType {
+        BRANCH, TRANSFORMER
+    }
+
+    public enum ContingencyResultStatus {
+        CONVERGED, NON_CONVERGED, ISLANDED, SKIPPED
+    }
+
     // --- REST DTOs ---
 
     public record BuiltInCaseDescriptor(
@@ -198,6 +206,51 @@ public final class SimulationContracts {
             String sha256) {
     }
 
+    // --- N-1 security analysis DTOs (contract §8.3, PBI-09) ---
+
+    public record SecurityAnalysisBaseCase(
+            boolean converged,
+            int iterationCount) {
+    }
+
+    public record ContingencyOutcome(
+            String contingencyId,
+            String elementType,
+            String elementId,
+            ContingencyResultStatus status,
+            Integer iterationCount,
+            int violationCount,
+            List<String> violationIds,
+            Double maxLoadingPercent,
+            Double minVoltagePu) {
+
+        public ContingencyOutcome {
+            violationIds = violationIds == null ? List.of() : List.copyOf(violationIds);
+        }
+    }
+
+    public record SecurityAnalysisSummary(
+            int contingencyCount,
+            int convergedCount,
+            int nonConvergedCount,
+            int islandedCount,
+            int skippedCount,
+            int violationCount,
+            Double maxLoadingPercent,
+            Double minVoltagePu) {
+    }
+
+    public record SecurityAnalysisResult(
+            LoadFlowMode mode,
+            SecurityAnalysisBaseCase baseCase,
+            SecurityAnalysisSummary summary,
+            List<ContingencyOutcome> contingencies) {
+
+        public SecurityAnalysisResult {
+            contingencies = contingencies == null ? List.of() : List.copyOf(contingencies);
+        }
+    }
+
     public record SimulationResult(
             String schemaVersion,
             String taskId,
@@ -207,9 +260,26 @@ public final class SimulationContracts {
             String generatedAt,
             EngineMetadata engine,
             LoadFlowResultDto loadFlow,
-            Object securityAnalysis,
+            SecurityAnalysisResult securityAnalysis,
             List<ViolationDto> violations,
             DiagramReference diagram) {
+
+        /**
+         * Sprint 1 compatible constructor: LOAD_FLOW results carry {@code securityAnalysis = null}.
+         */
+        public SimulationResult(String schemaVersion,
+                                String taskId,
+                                SimulationTaskType taskType,
+                                String modelId,
+                                String modelSha256,
+                                String generatedAt,
+                                EngineMetadata engine,
+                                LoadFlowResultDto loadFlow,
+                                List<ViolationDto> violations,
+                                DiagramReference diagram) {
+            this(schemaVersion, taskId, taskType, modelId, modelSha256, generatedAt, engine,
+                    loadFlow, null, violations, diagram);
+        }
     }
 
     // --- Kafka message DTOs ---
@@ -243,6 +313,13 @@ public final class SimulationContracts {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ContingencySpec(
+            String contingencyId,
+            String elementType,
+            String elementId) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record LoadFlowRequestParameters(
             String mode,
             Double tolerance,
@@ -253,14 +330,16 @@ public final class SimulationContracts {
             Double branchLoadingLimitPercent,
             Boolean generateDiagram,
             String diagramType,
-            List<ElementAdjustment> adjustments) {
+            List<ElementAdjustment> adjustments,
+            List<ContingencySpec> contingencies) {
 
         public LoadFlowRequestParameters {
             adjustments = normalizeAdjustments(adjustments);
+            contingencies = normalizeContingencies(contingencies);
         }
 
         /**
-         * Sprint 1 compatible constructor without adjustments.
+         * Sprint 1 compatible constructor without adjustments or contingencies.
          */
         public LoadFlowRequestParameters(String mode,
                                          Double tolerance,
@@ -272,7 +351,24 @@ public final class SimulationContracts {
                                          Boolean generateDiagram,
                                          String diagramType) {
             this(mode, tolerance, maxIterations, loadScale, slackBusId, voltageLimits,
-                    branchLoadingLimitPercent, generateDiagram, diagramType, List.of());
+                    branchLoadingLimitPercent, generateDiagram, diagramType, List.of(), List.of());
+        }
+
+        /**
+         * Sprint 2 Slice 1 compatible constructor without contingencies.
+         */
+        public LoadFlowRequestParameters(String mode,
+                                         Double tolerance,
+                                         Integer maxIterations,
+                                         Double loadScale,
+                                         String slackBusId,
+                                         VoltageLimitsDto voltageLimits,
+                                         Double branchLoadingLimitPercent,
+                                         Boolean generateDiagram,
+                                         String diagramType,
+                                         List<ElementAdjustment> adjustments) {
+            this(mode, tolerance, maxIterations, loadScale, slackBusId, voltageLimits,
+                    branchLoadingLimitPercent, generateDiagram, diagramType, adjustments, List.of());
         }
     }
 
@@ -343,14 +439,16 @@ public final class SimulationContracts {
             double branchLoadingLimitPercent,
             boolean generateDiagram,
             String diagramType,
-            List<ElementAdjustment> adjustments) {
+            List<ElementAdjustment> adjustments,
+            List<ContingencySpec> contingencies) {
 
         public NormalizedLoadFlowParameters {
             adjustments = normalizeAdjustments(adjustments);
+            contingencies = normalizeContingencies(contingencies);
         }
 
         /**
-         * Sprint 1 compatible constructor without adjustments.
+         * Sprint 1 compatible constructor without adjustments or contingencies.
          */
         public NormalizedLoadFlowParameters(LoadFlowMode mode,
                                             double tolerance,
@@ -363,7 +461,25 @@ public final class SimulationContracts {
                                             boolean generateDiagram,
                                             String diagramType) {
             this(mode, tolerance, maxIterations, loadScale, slackBusId, minPu, maxPu,
-                    branchLoadingLimitPercent, generateDiagram, diagramType, List.of());
+                    branchLoadingLimitPercent, generateDiagram, diagramType, List.of(), List.of());
+        }
+
+        /**
+         * Sprint 2 Slice 1 compatible constructor without contingencies.
+         */
+        public NormalizedLoadFlowParameters(LoadFlowMode mode,
+                                            double tolerance,
+                                            int maxIterations,
+                                            double loadScale,
+                                            String slackBusId,
+                                            double minPu,
+                                            double maxPu,
+                                            double branchLoadingLimitPercent,
+                                            boolean generateDiagram,
+                                            String diagramType,
+                                            List<ElementAdjustment> adjustments) {
+            this(mode, tolerance, maxIterations, loadScale, slackBusId, minPu, maxPu,
+                    branchLoadingLimitPercent, generateDiagram, diagramType, adjustments, List.of());
         }
     }
 
@@ -372,5 +488,12 @@ public final class SimulationContracts {
             return List.of();
         }
         return Collections.unmodifiableList(new ArrayList<>(adjustments));
+    }
+
+    private static List<ContingencySpec> normalizeContingencies(List<ContingencySpec> contingencies) {
+        if (contingencies == null || contingencies.isEmpty()) {
+            return List.of();
+        }
+        return Collections.unmodifiableList(new ArrayList<>(contingencies));
     }
 }

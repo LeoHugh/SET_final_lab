@@ -1381,4 +1381,167 @@ class SimulationOrchestrationServiceTest {
         assertThat(updated.diagramNadKey()).isNull();
         assertThat(updated.summaryJson()).contains("simulation/results/new/result.json");
     }
+
+    // --- PBI-09 N-1 security analysis orchestration ---
+
+    private static TaskRow n1TaskRow(UUID tenantId, SimulationTaskStatus status) {
+        return new TaskRow(
+                TASK_ID, tenantId, MODEL_ID, MODEL_SHA256, "N-1 contingency run",
+                SimulationTaskType.N1_SECURITY_ANALYSIS, status, 50,
+                "{\"contingencies\":[]}",
+                null, null, null, null, null,
+                null, null, null, null, null,
+                "trace-n1", USER_ID, CREATED_TIME,
+                null, null, null, UPDATED_TIME,
+                ModelSourceType.BUILT_IN, ModelFormat.XIIDM);
+    }
+
+    @Test
+    void submitN1TaskSucceedsWhenEnabledAndContingenciesMatchModel() {
+        properties.setN1Enabled(true);
+        when(repository.countActiveTasks(TENANT_ID)).thenReturn(0L);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(TENANT_ID, false)));
+        when(internalClient.cachedElementSummary(MODEL_ID, MODEL_SHA256)).thenReturn(elementSummary());
+        when(kafkaBridge.publishTaskRequest(any())).thenReturn(true);
+
+        ObjectNode body = validBody();
+        body.put("taskType", "N1_SECURITY_ANALYSIS");
+        ArrayNode contingencies = ((ObjectNode) body.get("parameters")).putArray("contingencies");
+        contingencies.addObject()
+                .put("contingencyId", "C-1").put("elementId", "LINE-1").put("elementType", "BRANCH");
+        contingencies.addObject()
+                .put("contingencyId", "C-2").put("elementId", "TR-1").put("elementType", "BRANCH");
+        contingencies.addObject()
+                .put("contingencyId", "C-3").put("elementId", "TR-1").put("elementType", "TRANSFORMER");
+
+        SimulationTaskResponse response = service.submitTask(TENANT_ID, USER_ID, body, "trace-n1");
+
+        assertThat(response.status()).isEqualTo(SimulationTaskStatus.PENDING);
+        assertThat(response.taskType()).isEqualTo(SimulationTaskType.N1_SECURITY_ANALYSIS);
+        assertThat(response.progressPercent()).isEqualTo(0);
+        assertThat(response.parameters().get("contingencies")).hasSize(3);
+
+        ArgumentCaptor<SimTaskRequestMessage> requestCaptor = ArgumentCaptor.forClass(SimTaskRequestMessage.class);
+        verify(kafkaBridge).publishTaskRequest(requestCaptor.capture());
+        SimTaskRequestMessage request = requestCaptor.getValue();
+        assertThat(request.taskType()).isEqualTo(SimulationTaskType.N1_SECURITY_ANALYSIS);
+        JsonNode sentContingencies = request.parameters().get("contingencies");
+        assertThat(sentContingencies).hasSize(3);
+        assertThat(sentContingencies.get(0).get("contingencyId").asText()).isEqualTo("C-1");
+        assertThat(sentContingencies.get(0).get("elementId").asText()).isEqualTo("LINE-1");
+        assertThat(sentContingencies.get(0).get("elementType").asText()).isEqualTo("BRANCH");
+        assertThat(sentContingencies.get(1).get("elementId").asText()).isEqualTo("TR-1");
+        assertThat(sentContingencies.get(1).get("elementType").asText()).isEqualTo("BRANCH");
+        assertThat(sentContingencies.get(2).get("contingencyId").asText()).isEqualTo("C-3");
+        assertThat(sentContingencies.get(2).get("elementId").asText()).isEqualTo("TR-1");
+        assertThat(sentContingencies.get(2).get("elementType").asText()).isEqualTo("TRANSFORMER");
+
+        verify(repository).insertTaskWithOutbox(any(), any());
+        verify(repository).updateOutboxStatus(any(), eq("SENT"), eq(1));
+        verify(internalClient).assertHealthy();
+    }
+
+    @Test
+    void submitN1TaskRejectsUnknownElementOrTransformerMismatchWithoutSideEffects() {
+        properties.setN1Enabled(true);
+        when(repository.countActiveTasks(TENANT_ID)).thenReturn(0L);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(TENANT_ID, false)));
+        when(internalClient.cachedElementSummary(MODEL_ID, MODEL_SHA256)).thenReturn(elementSummary());
+
+        ObjectNode unknown = validBody();
+        unknown.put("taskType", "N1_SECURITY_ANALYSIS");
+        ((ObjectNode) unknown.get("parameters")).putArray("contingencies").addObject()
+                .put("contingencyId", "C-BAD")
+                .put("elementId", "MISSING-LINE")
+                .put("elementType", "BRANCH");
+        assertThatThrownBy(() -> service.submitTask(TENANT_ID, USER_ID, unknown, "trace-n1-bad"))
+                .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                    assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.INVALID_CONTINGENCY_SET);
+                    assertThat(e.getSimulationErrorCode().getCode()).isEqualTo("SIM-400-005");
+                    assertThat(e.getHttpStatus()).isEqualTo(400);
+                    assertThat(e.getDetails())
+                            .containsEntry("field", "parameters.contingencies[0].elementId")
+                            .containsEntry("index", 0)
+                            .containsEntry("contingencyId", "C-BAD");
+                });
+
+        ObjectNode mismatched = validBody();
+        mismatched.put("taskType", "N1_SECURITY_ANALYSIS");
+        ((ObjectNode) mismatched.get("parameters")).putArray("contingencies").addObject()
+                .put("contingencyId", "C-MISMATCH")
+                .put("elementId", "LINE-1")
+                .put("elementType", "TRANSFORMER");
+        assertThatThrownBy(() -> service.submitTask(TENANT_ID, USER_ID, mismatched, "trace-n1-mismatch"))
+                .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                    assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.INVALID_CONTINGENCY_SET);
+                    assertThat(e.getSimulationErrorCode().getCode()).isEqualTo("SIM-400-005");
+                    assertThat(e.getHttpStatus()).isEqualTo(400);
+                    assertThat(e.getDetails())
+                            .containsEntry("field", "parameters.contingencies[0].elementId")
+                            .containsEntry("index", 0)
+                            .containsEntry("contingencyId", "C-MISMATCH");
+                });
+
+        verify(repository, never()).insertTaskWithOutbox(any(), any());
+        verify(repository, never()).updateOutboxStatus(any(), anyString(), anyInt());
+        verify(internalClient, never()).assertHealthy();
+        verifyNoInteractions(kafkaBridge, wsNotifier, storageService, violationStubService);
+    }
+
+    @Test
+    void submitN1TaskReturns501WhenFeatureDisabled() {
+        when(repository.countActiveTasks(TENANT_ID)).thenReturn(0L);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(TENANT_ID, false)));
+
+        ObjectNode body = validBody();
+        body.put("taskType", "N1_SECURITY_ANALYSIS");
+        ((ObjectNode) body.get("parameters")).putArray("contingencies").addObject()
+                .put("contingencyId", "C-1")
+                .put("elementId", "LINE-1")
+                .put("elementType", "BRANCH");
+
+        assertFeatureNotAvailable(() -> service.submitTask(TENANT_ID, USER_ID, body, "trace-n1-off"), "n1Enabled");
+
+        verify(repository, never()).insertTaskWithOutbox(any(), any());
+        verify(repository, never()).updateOutboxStatus(any(), anyString(), anyInt());
+        verify(internalClient, never()).assertHealthy();
+        verifyNoInteractions(kafkaBridge, wsNotifier, storageService, violationStubService);
+    }
+
+    @Test
+    void handleN1TaskResponseAppliesContingencySummaryAndSucceeds() {
+        when(repository.findTaskById(TASK_ID))
+                .thenReturn(Optional.of(n1TaskRow(TENANT_ID, SimulationTaskStatus.RUNNING)));
+        when(repository.updateStatusMonotonic(any())).thenReturn(true);
+        String resultJson = "{\"schemaVersion\":\"1.0\",\"violations\":[]}";
+        when(storageService.readResultText(TASK_ID.toString())).thenReturn(resultJson);
+        String resultObjectKey = "simulation/results/" + TASK_ID + "/result.json";
+        TaskResultReference reference = new TaskResultReference(resultObjectKey, "result-sha-256", null,
+                new TaskResultSummary(true, 4, 272.39, 259.0, 13.39, 14, 20, 3, 5, 1));
+        SimTaskResponseMessage message = responseMessage(TENANT_ID.toString(), TASK_ID.toString(),
+                SimulationTaskStatus.SUCCEEDED, 100, reference, null);
+
+        assertThat(service.handleTaskResponse(message)).isTrue();
+
+        ArgumentCaptor<TaskRow> updateCaptor = ArgumentCaptor.forClass(TaskRow.class);
+        verify(repository).updateStatusMonotonic(updateCaptor.capture());
+        TaskRow updated = updateCaptor.getValue();
+        assertThat(updated.status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
+        assertThat(updated.taskType()).isEqualTo(SimulationTaskType.N1_SECURITY_ANALYSIS);
+        assertThat(updated.progressPercent()).isEqualTo(100);
+        assertThat(updated.resultObjectKey()).isEqualTo(resultObjectKey);
+        assertThat(updated.resultSha256()).isEqualTo("result-sha-256");
+
+        JsonNode summary = JacksonUtil.toJsonNode(updated.summaryJson());
+        assertThat(summary.get("resultObjectKey").asText()).isEqualTo(resultObjectKey);
+        assertThat(summary.get("summary").get("contingencyCount").asInt()).isEqualTo(5);
+        assertThat(summary.get("summary").get("failedContingencyCount").asInt()).isEqualTo(1);
+        assertThat(summary.get("summary").get("violationCount").asInt()).isEqualTo(3);
+
+        verify(wsNotifier).notifyStatus(TENANT_ID.toString(), TASK_ID.toString(), SimulationTaskStatus.SUCCEEDED,
+                100, Instant.ofEpochMilli(updated.updatedTime()).toString(), null, "trace-abc");
+        verify(storageService).readResultText(TASK_ID.toString());
+        verify(violationStubService).recordViolations(TENANT_ID.toString(), TASK_ID.toString(),
+                MODEL_ID.toString(), resultJson);
+    }
 }

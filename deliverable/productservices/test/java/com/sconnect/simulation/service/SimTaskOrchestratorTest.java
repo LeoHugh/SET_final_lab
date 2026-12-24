@@ -1,8 +1,12 @@
 package com.sconnect.simulation.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.powsybl.iidm.network.Branch;
+import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.serde.NetworkSerDe;
 import com.sconnect.simulation.config.SimulationProperties;
 import com.sconnect.simulation.model.SimulationContracts;
+import com.sconnect.simulation.model.SimulationContracts.ContingencySpec;
 import com.sconnect.simulation.model.SimulationContracts.EngineMetadata;
 import com.sconnect.simulation.model.SimulationContracts.LoadFlowMode;
 import com.sconnect.simulation.model.SimulationContracts.LoadFlowRequestParameters;
@@ -14,11 +18,13 @@ import com.sconnect.simulation.model.SimulationContracts.SimTaskResponseMessage;
 import com.sconnect.simulation.model.SimulationContracts.SimulationResult;
 import com.sconnect.simulation.model.SimulationContracts.SimulationTaskStatus;
 import com.sconnect.simulation.model.SimulationContracts.SimulationTaskType;
+import com.sconnect.simulation.model.SimulationContracts.TaskResultSummary;
 import com.sconnect.simulation.model.SimulationContracts.VoltageLimitsDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -30,6 +36,8 @@ import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -65,6 +73,12 @@ class SimTaskOrchestratorTest {
 
     private String storeIeee14Model() {
         byte[] bytes = cases.findCase("IEEE_14").orElseThrow().xiidmBytes();
+        storage.write(OBJECT_KEY, bytes);
+        return SharedStorageService.sha256Hex(bytes);
+    }
+
+    private String storeModel(String caseCode) {
+        byte[] bytes = cases.findCase(caseCode).orElseThrow().xiidmBytes();
         storage.write(OBJECT_KEY, bytes);
         return SharedStorageService.sha256Hex(bytes);
     }
@@ -365,5 +379,150 @@ class SimTaskOrchestratorTest {
         assertThat(terminal.error().reason()).isEqualTo("INVALID_MODEL");
         assertThat(terminal.error().retryable()).isFalse();
         assertThat(terminal.result()).isNull();
+    }
+
+    // --- PBI-09 / Slice 2A: N1_SECURITY_ANALYSIS orchestration ---
+
+    private SimTaskRequestMessage n1Request(String sha256,
+                                             long sizeBytes,
+                                             LoadFlowRequestParameters parameters) {
+        ModelRef model = new ModelRef(MODEL_ID, "BUILT_IN", "XIIDM", "IEEE_30",
+                OBJECT_KEY, sha256, sizeBytes);
+        return new SimTaskRequestMessage(
+                "1.0",
+                "aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb",
+                TASK_ID,
+                TENANT_ID,
+                "22222222-2222-4222-8222-222222222222",
+                "4bf92f3577b34da6a3ce929d0e0e4736",
+                1,
+                "2026-12-22T08:00:00Z",
+                SimulationTaskType.N1_SECURITY_ANALYSIS,
+                model,
+                parameters);
+    }
+
+    private static LoadFlowRequestParameters acContingencies(double branchLimit,
+                                                             List<ContingencySpec> contingencies) {
+        return new LoadFlowRequestParameters("AC", 1e-6, 30, 1.0, null,
+                new VoltageLimitsDto(0.9, 1.1), branchLimit, false, "SLD",
+                List.of(), contingencies);
+    }
+
+    private static List<ContingencySpec> fortyIeee30Contingencies() {
+        byte[] bytes = new BuiltInCaseService().findCase("IEEE_30").orElseThrow().xiidmBytes();
+        Network network = NetworkSerDe.read(new ByteArrayInputStream(bytes));
+        List<String> branchIds = network.getBranchStream()
+                .map(Branch::getId)
+                .filter(id -> !"L1-2-1".equals(id))
+                .sorted()
+                .toList();
+        assertThat(branchIds).hasSize(40);
+        List<ContingencySpec> contingencies = new ArrayList<>();
+        for (int i = 0; i < branchIds.size(); i++) {
+            contingencies.add(new ContingencySpec(
+                    String.format("C-%03d", i + 1), "BRANCH", branchIds.get(i)));
+        }
+        return contingencies;
+    }
+
+    @Test
+    void n1SecurityAnalysisFortyContingenciesParsesModelOnceAndPublishesConsistentSummary() throws Exception {
+        String sha = storeModel("IEEE_30");
+        long size = cases.findCase("IEEE_30").orElseThrow().xiidmBytes().length;
+        NetworkModelLoader modelLoader = spy(new NetworkModelLoader());
+        PowSyBlLoadFlowSolver loadFlowSolver = new PowSyBlLoadFlowSolver();
+        PowSyBlSecurityAnalysisSolver securityAnalysisSolver = new PowSyBlSecurityAnalysisSolver(loadFlowSolver);
+        SimulationProperties properties = properties(2);
+        properties.setN1Enabled(true);
+        SimTaskOrchestrator orchestrator = new SimTaskOrchestrator(
+                storage, loadFlowSolver, published::add, objectMapper, properties,
+                modelLoader, securityAnalysisSolver);
+        List<ContingencySpec> contingencies = fortyIeee30Contingencies();
+
+        SimTaskResponseMessage terminal = orchestrator.handleRequest(
+                n1Request(sha, size, acContingencies(50.0, contingencies)));
+
+        verify(modelLoader, times(1)).load(any(), any());
+        assertThat(securityAnalysisSolver.modelParseCount()).isEqualTo(1);
+        assertThat(published).hasSize(2);
+        assertThat(published.get(0).status()).isEqualTo(SimulationTaskStatus.RUNNING);
+        assertThat(published.get(1).status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
+        assertThat(terminal.status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
+        assertThat(terminal.progressPercent()).isEqualTo(100);
+        assertThat(terminal.error()).isNull();
+        assertThat(terminal.engine().powsyblVersion()).isEqualTo("7.5.0");
+        assertThat(terminal.engine().solverName()).isEqualTo("open-loadflow");
+        assertThat(terminal.engine().solverVersion()).isEqualTo("3.0.2");
+        assertThat(terminal.engine().jvmVersion()).isEqualTo("25");
+        assertThat(terminal.result()).isNotNull();
+        assertThat(terminal.result().resultObjectKey())
+                .isEqualTo("simulation/results/" + TASK_ID + "/result.json");
+
+        Path resultFile = storageRoot.resolve(terminal.result().resultObjectKey());
+        byte[] resultBytes = Files.readAllBytes(resultFile);
+        assertThat(SharedStorageService.sha256Hex(resultBytes))
+                .isEqualTo(terminal.result().resultSha256());
+        SimulationResult parsed = objectMapper.readValue(resultBytes, SimulationResult.class);
+
+        assertThat(parsed.taskType()).isEqualTo(SimulationTaskType.N1_SECURITY_ANALYSIS);
+        assertThat(parsed.modelSha256()).isEqualTo(sha);
+        assertThat(parsed.securityAnalysis()).isNotNull();
+        assertThat(parsed.securityAnalysis().baseCase().converged()).isTrue();
+        var securitySummary = parsed.securityAnalysis().summary();
+        assertThat(securitySummary.contingencyCount()).isEqualTo(40);
+        assertThat(securitySummary.convergedCount() + securitySummary.nonConvergedCount()
+                + securitySummary.islandedCount() + securitySummary.skippedCount()).isEqualTo(40);
+        assertThat(parsed.securityAnalysis().contingencies()).hasSize(40);
+        assertThat(parsed.securityAnalysis().contingencies().get(0).contingencyId()).isEqualTo("C-001");
+        assertThat(parsed.securityAnalysis().contingencies().get(39).contingencyId()).isEqualTo("C-040");
+        assertThat(securitySummary.violationCount()).isEqualTo(parsed.violations().size());
+        assertThat(securitySummary.islandedCount()).isEqualTo(3);
+        assertThat(securitySummary.nonConvergedCount()).isZero();
+
+        TaskResultSummary summary = terminal.result().summary();
+        assertThat(summary.converged()).isTrue();
+        assertThat(summary.contingencyCount()).isEqualTo(40);
+        assertThat(summary.failedContingencyCount()).isEqualTo(3);
+        assertThat(summary.failedContingencyCount()).isEqualTo(
+                securitySummary.nonConvergedCount() + securitySummary.islandedCount());
+        assertThat(summary.violationCount()).isEqualTo(parsed.violations().size());
+        assertThat(summary.violationCount()).isEqualTo(securitySummary.violationCount());
+        assertThat(summary.busCount()).isEqualTo(30);
+        assertThat(summary.branchCount()).isEqualTo(41);
+        assertThat(orchestrator.getStatus(TASK_ID).orElseThrow().status())
+                .isEqualTo(SimulationTaskStatus.SUCCEEDED);
+    }
+
+    @Test
+    void n1SecurityAnalysisIsRejectedWithSim501001WhenN1FlagIsDisabled() {
+        String sha = storeModel("IEEE_30");
+        long size = cases.findCase("IEEE_30").orElseThrow().xiidmBytes().length;
+        NetworkModelLoader modelLoader = spy(new NetworkModelLoader());
+        SimulationProperties properties = properties(2);
+        properties.setN1Enabled(false);
+        PowSyBlLoadFlowSolver disabledFlagSolver = new PowSyBlLoadFlowSolver();
+        SimTaskOrchestrator orchestrator = new SimTaskOrchestrator(
+                storage, disabledFlagSolver, published::add, objectMapper, properties,
+                modelLoader, new PowSyBlSecurityAnalysisSolver(disabledFlagSolver));
+        List<ContingencySpec> contingencies = List.of(
+                new ContingencySpec("C-001", "BRANCH", "L6-7-1"));
+
+        SimTaskResponseMessage terminal = orchestrator.handleRequest(
+                n1Request(sha, size, acContingencies(100.0, contingencies)));
+
+        verify(modelLoader, never()).load(any(), any());
+        assertThat(published).hasSize(2);
+        assertThat(published.get(0).status()).isEqualTo(SimulationTaskStatus.RUNNING);
+        assertThat(published.get(1).status()).isEqualTo(SimulationTaskStatus.FAILED);
+        assertThat(terminal.status()).isEqualTo(SimulationTaskStatus.FAILED);
+        assertThat(terminal.result()).isNull();
+        assertThat(terminal.error()).isNotNull();
+        assertThat(terminal.error().code()).isEqualTo("SIM-501-001");
+        assertThat(terminal.error().retryable()).isFalse();
+        assertThat(Files.exists(storageRoot.resolve("simulation/results/" + TASK_ID + "/result.json")))
+                .isFalse();
+        assertThat(orchestrator.getStatus(TASK_ID).orElseThrow().error().code())
+                .isEqualTo("SIM-501-001");
     }
 }

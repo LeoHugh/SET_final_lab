@@ -96,6 +96,33 @@ public class CoreSimulationException extends RuntimeException {
         return new CoreSimulationException(SimulationErrorCode.INVALID_CONTINGENCY_SET, message, details);
     }
 
+    /**
+     * N-1 contingency semantic rejection carrying the offending item index and {@code contingencyId}
+     * (AC-09-2 requires both to be traceable from {@code details}).
+     */
+    public static CoreSimulationException invalidContingencySet(String message,
+                                                                String field,
+                                                                Object rejectedValue,
+                                                                String expected,
+                                                                Integer index,
+                                                                String contingencyId) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        if (field != null) {
+            details.put("field", field);
+        }
+        if (index != null) {
+            details.put("index", index);
+        }
+        if (contingencyId != null) {
+            details.put("contingencyId", contingencyId);
+        }
+        details.put("rejectedValue", rejectedValue);
+        if (expected != null) {
+            details.put("expected", expected);
+        }
+        return new CoreSimulationException(SimulationErrorCode.INVALID_CONTINGENCY_SET, message, details);
+    }
+
     public static CoreSimulationException invalidModelFile(String message, Object modelId) {
         Map<String, Object> details = new LinkedHashMap<>();
         if (modelId != null) {
