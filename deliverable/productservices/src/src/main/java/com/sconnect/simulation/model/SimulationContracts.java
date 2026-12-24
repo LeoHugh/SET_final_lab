@@ -116,6 +116,17 @@ public final class SimulationContracts {
             boolean cancelRequested,
             String state,
             String acceptedAt) {
+
+        public CancelResponse(String taskId, boolean cancelRequested, String state) {
+            this(taskId,
+                    cancelRequested,
+                    state,
+                    java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString());
+        }
+
+        public CancelResponse(java.util.UUID taskId, boolean cancelRequested, String state) {
+            this(taskId == null ? null : taskId.toString(), cancelRequested, state);
+        }
     }
 
     // --- Custom model validation DTOs (PBI-07) ---

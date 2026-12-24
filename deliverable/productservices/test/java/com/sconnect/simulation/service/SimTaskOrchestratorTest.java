@@ -17,6 +17,7 @@ import com.sconnect.simulation.model.SimulationContracts.SimTaskRequestMessage;
 import com.sconnect.simulation.model.SimulationContracts.SimTaskResponseMessage;
 import com.sconnect.simulation.model.SimulationContracts.SimulationResult;
 import com.sconnect.simulation.model.SimulationContracts.SimulationTaskStatus;
+import com.sconnect.simulation.model.SimulationContracts.SimulationTaskStatusView;
 import com.sconnect.simulation.model.SimulationContracts.SimulationTaskType;
 import com.sconnect.simulation.model.SimulationContracts.TaskResultSummary;
 import com.sconnect.simulation.model.SimulationContracts.VoltageLimitsDto;
@@ -30,6 +31,14 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -60,7 +69,7 @@ class SimTaskOrchestratorTest {
     @BeforeEach
     void setUp() {
         storage = new SharedStorageService(storageRoot);
-        published = new ArrayList<>();
+        published = new CopyOnWriteArrayList<>();
         cases = new BuiltInCaseService();
     }
 
@@ -686,5 +695,225 @@ class SimTaskOrchestratorTest {
                 SimulationResult.class);
         assertThat(parsed.diagram()).isNotNull();
         assertThat(parsed.diagram().sha256()).isEqualTo(ref.sha256());
+    }
+
+    // --- PBI-12 / Slice 4A: cancellation and timeout interruption (AC-12-4 / 12-7 / 12-8 / 12-10) ---
+
+    private SimTaskRequestMessage requestFor(String taskId, String sha256, LoadFlowRequestParameters parameters) {
+        int size = cases.findCase("IEEE_14").orElseThrow().xiidmBytes().length;
+        ModelRef model = new ModelRef(MODEL_ID, "BUILT_IN", "XIIDM", "IEEE_14", OBJECT_KEY, sha256, size);
+        return new SimTaskRequestMessage(
+                "1.0",
+                "aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb",
+                taskId,
+                TENANT_ID,
+                "22222222-2222-4222-8222-222222222222",
+                "4bf92f3577b34da6a3ce929d0e0e4736",
+                1,
+                "2026-12-22T08:00:00Z",
+                SimulationTaskType.LOAD_FLOW,
+                model,
+                parameters);
+    }
+
+    private static SimulationResult stubLoadFlowResult(String taskId, String sha256) {
+        return new SimulationResult(
+                "1.0",
+                taskId,
+                SimulationTaskType.LOAD_FLOW,
+                MODEL_ID,
+                sha256,
+                "2026-12-22T08:00:02Z",
+                new EngineMetadata("7.5.0", "open-loadflow", "3.0.2", "25"),
+                new LoadFlowResultDto(LoadFlowMode.AC, true, 3,
+                        new LoadFlowSummary(272.393272, 259.0, 13.393272, 14, 20),
+                        List.of(), List.of()),
+                null,
+                List.of(),
+                null);
+    }
+
+    private PowSyBlLoadFlowSolver slowSolver(String slowTaskId,
+                                             long sleepMs,
+                                             CountDownLatch entered,
+                                             AtomicBoolean workerInterrupted) {
+        PowSyBlLoadFlowSolver solver = mock(PowSyBlLoadFlowSolver.class);
+        when(solver.solve(any(byte[].class), anyString(), anyString(), anyString(), any()))
+                .thenAnswer(invocation -> {
+                    String taskId = invocation.getArgument(1);
+                    String sha = invocation.getArgument(3);
+                    if (slowTaskId.equals(taskId)) {
+                        if (entered != null) {
+                            entered.countDown();
+                        }
+                        try {
+                            Thread.sleep(sleepMs);
+                        } catch (InterruptedException e) {
+                            if (workerInterrupted != null) {
+                                workerInterrupted.set(true);
+                            }
+                            throw e;
+                        }
+                    }
+                    return stubLoadFlowResult(taskId, sha);
+                });
+        return solver;
+    }
+
+    private static void awaitRunning(SimTaskOrchestrator orchestrator, String taskId) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 3_000;
+        while (System.currentTimeMillis() < deadline) {
+            var status = orchestrator.getStatus(taskId);
+            if (status.isPresent() && status.get().status() == SimulationTaskStatus.RUNNING) {
+                return;
+            }
+            Thread.sleep(10);
+        }
+        throw new AssertionError("Task did not reach RUNNING in time: " + taskId);
+    }
+
+    @Test
+    void requestCancelInterruptsRunningTaskPublishesCancelledAndReleasesSlot() throws Exception {
+        String sha = storeIeee14Model();
+        CountDownLatch entered = new CountDownLatch(1);
+        AtomicBoolean workerInterrupted = new AtomicBoolean(false);
+        PowSyBlLoadFlowSolver solver = slowSolver(TASK_ID, 30_000, entered, workerInterrupted);
+        SimulationProperties properties = properties(1);
+        SimTaskOrchestrator orchestrator = new SimTaskOrchestrator(
+                storage, solver, published::add, objectMapper, properties);
+        ExecutorService testExecutor = Executors.newSingleThreadExecutor();
+        try {
+            Future<SimTaskResponseMessage> handleFuture = testExecutor.submit(
+                    () -> orchestrator.handleRequest(requestFor(TASK_ID, sha, ac(30))));
+            assertThat(entered.await(3, TimeUnit.SECONDS)).isTrue();
+            awaitRunning(orchestrator, TASK_ID);
+
+            long cancelStart = System.nanoTime();
+            String state = orchestrator.requestCancel(UUID.fromString(TASK_ID));
+            long cancelElapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - cancelStart);
+
+            assertThat(state).isEqualTo("RUNNING");
+            assertThat(cancelElapsedMs).isLessThan(1_000L);
+
+            SimTaskResponseMessage terminal = handleFuture.get(2, TimeUnit.SECONDS);
+            assertThat(terminal.status()).isEqualTo(SimulationTaskStatus.CANCELLED);
+            assertThat(terminal.progressPercent()).isEqualTo(100);
+            assertThat(terminal.result()).isNull();
+            assertThat(terminal.error()).isNull();
+            assertThat(Files.exists(storageRoot.resolve(
+                    "simulation/results/" + TASK_ID + "/result.json"))).isFalse();
+            assertThat(published.stream().filter(m -> m.status() == SimulationTaskStatus.CANCELLED))
+                    .hasSize(1);
+            long interruptDeadline = System.currentTimeMillis() + 2_000;
+            while (!workerInterrupted.get() && System.currentTimeMillis() < interruptDeadline) {
+                Thread.sleep(10);
+            }
+            assertThat(workerInterrupted.get()).isTrue();
+
+            SimulationTaskStatusView status = orchestrator.getStatus(TASK_ID).orElseThrow();
+            assertThat(status.status()).isEqualTo(SimulationTaskStatus.CANCELLED);
+            assertThat(status.progressPercent()).isEqualTo(100);
+
+            String nextTaskId = "9a8b7c6d-1e2f-4a3b-8c4d-5e6f7a8b9c0d";
+            SimTaskResponseMessage next = orchestrator.handleRequest(
+                    requestFor(nextTaskId, sha, ac(30)));
+            assertThat(next.status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
+            assertThat(next.error()).isNull();
+        } finally {
+            testExecutor.shutdownNow();
+        }
+    }
+
+    @Test
+    void executionTimeoutInterruptsWorkerPublishesTimeoutSim408001AndReleasesSlot() throws Exception {
+        String sha = storeIeee14Model();
+        CountDownLatch entered = new CountDownLatch(1);
+        AtomicBoolean workerInterrupted = new AtomicBoolean(false);
+        PowSyBlLoadFlowSolver solver = slowSolver(TASK_ID, 30_000, entered, workerInterrupted);
+        SimulationProperties properties = properties(1);
+        properties.setTimeoutEnabled(true);
+        properties.setTaskTimeoutSeconds(1);
+        SimTaskOrchestrator orchestrator = new SimTaskOrchestrator(
+                storage, solver, published::add, objectMapper, properties);
+
+        long start = System.nanoTime();
+        SimTaskResponseMessage terminal = orchestrator.handleRequest(requestFor(TASK_ID, sha, ac(30)));
+        long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+
+        assertThat(entered.getCount()).isZero();
+        assertThat(elapsedMs).isBetween(900L, 5_000L);
+        assertThat(terminal.status()).isEqualTo(SimulationTaskStatus.TIMEOUT);
+        assertThat(terminal.progressPercent()).isEqualTo(100);
+        assertThat(terminal.result()).isNull();
+        assertThat(terminal.error()).isNotNull();
+        assertThat(terminal.error().code()).isEqualTo("SIM-408-001");
+        assertThat(terminal.error().reason()).isEqualTo("TIMEOUT");
+        assertThat(terminal.error().retryable()).isFalse();
+        assertThat(Files.exists(storageRoot.resolve(
+                "simulation/results/" + TASK_ID + "/result.json"))).isFalse();
+        assertThat(published.stream().filter(m -> m.status() == SimulationTaskStatus.TIMEOUT))
+                .hasSize(1);
+        assertThat(orchestrator.getStatus(TASK_ID).orElseThrow().status())
+                .isEqualTo(SimulationTaskStatus.TIMEOUT);
+        assertThat(orchestrator.getStatus(TASK_ID).orElseThrow().error().code())
+                .isEqualTo("SIM-408-001");
+
+        long deadline = System.currentTimeMillis() + 2_000;
+        while (!workerInterrupted.get() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10);
+        }
+        assertThat(workerInterrupted.get()).isTrue();
+
+        String nextTaskId = "8b7a6c5d-0e1f-4a2b-9c3d-4e5f6a7b8c9d";
+        SimTaskResponseMessage next = orchestrator.handleRequest(requestFor(nextTaskId, sha, ac(30)));
+        assertThat(next.status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
+    }
+
+    @Test
+    void timeoutDisabledDoesNotInterruptSlowTask() {
+        String sha = storeIeee14Model();
+        CountDownLatch entered = new CountDownLatch(1);
+        AtomicBoolean workerInterrupted = new AtomicBoolean(false);
+        PowSyBlLoadFlowSolver solver = slowSolver(TASK_ID, 1_200, entered, workerInterrupted);
+        SimulationProperties properties = properties(1);
+        properties.setTimeoutEnabled(false);
+        properties.setTaskTimeoutSeconds(1);
+        SimTaskOrchestrator orchestrator = new SimTaskOrchestrator(
+                storage, solver, published::add, objectMapper, properties);
+
+        long start = System.nanoTime();
+        SimTaskResponseMessage terminal = orchestrator.handleRequest(requestFor(TASK_ID, sha, ac(30)));
+        long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+
+        assertThat(elapsedMs).isGreaterThanOrEqualTo(1_100L);
+        assertThat(terminal.status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
+        assertThat(terminal.error()).isNull();
+        assertThat(workerInterrupted.get()).isFalse();
+        assertThat(published.stream().filter(m -> m.status() == SimulationTaskStatus.TIMEOUT))
+                .isEmpty();
+        assertThat(Files.isRegularFile(storageRoot.resolve(
+                "simulation/results/" + TASK_ID + "/result.json"))).isTrue();
+    }
+
+    @Test
+    void requestCancelForUnknownTaskReturnsUnknownAndRegistersTombstone() {
+        String sha = storeIeee14Model();
+        SimTaskOrchestrator orchestrator = new SimTaskOrchestrator(
+                storage, mock(PowSyBlLoadFlowSolver.class), published::add, objectMapper, properties(1));
+        String cancelledBeforeStartId = "6a5b4c3d-2e1f-4a9b-8c7d-6e5f4a3b2c1d";
+
+        String state = orchestrator.requestCancel(cancelledBeforeStartId);
+        assertThat(state).isEqualTo("UNKNOWN");
+
+        SimTaskResponseMessage terminal = orchestrator.handleRequest(
+                requestFor(cancelledBeforeStartId, sha, ac(30)));
+        assertThat(terminal.status()).isEqualTo(SimulationTaskStatus.CANCELLED);
+        assertThat(terminal.progressPercent()).isEqualTo(100);
+        assertThat(terminal.result()).isNull();
+        assertThat(terminal.error()).isNull();
+        assertThat(Files.exists(storageRoot.resolve(
+                "simulation/results/" + cancelledBeforeStartId + "/result.json"))).isFalse();
+        assertThat(published).hasSize(1);
+        assertThat(published.get(0).status()).isEqualTo(SimulationTaskStatus.CANCELLED);
     }
 }

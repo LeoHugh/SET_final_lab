@@ -13,7 +13,7 @@
 
     <groupId>com.sconnect.simulation</groupId>
     <artifactId>simulation</artifactId>
-    <version>4.4.2</version>
+    <version>4.4.3</version>
     <packaging>jar</packaging>
     <name>sconnect-simulation</name>
     <description>SConnect Power Grid Simulation Service (PowSyBl 7.5.0 + OpenLoadFlow 3.0.2)</description>
