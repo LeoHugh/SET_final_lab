@@ -10,11 +10,15 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "sc.sim")
 public class SimulationProperties {
 
+    public static final int MIN_MAX_CONCURRENT = 1;
+    public static final int MAX_MAX_CONCURRENT = 8;
+    public static final int MIN_QUEUE_CAPACITY = 1;
+    public static final int MAX_QUEUE_CAPACITY = 50;
     public static final int MIN_TASK_TIMEOUT_SECONDS = 1;
     public static final int MAX_TASK_TIMEOUT_SECONDS = 3600;
 
     // --- Service version ---
-    private String serviceVersion = "4.4.3";
+    private String serviceVersion = "4.4.4";
 
     // --- Sprint capability switches (§10.1) ---
     private boolean customModelEnabled = false;
@@ -67,11 +71,22 @@ public class SimulationProperties {
     }
 
     /**
-     * AC-12-9: {@code SC_SIM_TASK_TIMEOUT_SECONDS} must be an integer in the frozen range [1, 3600].
-     * An out-of-range value fails application startup immediately.
+     * Sprint 3 frozen startup parameter validation:
+     * {@code SC_SIM_MAX_CONCURRENT} in [1, 8], {@code SC_SIM_QUEUE_CAPACITY} in [1, 50],
+     * {@code SC_SIM_TASK_TIMEOUT_SECONDS} in [1, 3600].
      */
     @PostConstruct
     public void validate() {
+        if (maxConcurrent < MIN_MAX_CONCURRENT || maxConcurrent > MAX_MAX_CONCURRENT) {
+            throw new IllegalArgumentException(
+                    "SC_SIM_MAX_CONCURRENT must be between " + MIN_MAX_CONCURRENT
+                            + " and " + MAX_MAX_CONCURRENT + " but was " + maxConcurrent);
+        }
+        if (queueCapacity < MIN_QUEUE_CAPACITY || queueCapacity > MAX_QUEUE_CAPACITY) {
+            throw new IllegalArgumentException(
+                    "SC_SIM_QUEUE_CAPACITY must be between " + MIN_QUEUE_CAPACITY
+                            + " and " + MAX_QUEUE_CAPACITY + " but was " + queueCapacity);
+        }
         if (taskTimeoutSeconds < MIN_TASK_TIMEOUT_SECONDS || taskTimeoutSeconds > MAX_TASK_TIMEOUT_SECONDS) {
             throw new IllegalArgumentException(
                     "SC_SIM_TASK_TIMEOUT_SECONDS must be between " + MIN_TASK_TIMEOUT_SECONDS

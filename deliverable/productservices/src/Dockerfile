@@ -10,7 +10,7 @@ RUN apt-get update \
 
 WORKDIR /app
 
-COPY target/simulation-4.4.3.jar /app/app.jar
+COPY target/simulation-4.4.4.jar /app/app.jar
 
 EXPOSE 28193
 

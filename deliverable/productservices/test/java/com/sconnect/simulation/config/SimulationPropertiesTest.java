@@ -9,11 +9,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class SimulationPropertiesTest {
 
     @Test
-    void defaultTimeoutIsSixtyAndServiceVersionIs443() {
+    void defaultTimeoutIsSixtyAndServiceVersionIs444() {
         SimulationProperties properties = new SimulationProperties();
 
         assertThat(properties.getTaskTimeoutSeconds()).isEqualTo(60);
-        assertThat(properties.getServiceVersion()).isEqualTo("4.4.3");
+        assertThat(properties.getMaxConcurrent()).isEqualTo(2);
+        assertThat(properties.getQueueCapacity()).isEqualTo(10);
+        assertThat(properties.getServiceVersion()).isEqualTo("4.4.4");
         assertThatCode(properties::validate).doesNotThrowAnyException();
     }
 
@@ -37,6 +39,38 @@ class SimulationPropertiesTest {
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("SC_SIM_TASK_TIMEOUT_SECONDS")
                     .hasMessageContaining(String.valueOf(invalid));
+        }
+    }
+
+    @Test
+    void maxConcurrentBoundsAndOutOfRangeValidation() {
+        for (int valid : new int[]{1, 2, 8}) {
+            SimulationProperties properties = new SimulationProperties();
+            properties.setMaxConcurrent(valid);
+            assertThatCode(properties::validate).doesNotThrowAnyException();
+        }
+        for (int invalid : new int[]{0, -1, 9}) {
+            SimulationProperties properties = new SimulationProperties();
+            properties.setMaxConcurrent(invalid);
+            assertThatThrownBy(properties::validate)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("SC_SIM_MAX_CONCURRENT");
+        }
+    }
+
+    @Test
+    void queueCapacityBoundsAndOutOfRangeValidation() {
+        for (int valid : new int[]{1, 10, 50}) {
+            SimulationProperties properties = new SimulationProperties();
+            properties.setQueueCapacity(valid);
+            assertThatCode(properties::validate).doesNotThrowAnyException();
+        }
+        for (int invalid : new int[]{0, -1, 51}) {
+            SimulationProperties properties = new SimulationProperties();
+            properties.setQueueCapacity(invalid);
+            assertThatThrownBy(properties::validate)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("SC_SIM_QUEUE_CAPACITY");
         }
     }
 }

@@ -10,6 +10,7 @@ import com.sconnect.simulation.service.SimTaskOrchestrator;
 import com.sconnect.simulation.web.InternalTokenFilter;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -37,6 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(classes = SimulationServiceApplication.class)
 @AutoConfigureMockMvc
+@AutoConfigureObservability
 class InternalSimulationControllerTest {
 
     private static final String TOKEN = "test-internal-token";
@@ -81,7 +83,7 @@ class InternalSimulationControllerTest {
         MvcResult result = mockMvc.perform(get("/internal/simulation/v1/engine")
                         .header("X-Internal-Token", TOKEN))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.serviceVersion").value("4.4.3"))
+                .andExpect(jsonPath("$.serviceVersion").value("4.4.4"))
                 .andExpect(jsonPath("$.powsyblVersion").value("7.5.0"))
                 .andExpect(jsonPath("$.solverName").value("open-loadflow"))
                 .andExpect(jsonPath("$.solverVersion").value("3.0.2"))
@@ -237,6 +239,18 @@ class InternalSimulationControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
                 .andExpect(jsonPath("$.components.klu.status").value("UP"));
+    }
+
+    @Test
+    void actuatorPrometheusExposesJvmHeapAndBoundedExecutorGauges() throws Exception {
+        MvcResult res = mockMvc.perform(get("/actuator/prometheus"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String body = res.getResponse().getContentAsString();
+        assertThat(body).contains("jvm_memory_used_bytes");
+        assertThat(body).contains("executor_active_threads");
+        assertThat(body).contains("executor_queued_tasks");
+        assertThat(body).contains("simulation-solver");
     }
 
     @Test

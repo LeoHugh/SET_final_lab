@@ -24,8 +24,8 @@ spring:
 
 sc:
   sim:
-    # --- Service version (Sprint 2 / 4.4.3) ---
-    service-version: ${SC_SIM_SERVICE_VERSION:4.4.3}
+    # --- Service version (Sprint 3 / 4.4.4) ---
+    service-version: ${SC_SIM_SERVICE_VERSION:4.4.4}
     # --- Sprint capability switches (§10.1), defaults mirror simulation-flags.defaults.env ---
     custom-model-enabled: ${SC_SIM_CUSTOM_MODEL_ENABLED:false}
     adjustments-enabled: ${SC_SIM_ADJUSTMENTS_ENABLED:false}
@@ -51,10 +51,14 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       show-details: always
+  prometheus:
+    metrics:
+      export:
+        enabled: true
 
 logging:
   level:

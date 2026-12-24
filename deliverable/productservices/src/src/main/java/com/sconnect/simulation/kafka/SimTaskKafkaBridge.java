@@ -50,7 +50,10 @@ public class SimTaskKafkaBridge implements TaskResponsePublisher {
         this.properties = properties;
     }
 
-    @KafkaListener(topics = "${sc.sim.kafka.request-topic:sim.task.req}", groupId = "simulation-service")
+    @KafkaListener(
+            topics = "${sc.sim.kafka.request-topic:sim.task.req}",
+            groupId = "simulation-service",
+            concurrency = "${sc.sim.max-concurrent:2}")
     public void onRequestMessage(String payload,
                                  @Header(name = KafkaHeaders.RECEIVED_KEY, required = false) String key,
                                  Acknowledgment acknowledgment) {
