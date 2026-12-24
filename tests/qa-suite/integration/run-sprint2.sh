@@ -26,7 +26,7 @@ SIM_REPO_ROOT="${SIM_REPO_ROOT:-$(cd "$SCRIPT_DIR/../../.." && pwd)}"
 SIM_LOG_DIR="${SIM_LOG_DIR:-${TMPDIR:-/tmp}/simint-s2-logs}"
 SIM_USER="${SIM_USER:-sim@sconnect.org/simulation}"
 SIM_TENANT_USER="${SIM_TENANT_USER:-tenant@sconnect.org/tenant}"
-SIM_SYS_USER="${SIM_SYS_USER:-sysadmin@sconnect.org/sysadmin}"
+SIM_SYS_USER="${SIM_SYS_USER:-admin@sconnect.org}"
 SIM_CUST_USER="${SIM_CUST_USER:-customer@sconnect.org/customer}"
 SIM_TENANT_B_USER="${SIM_TENANT_B_USER:-sim-b@sconnect.org/simulation}"
 SIM_TENANT_B_NAME="${SIM_TENANT_B_NAME:-tenant-b}"
@@ -84,7 +84,7 @@ run-sprint2.sh — Sprint 2 (4.4.3) 集成测试执行器（轨道 A-S2-1 ~ A-S2
   SIM_LOG_DIR       ${TMPDIR:-/tmp}/simint-s2-logs
   SIM_USER          sim@sconnect.org/simulation
   SIM_TENANT_USER   tenant@sconnect.org/tenant
-  SIM_SYS_USER      sysadmin@sconnect.org/sysadmin
+  SIM_SYS_USER      admin@sconnect.org
   SIM_CUST_USER     customer@sconnect.org/customer
   SIM_TENANT_B_TOKEN (空)                       已持有第二租户 JWT 时直接使用
   SIM_TENANT_B_USER sim-b@sconnect.org/simulation
@@ -712,7 +712,7 @@ upload_file() { # upload_file <tag> <filepath> <form_filename> <model_name> [tok
   local tag="$1" file="$2" fname="$3" mname="$4" token="${5:-$TOK_ENG}"
   local out="$LOG_DIR/$tag.body" hdr="$LOG_DIR/$tag.hdr"
   local -a args=(-sS --connect-timeout "$SIM_CONNECT_TIMEOUT" -m "$SIM_UPLOAD_TIMEOUT" -o "$out" -D "$hdr" -w '%{http_code}'
-    -X POST -F "file=@${file};filename=${fname}" -F "name=${mname}")
+    -X POST -F "file=@${file};filename=${fname}" -F "name=${mname}" "${SIM_CORE_URL}/api/simulation/models")
   if [ -n "$token" ]; then args+=(-H "Authorization: Bearer ${token}"); fi
   CODE=$(curl "${args[@]}" 2>>"$LOG_DIR/curl.err") || true
   [ -z "$CODE" ] && CODE="000"
