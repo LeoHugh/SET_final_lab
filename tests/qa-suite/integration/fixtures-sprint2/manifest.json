@@ -72,8 +72,8 @@
     {
       "file": "sample-valid.cdf",
       "role": "合法 IEEE CDF（4 母线 / 3 支路）",
-      "sizeBytes": 792,
-      "sha256": "554f1763853a73a40309f2b2c4f0f4a67b5ffe55e0fc282d58b772ec379fce6d"
+      "sizeBytes": 4664,
+      "sha256": "68afd87021f42eca37d2787ad71db101cd2170d40528c291e8e94c9dd427abd8"
     },
     {
       "file": "sample-valid.m",

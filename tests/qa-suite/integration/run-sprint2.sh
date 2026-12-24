@@ -26,7 +26,7 @@ SIM_REPO_ROOT="${SIM_REPO_ROOT:-$(cd "$SCRIPT_DIR/../../.." && pwd)}"
 SIM_LOG_DIR="${SIM_LOG_DIR:-${TMPDIR:-/tmp}/simint-s2-logs}"
 SIM_USER="${SIM_USER:-sim@sconnect.org/simulation}"
 SIM_TENANT_USER="${SIM_TENANT_USER:-tenant@sconnect.org/tenant}"
-SIM_SYS_USER="${SIM_SYS_USER:-admin@sconnect.org}"
+SIM_SYS_USER="${SIM_SYS_USER:-admin@sconnect.org/sysadmin}"
 SIM_CUST_USER="${SIM_CUST_USER:-customer@sconnect.org/customer}"
 SIM_TENANT_B_USER="${SIM_TENANT_B_USER:-sim-b@sconnect.org/simulation}"
 SIM_TENANT_B_NAME="${SIM_TENANT_B_NAME:-tenant-b}"
@@ -356,11 +356,12 @@ def cmd_verify_model(a):
         need(isinstance(v, int) and not isinstance(v, bool) and v > 0, "%s=%r" % (f, v))
     need(body.get("deleted") is False, "deleted=%r" % body.get("deleted"))
     need(bool(body.get("tenantId")), "tenantId 缺失")
-    need(bool(body.get("modelId")), "modelId 缺失")
+    mid = body.get("id") or body.get("modelId")
+    need(bool(mid), "id/modelId 缺失")
     need(isinstance(body.get("sha256"), str) and re.fullmatch(r"[0-9a-f]{64}", body["sha256"]) is not None, "sha256 非 64 位小写十六进制")
     if errs:
         fail("; ".join(errs))
-    print(body.get("modelId"))
+    print(mid)
 
 
 def cmd_svgclean(a):
@@ -709,7 +710,7 @@ call_api() { # call_api <tag> <METHOD> <path-or-url> [token] [body] [extra_heade
 }
 
 upload_file() { # upload_file <tag> <filepath> <form_filename> <model_name> [token]
-  local tag="$1" file="$2" fname="$3" mname="$4" token="${5:-$TOK_ENG}"
+  local tag="$1" file="$2" fname="$3" mname="$4" token="${5-$TOK_ENG}"
   local out="$LOG_DIR/$tag.body" hdr="$LOG_DIR/$tag.hdr"
   local -a args=(-sS --connect-timeout "$SIM_CONNECT_TIMEOUT" -m "$SIM_UPLOAD_TIMEOUT" -o "$out" -D "$hdr" -w '%{http_code}'
     -X POST -F "file=@${file};filename=${fname}" -F "name=${mname}" "${SIM_CORE_URL}/api/simulation/models")
@@ -1371,7 +1372,7 @@ a_s2_9() {
     expect_ge "A-S2-9 webconsole 存在 DOMPurify.sanitize 调用文件数" "$h_sanitize" "1"
     h_profiles=$(grephits "$wc/src" 'USE_PROFILES')
     expect_ge "A-S2-9 webconsole 配置 USE_PROFILES 文件数" "$h_profiles" "1"
-    if [ -f "$wc/package.json" ] && grep -q 'dompurify' "$wc/package.json"; then
+    if grep -q 'dompurify' "$wc/package.json" "$wc/src/package.json" "$wc/src/apps/console/package.json" 2>/dev/null; then
       ok "A-S2-9 webconsole package.json 声明 dompurify 依赖"
     else
       bad "A-S2-9 webconsole package.json 未声明 dompurify 依赖"
@@ -1393,14 +1394,15 @@ a_s2_9() {
 # A-S2-10 真实告警 GET /api/alarms 与无越限 0 告警
 a_s2_10() {
   local before after mid tid st
-  call_api "s2-10-alarms-before" GET "/api/alarms?page=0&size=200" "$TOK_ENG"
+  call_api "s2-10-alarms-before" GET "/api/alarms?pageSize=200&page=0" "$TOK_ENG"
   expect_in "A-S2-10 GET /api/alarms 返回 200/403（core 鉴权代理）" "$CODE" "200" "403"
   before=$(python3 "$PYH" count "$BODY" 2>/dev/null || echo "")
   if [ -z "$before" ]; then bad "A-S2-10 告警列表结构无法解析（待执行）"; before=0; fi
 
   call_api "s2-10-builtin" GET "/api/simulation/models/built-in" "$TOK_ENG"
   expect_eq "A-S2-10 内置模型列表 200" "$CODE" "200"
-  mid=$(python3 "$PYH" builtin_id "$BODY" "IEEE_14" 2>/dev/null || echo "")
+  call_api "s2-10-inst" POST "/api/simulation/models/built-in/IEEE_14/instantiate" "$TOK_ENG" "{}"
+  mid=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("id") or d.get("modelId") or "")' "$BODY" 2>/dev/null || echo "")
   if [ -n "$mid" ]; then
     MODEL_IEEE14="$mid"
     ok "A-S2-10 内置模型 IEEE_14 可用 (modelId=$mid)"
@@ -1409,7 +1411,7 @@ a_s2_10() {
     if [ -n "$tid" ]; then
       st=$(poll_task "s2-10-noviol" "$tid") || true
       expect_eq "A-S2-10 无越限任务终态 SUCCEEDED" "$st" "SUCCEEDED"
-      call_api "s2-10-alarms-after" GET "/api/alarms?page=0&size=200" "$TOK_ENG"
+      call_api "s2-10-alarms-after" GET "/api/alarms?pageSize=200&page=0" "$TOK_ENG"
       after=$(python3 "$PYH" count "$BODY" 2>/dev/null || echo "0")
       if [ "$after" = "$before" ]; then
         ok "A-S2-10 无越限任务告警新增 = 0（before=$before after=$after）"
@@ -1427,7 +1429,7 @@ a_s2_10() {
     if [ -n "$tid" ]; then
       st=$(poll_task "s2-10-viol" "$tid") || true
       ok "A-S2-10 越限场景任务终态=$st"
-      call_api "s2-10-alarms-viol" GET "/api/alarms?page=0&size=200" "$TOK_ENG"
+      call_api "s2-10-alarms-viol" GET "/api/alarms?pageSize=200&page=0" "$TOK_ENG"
       local nsim
       nsim=$(python3 "$PYH" count_match "$BODY" "SIMULATION" 2>/dev/null || echo "0")
       expect_ge "A-S2-10 越限后存在仿真来源告警记录数（SC_SIM_ALERT_STUB=false）" "$nsim" "1"
