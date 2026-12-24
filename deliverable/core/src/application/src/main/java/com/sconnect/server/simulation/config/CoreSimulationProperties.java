@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 package com.sconnect.server.simulation.config;
 
+import jakarta.annotation.PostConstruct;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
@@ -12,6 +13,9 @@ import org.springframework.stereotype.Component;
 @Component
 @ConfigurationProperties(prefix = "simulation")
 public class CoreSimulationProperties {
+
+    public static final int MIN_TASK_TIMEOUT_SECONDS = 1;
+    public static final int MAX_TASK_TIMEOUT_SECONDS = 3600;
 
     // --- Sprint capability switches (contract §10.1) ---
     private boolean customModelEnabled = false;
@@ -33,6 +37,19 @@ public class CoreSimulationProperties {
     private String internalToken = "";
     private String storageDir = "/var/lib/sconnect/simulation";
     private Kafka kafka = new Kafka();
+
+    /**
+     * PBI-12 / AC-12-9: {@code taskTimeoutSeconds} must stay inside {@code [1, 3600]} so a bad
+     * deployment value fails fast during startup instead of silently disabling the timeout Saga.
+     */
+    @PostConstruct
+    public void validate() {
+        if (taskTimeoutSeconds < MIN_TASK_TIMEOUT_SECONDS || taskTimeoutSeconds > MAX_TASK_TIMEOUT_SECONDS) {
+            throw new IllegalArgumentException("simulation.task-timeout-seconds must be within ["
+                    + MIN_TASK_TIMEOUT_SECONDS + ", " + MAX_TASK_TIMEOUT_SECONDS + "], got "
+                    + taskTimeoutSeconds);
+        }
+    }
 
     public static class Kafka {
         private boolean enabled = true;

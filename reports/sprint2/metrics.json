@@ -1769,6 +1769,174 @@
         "first_seen": 1798086167.515513,
         "last_seen": 1798086260.7542229
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T05:39:05Z",
+      "role": "dev",
+      "label": "stage3-slice4b-core",
+      "branch": "feature/pbi-11-12-core-alarms-cancel-timeout",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/config/CoreSimulationProperties.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/dao/SimulationRepository.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationInternalClient.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationOrchestrationService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationViolationStubService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationController.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationControllerTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationOrchestrationServiceTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationViolationStubServiceTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/CoreSimulationPropertiesTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-1d81b9f3ecb579edf6aec096ee978c9877995fcf901007b764dd750a5d723c71",
+        "model": "deepseek-flash",
+        "api_call_count": 40,
+        "input_tokens": 138712,
+        "output_tokens": 42234,
+        "cache_read_tokens": 4827392,
+        "reasoning_tokens": 14927,
+        "estimated_cost_usd": 0.060629376000000006,
+        "cost_status": "estimated",
+        "first_seen": 1798090093.8283157,
+        "last_seen": 1798090717.378054
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T05:44:57Z",
+      "role": "dev",
+      "label": "stage3-slice4b-fix",
+      "branch": "feature/pbi-11-12-core-alarms-cancel-timeout",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/config/CoreSimulationProperties.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/dao/SimulationRepository.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationInternalClient.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationOrchestrationService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationViolationStubService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationController.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationControllerTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationOrchestrationServiceTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationViolationStubServiceTest.java",
+        "reports/sprint2/metrics.json",
+        "deliverable/core/test/java/com/sconnect/server/simulation/CoreSimulationPropertiesTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-9e70a25553cd7f7ca661c5328a7ba7cfbca2b6888253b519206c10b3b7385cb1",
+        "model": "deepseek-flash",
+        "api_call_count": 3,
+        "input_tokens": 4361,
+        "output_tokens": 541,
+        "cache_read_tokens": 41984,
+        "reasoning_tokens": 45,
+        "estimated_cost_usd": 0.001104702,
+        "cost_status": "estimated",
+        "first_seen": 1798090867.3925395,
+        "last_seen": 1798091002.5793257
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T05:50:45Z",
+      "role": "dev",
+      "label": "stage3-slice4b-final",
+      "branch": "feature/pbi-11-12-core-alarms-cancel-timeout",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/config/CoreSimulationProperties.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/dao/SimulationRepository.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationInternalClient.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationOrchestrationService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationViolationStubService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationController.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationControllerTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationOrchestrationServiceTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationViolationStubServiceTest.java",
+        "deliverable/productservices/src/Dockerfile",
+        "reports/sprint2/metrics.json",
+        "deliverable/core/test/java/com/sconnect/server/simulation/CoreSimulationPropertiesTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-9e70a25553cd7f7ca661c5328a7ba7cfbca2b6888253b519206c10b3b7385cb1",
+        "model": "deepseek-flash",
+        "api_call_count": 3,
+        "input_tokens": 4361,
+        "output_tokens": 541,
+        "cache_read_tokens": 41984,
+        "reasoning_tokens": 45,
+        "estimated_cost_usd": 0.001104702,
+        "cost_status": "estimated",
+        "first_seen": 1798090867.3925395,
+        "last_seen": 1798091002.5793257
+      }
     }
   ]
 }

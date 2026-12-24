@@ -69,6 +69,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -1328,11 +1329,15 @@ class SimulationOrchestrationServiceTest {
     }
 
     @Test
-    void handleTaskResponseSkipsViolationStubWhenAlertStubDisabled() {
+    void handleTaskResponseDelegatesToViolationServiceEvenWhenAlertStubDisabled() {
+        // PBI-11: alert-stub=false switches the sink to platform Alarm creation, so the SUCCEEDED
+        // path must still hand the result payload to the violation service.
         properties.setAlertStub(false);
         when(repository.findTaskById(TASK_ID))
                 .thenReturn(Optional.of(taskRow(TENANT_ID, SimulationTaskStatus.RUNNING)));
         when(repository.updateStatusMonotonic(any())).thenReturn(true);
+        String resultJson = "{\"schemaVersion\":\"1.0\",\"violations\":[]}";
+        when(storageService.readResultText(TASK_ID.toString())).thenReturn(resultJson);
 
         assertThat(service.handleTaskResponse(responseMessage(TENANT_ID.toString(), TASK_ID.toString(),
                 SimulationTaskStatus.SUCCEEDED, 100, null, null))).isTrue();
@@ -1341,7 +1346,26 @@ class SimulationOrchestrationServiceTest {
         verify(repository).updateStatusMonotonic(updateCaptor.capture());
         verify(wsNotifier).notifyStatus(TENANT_ID.toString(), TASK_ID.toString(), SimulationTaskStatus.SUCCEEDED,
                 100, Instant.ofEpochMilli(updateCaptor.getValue().updatedTime()).toString(), null, "trace-abc");
-        verifyNoInteractions(storageService, violationStubService);
+        verify(storageService).readResultText(TASK_ID.toString());
+        verify(violationStubService).recordViolations(TENANT_ID.toString(), TASK_ID.toString(),
+                MODEL_ID.toString(), resultJson);
+    }
+
+    @Test
+    void handleTaskResponseKeepsSucceededWhenViolationServiceFails() {
+        // AC-11-5: a failing alarm linkage never changes the SUCCEEDED task state.
+        when(repository.findTaskById(TASK_ID))
+                .thenReturn(Optional.of(taskRow(TENANT_ID, SimulationTaskStatus.RUNNING)));
+        when(repository.updateStatusMonotonic(any())).thenReturn(true);
+        when(storageService.readResultText(TASK_ID.toString())).thenReturn("{\"violations\":[]}");
+        doThrow(new RuntimeException("alarm template disabled"))
+                .when(violationStubService).recordViolations(anyString(), anyString(), anyString(), anyString());
+
+        assertThat(service.handleTaskResponse(responseMessage(TENANT_ID.toString(), TASK_ID.toString(),
+                SimulationTaskStatus.SUCCEEDED, 100, null, null))).isTrue();
+
+        verify(wsNotifier).notifyStatus(eq(TENANT_ID.toString()), eq(TASK_ID.toString()),
+                eq(SimulationTaskStatus.SUCCEEDED), eq(100), anyString(), isNull(), eq("trace-abc"));
     }
 
     @Test
@@ -1802,5 +1826,237 @@ class SimulationOrchestrationServiceTest {
         assertThat(response.parameters().get("generateDiagram").asBoolean()).isFalse();
         assertThat(response.parameters().get("diagramType").asText()).isEqualTo("NAD");
         verify(repository).insertTaskWithOutbox(any(), any());
+    }
+
+    // --- PBI-12 task search filters (AC-12-1) ---
+
+    @Test
+    void listTasksAppliesTaskTypeAndTimestampFilters() {
+        long from = Instant.parse("2026-12-01T00:00:00Z").toEpochMilli();
+        long to = Instant.parse("2026-12-31T23:59:59Z").toEpochMilli();
+        when(repository.listTasks(TENANT_ID, 1, 10, SimulationTaskStatus.SUCCEEDED, MODEL_ID,
+                SimulationTaskType.N1_SECURITY_ANALYSIS, from, to))
+                .thenReturn(new PageResult<>(List.of(n1TaskRow(TENANT_ID, SimulationTaskStatus.SUCCEEDED)), 1L));
+
+        var page = service.listTasks(TENANT_ID, 1, 10, "SUCCEEDED", MODEL_ID, "N1_SECURITY_ANALYSIS",
+                "2026-12-01T00:00:00Z", "2026-12-31T23:59:59Z");
+
+        assertThat(page.page()).isEqualTo(1);
+        assertThat(page.size()).isEqualTo(10);
+        assertThat(page.total()).isEqualTo(1L);
+        assertThat(page.items()).hasSize(1);
+        assertThat(page.items().get(0).taskType()).isEqualTo(SimulationTaskType.N1_SECURITY_ANALYSIS);
+    }
+
+    @Test
+    void listTasksRejectsInvalidPagingAndTimestampsWith400() {
+        assertBadRequest(() -> service.listTasks(TENANT_ID, -1, 20, null, null, null, null, null), "page");
+        assertBadRequest(() -> service.listTasks(TENANT_ID, 0, 0, null, null, null, null, null), "size");
+        assertBadRequest(() -> service.listTasks(TENANT_ID, 0, 101, null, null, null, null, null), "size");
+        assertBadRequest(() -> service.listTasks(TENANT_ID, 0, 20, null, null, null, "not-a-date", null),
+                "createdFrom");
+        assertBadRequest(() -> service.listTasks(TENANT_ID, 0, 20, null, null, null, null, "2026-12-99"), "createdTo");
+        assertBadRequest(() -> service.listTasks(TENANT_ID, 0, 20, null, null, null,
+                "2026-12-31T00:00:00Z", "2026-12-01T00:00:00Z"), "createdFrom");
+        assertBadRequest(() -> service.listTasks(TENANT_ID, 0, 20, null, null, "BOGUS", null, null), "taskType");
+        verifyNoInteractions(repository);
+    }
+
+    private static void assertBadRequest(ThrowingCallable call, String field) {
+        assertThatThrownBy(call).isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+            assertThat(e.getHttpStatus()).isEqualTo(400);
+            assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.INVALID_ARGUMENT);
+            assertThat(e.getSimulationErrorCode().getCode()).isEqualTo("SIM-400-001");
+            assertThat(e.getDetails()).containsEntry("field", field);
+        });
+    }
+
+    // --- PBI-12 manual cancel (AC-12-3..12-6) ---
+
+    @Test
+    void cancelTaskReturns501WithoutSideEffectsWhenFeatureDisabled() {
+        SecurityUser user = engineerUser();
+        assertThatThrownBy(() -> service.cancelTask(user, TASK_ID))
+                .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                    assertThat(e.getHttpStatus()).isEqualTo(501);
+                    assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.FEATURE_NOT_AVAILABLE);
+                    assertThat(e.getSimulationErrorCode().getCode()).isEqualTo("SIM-501-001");
+                });
+        verifyNoInteractions(repository, internalClient, wsNotifier, storageService);
+    }
+
+    @Test
+    void cancelTaskReturns404And403ForMissingOrForeignTasks() {
+        properties.setCancelEnabled(true);
+        SecurityUser user = engineerUser();
+
+        when(repository.findTaskById(TASK_ID)).thenReturn(Optional.empty());
+        assertCoreException(() -> service.cancelTask(user, TASK_ID), 404, SimulationErrorCode.TASK_NOT_FOUND);
+
+        when(repository.findTaskById(TASK_ID))
+                .thenReturn(Optional.of(taskRow(OTHER_TENANT_ID, SimulationTaskStatus.RUNNING)));
+        assertCoreException(() -> service.cancelTask(user, TASK_ID), 403, SimulationErrorCode.TENANT_ACCESS_DENIED);
+
+        verify(repository, never()).updateStatusMonotonic(any());
+        verifyNoInteractions(internalClient, wsNotifier);
+    }
+
+    @Test
+    void cancelTaskReturns409ForTerminalTaskAndKeepsStateUntouched() {
+        properties.setCancelEnabled(true);
+        SecurityUser user = engineerUser();
+        for (SimulationTaskStatus terminal : List.of(SimulationTaskStatus.SUCCEEDED, SimulationTaskStatus.FAILED,
+                SimulationTaskStatus.TIMEOUT, SimulationTaskStatus.CANCELLED)) {
+            when(repository.findTaskById(TASK_ID)).thenReturn(Optional.of(taskRow(TENANT_ID, terminal)));
+
+            assertThatThrownBy(() -> service.cancelTask(user, TASK_ID))
+                    .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                        assertThat(e.getHttpStatus()).isEqualTo(409);
+                        assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.TASK_STATE_CONFLICT);
+                        assertThat(e.getSimulationErrorCode().getCode()).isEqualTo("SIM-409-001");
+                        assertThat(e.getDetails()).containsEntry("status", terminal.name());
+                    });
+        }
+        verify(repository, never()).updateStatusMonotonic(any());
+        verifyNoInteractions(internalClient, wsNotifier);
+    }
+
+    @Test
+    void cancelPendingTaskAtomicallyMovesToCancelledAndPushesWs() {
+        properties.setCancelEnabled(true);
+        when(repository.findTaskById(TASK_ID)).thenReturn(Optional.of(taskRow(TENANT_ID, SimulationTaskStatus.PENDING)));
+        when(repository.updateStatusMonotonic(any())).thenReturn(true);
+
+        SimulationTaskResponse response = service.cancelTask(engineerUser(), TASK_ID);
+
+        assertThat(response.status()).isEqualTo(SimulationTaskStatus.CANCELLED);
+        assertThat(response.progressPercent()).isEqualTo(100);
+        assertThat(response.finishedAt()).isNotNull();
+        assertThat(response.error()).isNull();
+
+        ArgumentCaptor<TaskRow> captor = ArgumentCaptor.forClass(TaskRow.class);
+        verify(repository).updateStatusMonotonic(captor.capture());
+        TaskRow updated = captor.getValue();
+        assertThat(updated.status()).isEqualTo(SimulationTaskStatus.CANCELLED);
+        assertThat(updated.progressPercent()).isEqualTo(100);
+        assertThat(updated.resultObjectKey()).isNull();
+        assertThat(updated.finishedTime()).isNotNull();
+
+        verify(internalClient, never()).cancelTask(any());
+        verify(wsNotifier).notifyStatus(eq(TENANT_ID.toString()), eq(TASK_ID.toString()),
+                eq(SimulationTaskStatus.CANCELLED), eq(100), anyString(), isNull(), eq("trace-orig"));
+    }
+
+    @Test
+    void cancelRunningTaskCallsInternalCancelAndSwallowsItsFailure() {
+        properties.setCancelEnabled(true);
+        when(repository.findTaskById(TASK_ID)).thenReturn(Optional.of(taskRow(TENANT_ID, SimulationTaskStatus.RUNNING)));
+        when(repository.updateStatusMonotonic(any())).thenReturn(true);
+        doThrow(CoreSimulationException.serviceUnavailable()).when(internalClient).cancelTask(TASK_ID);
+
+        SimulationTaskResponse response = service.cancelTask(engineerUser(), TASK_ID);
+
+        assertThat(response.status()).isEqualTo(SimulationTaskStatus.CANCELLED);
+        verify(internalClient).cancelTask(TASK_ID);
+        verify(wsNotifier).notifyStatus(eq(TENANT_ID.toString()), eq(TASK_ID.toString()),
+                eq(SimulationTaskStatus.CANCELLED), eq(100), anyString(), isNull(), eq("trace-orig"));
+    }
+
+    @Test
+    void lateSimTaskResAfterCancelIsIgnoredIdempotently() {
+        properties.setCancelEnabled(true);
+        when(repository.findTaskById(TASK_ID)).thenReturn(Optional.of(taskRow(TENANT_ID, SimulationTaskStatus.CANCELLED)));
+        when(repository.updateStatusMonotonic(any())).thenReturn(false);
+
+        assertThat(service.handleTaskResponse(responseMessage(TENANT_ID.toString(), TASK_ID.toString(),
+                SimulationTaskStatus.SUCCEEDED, 100, null, null))).isFalse();
+
+        verify(wsNotifier, never()).notifyStatus(anyString(), anyString(), any(), anyInt(), anyString(), any(),
+                anyString());
+        verifyNoInteractions(violationStubService, storageService);
+    }
+
+    @Test
+    void handleTaskResponsePersistsCancelledAndTimeoutTerminalStates() {
+        when(repository.findTaskById(TASK_ID)).thenReturn(Optional.of(taskRow(TENANT_ID, SimulationTaskStatus.RUNNING)));
+        when(repository.updateStatusMonotonic(any())).thenReturn(true);
+
+        assertThat(service.handleTaskResponse(responseMessage(TENANT_ID.toString(), TASK_ID.toString(),
+                SimulationTaskStatus.CANCELLED, 40, null, null))).isTrue();
+
+        ArgumentCaptor<TaskRow> cancelledCaptor = ArgumentCaptor.forClass(TaskRow.class);
+        verify(repository).updateStatusMonotonic(cancelledCaptor.capture());
+        TaskRow cancelled = cancelledCaptor.getValue();
+        assertThat(cancelled.status()).isEqualTo(SimulationTaskStatus.CANCELLED);
+        assertThat(cancelled.progressPercent()).isEqualTo(100);
+        assertThat(cancelled.finishedTime()).isNotNull();
+
+        assertThat(service.handleTaskResponse(responseMessage(TENANT_ID.toString(), TASK_ID.toString(),
+                SimulationTaskStatus.TIMEOUT, 30, null, null))).isTrue();
+        // Fresh captor: reusing the first one would re-capture invocation #1 ahead of the new one.
+        ArgumentCaptor<TaskRow> timeoutCaptor = ArgumentCaptor.forClass(TaskRow.class);
+        verify(repository, times(2)).updateStatusMonotonic(timeoutCaptor.capture());
+        TaskRow timedOut = timeoutCaptor.getAllValues().get(1);
+        assertThat(timedOut.status()).isEqualTo(SimulationTaskStatus.TIMEOUT);
+        assertThat(timedOut.progressPercent()).isEqualTo(100);
+        assertThat(timedOut.errorCode()).isEqualTo("SIM-408-001");
+        assertThat(timedOut.errorReason()).isEqualTo("TIMEOUT");
+        assertThat(timedOut.errorMessage()).isEqualTo("Task timed out");
+        assertThat(timedOut.errorRetryable()).isFalse();
+    }
+
+    // --- PBI-12 timeout Saga fallback (AC-12-7 / AC-12-8) ---
+
+    @Test
+    void sweepTimedOutTasksIsNoOpWhenTimeoutDisabled() {
+        properties.setTimeoutEnabled(false);
+        assertThat(service.sweepTimedOutTasks()).isEqualTo(0);
+        verifyNoInteractions(repository, internalClient, wsNotifier);
+    }
+
+    @Test
+    void sweepTimedOutTasksMarksOverdueTasksTimeoutAndNotifies() {
+        properties.setTimeoutEnabled(true);
+        properties.setTaskTimeoutSeconds(60);
+        TaskRow pending = taskRow(TENANT_ID, SimulationTaskStatus.PENDING);
+        TaskRow running = taskRow(TENANT_ID, SimulationTaskStatus.RUNNING);
+        ArgumentCaptor<Long> pendingCutoff = ArgumentCaptor.forClass(Long.class);
+        ArgumentCaptor<Long> runningCutoff = ArgumentCaptor.forClass(Long.class);
+        when(repository.listTimedOutActiveTasks(pendingCutoff.capture(), runningCutoff.capture()))
+                .thenReturn(List.of(pending, running));
+        when(repository.updateStatusMonotonic(any())).thenReturn(true);
+
+        int swept = service.sweepTimedOutTasks();
+
+        assertThat(swept).isEqualTo(2);
+        long now = System.currentTimeMillis();
+        assertThat(pendingCutoff.getValue()).isBetween(now - 61_000L, now - 59_000L);
+        assertThat(runningCutoff.getValue()).isBetween(now - 63_000L, now - 61_000L);
+
+        ArgumentCaptor<TaskRow> captor = ArgumentCaptor.forClass(TaskRow.class);
+        verify(repository, times(2)).updateStatusMonotonic(captor.capture());
+        for (TaskRow updated : captor.getAllValues()) {
+            assertThat(updated.status()).isEqualTo(SimulationTaskStatus.TIMEOUT);
+            assertThat(updated.progressPercent()).isEqualTo(100);
+            assertThat(updated.errorCode()).isEqualTo("SIM-408-001");
+            assertThat(updated.errorReason()).isEqualTo("TIMEOUT");
+            assertThat(updated.errorMessage()).isEqualTo("Task timed out");
+            assertThat(updated.errorRetryable()).isFalse();
+            assertThat(updated.finishedTime()).isNotNull();
+        }
+        verify(internalClient, times(2)).cancelTask(TASK_ID);
+        verify(wsNotifier, times(2)).notifyStatus(eq(TENANT_ID.toString()), eq(TASK_ID.toString()),
+                eq(SimulationTaskStatus.TIMEOUT), eq(100), anyString(), eq("SIM-408-001"), eq("trace-orig"));
+    }
+
+    @Test
+    void sweepTimedOutTasksSkipsTasksUpdatedConcurrently() {
+        properties.setTimeoutEnabled(true);
+        when(repository.listTimedOutActiveTasks(anyLong(), anyLong()))
+                .thenReturn(List.of(taskRow(TENANT_ID, SimulationTaskStatus.PENDING)));
+        when(repository.updateStatusMonotonic(any())).thenReturn(false);
+
+        assertThat(service.sweepTimedOutTasks()).isEqualTo(0);
+        verifyNoInteractions(internalClient, wsNotifier);
     }
 }

@@ -137,11 +137,15 @@ public class SimulationController {
 
     @PreAuthorize(READ_ROLES)
     @GetMapping("/tasks")
-    public SimulationTaskPageResponse listTasks(@RequestParam(defaultValue = "0") int page,
-                                                @RequestParam(defaultValue = "20") int size,
-                                                @RequestParam(required = false) String status,
-                                                @RequestParam(required = false) UUID modelId) {
-        return orchestrationService.listTasks(tenantId(currentUser()), page, size, status, modelId);
+    public SimulationTaskPageResponse listTasks(@RequestParam(value = "page", defaultValue = "0") int page,
+                                                @RequestParam(value = "size", defaultValue = "20") int size,
+                                                @RequestParam(value = "status", required = false) String status,
+                                                @RequestParam(value = "modelId", required = false) UUID modelId,
+                                                @RequestParam(value = "taskType", required = false) String taskType,
+                                                @RequestParam(value = "createdFrom", required = false) String createdFrom,
+                                                @RequestParam(value = "createdTo", required = false) String createdTo) {
+        return orchestrationService.listTasks(tenantId(currentUser()), page, size, status, modelId,
+                taskType, createdFrom, createdTo);
     }
 
     @PreAuthorize(READ_ROLES)
@@ -158,8 +162,9 @@ public class SimulationController {
 
     @PreAuthorize(READ_ROLES)
     @PostMapping("/tasks/{taskId}/cancel")
-    public CancelResponse cancelTask(@PathVariable UUID taskId) {
-        return orchestrationService.cancelTask(tenantId(currentUser()), taskId);
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public SimulationTaskResponse cancelTask(@PathVariable("taskId") UUID taskId) {
+        return orchestrationService.cancelTask(currentUser(), taskId);
     }
 
     @PreAuthorize(READ_ROLES)

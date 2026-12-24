@@ -85,6 +85,23 @@ public class SimulationInternalClient {
         return response.body() == null ? new byte[0] : response.body();
     }
 
+    /**
+     * PBI-12 / AC-12-5: best-effort cooperative cancel on simulation-service
+     * ({@code POST /internal/simulation/v1/tasks/{taskId}/cancel} with {@code X-Internal-Token}).
+     */
+    public void cancelTask(UUID taskId) {
+        if (taskId == null) {
+            throw CoreSimulationException.badRequest("taskId is required", "taskId", null, "UUID");
+        }
+        HttpResponse<String> response = sendString(INTERNAL_PREFIX + "/tasks/" + taskId + "/cancel", "POST", null);
+        int statusCode = response.statusCode();
+        if (statusCode >= 200 && statusCode < 300) {
+            return;
+        }
+        log.warn("Simulation service returned HTTP {} while cancelling task {}", statusCode, taskId);
+        throw CoreSimulationException.serviceUnavailable();
+    }
+
     public void assertHealthy() {
         if (!isHealthy()) {
             throw CoreSimulationException.serviceUnavailable();

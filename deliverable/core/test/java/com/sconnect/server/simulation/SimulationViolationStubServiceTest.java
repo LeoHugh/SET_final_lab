@@ -4,14 +4,20 @@ package com.sconnect.server.simulation;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sconnect.common.util.JacksonUtil;
+import com.sconnect.server.common.data.alarm.AlarmCreateOrUpdateActiveRequest;
+import com.sconnect.server.common.data.alarm.AlarmSeverity;
+import com.sconnect.server.common.data.id.TenantId;
+import com.sconnect.server.service.telemetry.AlarmSubscriptionService;
 import com.sconnect.server.simulation.config.CoreSimulationProperties;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationViolationEvent;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.Violation;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.ViolationSeverity;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.ViolationType;
 import com.sconnect.server.simulation.service.SimulationViolationStubService;
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -19,6 +25,13 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 /**
  * Sprint 1 alert stub contract: one 16-field {@code SIMULATION_VIOLATION} log event per violation,
@@ -215,5 +228,174 @@ class SimulationViolationStubServiceTest {
         assertThat(emitted.get(0).message())
                 .isEqualTo("BUS_UNDER_VOLTAGE on BUS-9 value=0.9pu limit=0.95pu");
         assertThat(service.getCapturedEvents()).hasSize(1);
+    }
+
+    // --- PBI-11: real platform Alarm linkage (alertStub=false) ---
+
+    private static final UUID TENANT_UUID = UUID.fromString(TENANT_ID);
+
+    private AlarmSubscriptionService enablePlatformAlarms() {
+        properties.setAlertStub(false);
+        AlarmSubscriptionService alarmService = mock(AlarmSubscriptionService.class);
+        service.setAlarmSubscriptionService(alarmService);
+        return alarmService;
+    }
+
+    private static Violation contingencyOverVoltage(String violationId, String contingencyId) {
+        return new Violation(violationId, "N1", contingencyId, ViolationType.BUS_OVER_VOLTAGE,
+                "BUS-2", "Bus 2", 1.08, 1.05, "pu", ViolationSeverity.MINOR);
+    }
+
+    @Test
+    void alertStubDisabledCreatesOnePlatformAlarmPerViolation() {
+        AlarmSubscriptionService alarmService = enablePlatformAlarms();
+
+        List<SimulationViolationEvent> emitted = service.recordViolations(TENANT_ID, TASK_ID, MODEL_ID,
+                List.of(underVoltage("V-1", "BUS-1", "Bus 1"), contingencyOverVoltage("V-2", "C-1")));
+
+        assertThat(emitted).isEmpty();
+        assertThat(service.getCapturedEvents()).isEmpty();
+        ArgumentCaptor<AlarmCreateOrUpdateActiveRequest> captor =
+                ArgumentCaptor.forClass(AlarmCreateOrUpdateActiveRequest.class);
+        verify(alarmService, times(2)).createAlarm(captor.capture());
+        List<AlarmCreateOrUpdateActiveRequest> requests = captor.getAllValues();
+
+        AlarmCreateOrUpdateActiveRequest base = requests.get(0);
+        assertThat(base.getTenantId()).isEqualTo(TenantId.fromUUID(TENANT_UUID));
+        assertThat(base.getOriginator()).isEqualTo(TenantId.fromUUID(TENANT_UUID));
+        assertThat(base.getType()).isEqualTo("SIMULATION_VIOLATION:" + TASK_ID + ":V-1");
+        assertThat(base.getSeverity()).isEqualTo(AlarmSeverity.MAJOR);
+        assertThat(base.getStartTs()).isPositive();
+        assertThat(base.getEndTs()).isEqualTo(base.getStartTs());
+        JsonNode baseDetails = base.getDetails();
+        assertThat(baseDetails.get("source").asText()).isEqualTo("SIMULATION");
+        assertThat(baseDetails.get("taskId").asText()).isEqualTo(TASK_ID);
+        assertThat(baseDetails.get("modelId").asText()).isEqualTo(MODEL_ID);
+        assertThat(baseDetails.get("violationId").asText()).isEqualTo("V-1");
+        assertThat(baseDetails.get("phase").asText()).isEqualTo("LOAD_FLOW");
+        assertThat(baseDetails.get("contingencyId").isNull()).isTrue();
+        assertThat(baseDetails.get("elementId").asText()).isEqualTo("BUS-1");
+        assertThat(baseDetails.get("violationType").asText()).isEqualTo("BUS_UNDER_VOLTAGE");
+        assertThat(baseDetails.get("value").asDouble()).isEqualTo(0.91);
+        assertThat(baseDetails.get("limit").asDouble()).isEqualTo(0.95);
+        assertThat(baseDetails.get("unit").asText()).isEqualTo("pu");
+        assertThat(baseDetails.get("message").asText())
+                .isEqualTo("BUS_UNDER_VOLTAGE on Bus 1 value=0.91pu limit=0.95pu");
+
+        AlarmCreateOrUpdateActiveRequest n1 = requests.get(1);
+        assertThat(n1.getType()).isEqualTo("SIMULATION_VIOLATION:" + TASK_ID + ":V-2");
+        assertThat(n1.getSeverity()).isEqualTo(AlarmSeverity.MINOR);
+        assertThat(n1.getOriginator()).isEqualTo(TenantId.fromUUID(TENANT_UUID));
+        assertThat(n1.getDetails().get("phase").asText()).isEqualTo("N1");
+        assertThat(n1.getDetails().get("contingencyId").asText()).isEqualTo("C-1");
+        assertThat(n1.getDetails().get("violationType").asText()).isEqualTo("BUS_OVER_VOLTAGE");
+        assertThat(n1.getDetails().get("message").asText())
+                .isEqualTo("BUS_OVER_VOLTAGE on Bus 2 value=1.08pu limit=1.05pu contingency=C-1");
+    }
+
+    @Test
+    void platformAlarmSeverityMapsByName() {
+        AlarmSubscriptionService alarmService = enablePlatformAlarms();
+        List<Violation> violations = List.of(
+                new Violation("V-CRIT", "LOAD_FLOW", null, ViolationType.BRANCH_OVERLOAD,
+                        "LINE-1", "Line 1", 118.0, 100.0, "%", ViolationSeverity.CRITICAL),
+                new Violation("V-MAJ", "LOAD_FLOW", null, ViolationType.BUS_UNDER_VOLTAGE,
+                        "BUS-1", "Bus 1", 0.91, 0.95, "pu", ViolationSeverity.MAJOR),
+                new Violation("V-MIN", "N1", "C-1", ViolationType.BUS_OVER_VOLTAGE,
+                        "BUS-2", "Bus 2", 1.08, 1.05, "pu", ViolationSeverity.MINOR));
+
+        service.recordViolations(TENANT_ID, TASK_ID, MODEL_ID, violations);
+
+        ArgumentCaptor<AlarmCreateOrUpdateActiveRequest> captor =
+                ArgumentCaptor.forClass(AlarmCreateOrUpdateActiveRequest.class);
+        verify(alarmService, times(3)).createAlarm(captor.capture());
+        assertThat(captor.getAllValues()).extracting(AlarmCreateOrUpdateActiveRequest::getSeverity)
+                .containsExactly(AlarmSeverity.CRITICAL, AlarmSeverity.MAJOR, AlarmSeverity.MINOR);
+    }
+
+    @Test
+    void platformAlarmModeEmitsZeroAlarmsForCleanResult() {
+        AlarmSubscriptionService alarmService = enablePlatformAlarms();
+
+        assertThat(service.recordViolations(TENANT_ID, TASK_ID, MODEL_ID, List.of())).isEmpty();
+        assertThat(service.recordViolations(TENANT_ID, TASK_ID, MODEL_ID, (List<Violation>) null)).isEmpty();
+        assertThat(service.recordViolations(TENANT_ID, TASK_ID, MODEL_ID,
+                "{\"schemaVersion\":\"1.0\",\"violations\":[]}")).isEmpty();
+        assertThat(service.recordViolations(TENANT_ID, TASK_ID, MODEL_ID, "{\"taskId\":\"x\"}")).isEmpty();
+
+        verifyNoInteractions(alarmService);
+    }
+
+    @Test
+    void platformAlarmCreationIsIdempotentPerTaskAndViolationId() {
+        AlarmSubscriptionService alarmService = enablePlatformAlarms();
+        Violation violation = underVoltage("V-1", "BUS-1", "Bus 1");
+
+        service.recordViolations(TENANT_ID, TASK_ID, MODEL_ID, List.of(violation));
+        service.recordViolations(TENANT_ID, TASK_ID, MODEL_ID, List.of(violation));
+
+        ArgumentCaptor<AlarmCreateOrUpdateActiveRequest> captor =
+                ArgumentCaptor.forClass(AlarmCreateOrUpdateActiveRequest.class);
+        verify(alarmService, times(1)).createAlarm(captor.capture());
+        // The alarm type itself is derived from taskId + violationId, so the platform update path
+        // would also collapse duplicate deliveries of the same sim.task.res message.
+        assertThat(captor.getValue().getType()).isEqualTo("SIMULATION_VIOLATION:" + TASK_ID + ":V-1");
+
+        // Same violationId under another taskId is a distinct alarm type.
+        String otherTaskId = UUID.randomUUID().toString();
+        service.recordViolations(TENANT_ID, otherTaskId, MODEL_ID, List.of(violation));
+        // Fresh captor: reusing the first one would re-capture the TASK_ID alarm ahead of the new one.
+        ArgumentCaptor<AlarmCreateOrUpdateActiveRequest> secondCaptor =
+                ArgumentCaptor.forClass(AlarmCreateOrUpdateActiveRequest.class);
+        verify(alarmService, times(2)).createAlarm(secondCaptor.capture());
+        assertThat(secondCaptor.getAllValues().get(1).getType())
+                .isEqualTo("SIMULATION_VIOLATION:" + otherTaskId + ":V-1");
+    }
+
+    @Test
+    void platformAlarmParsesResultJsonViolations() {
+        AlarmSubscriptionService alarmService = enablePlatformAlarms();
+        String resultJson = "{\"schemaVersion\":\"1.0\",\"violations\":["
+                + "{\"violationId\":\"V-9\",\"phase\":\"N1\",\"contingencyId\":\"C-7\","
+                + "\"type\":\"BUS_OVER_VOLTAGE\",\"elementId\":\"BUS-2\",\"elementName\":\"Bus 2\","
+                + "\"value\":1.08,\"limit\":1.05,\"unit\":\"pu\",\"severity\":\"MINOR\"}]}";
+
+        assertThat(service.recordViolations(TENANT_ID, TASK_ID, MODEL_ID, resultJson)).isEmpty();
+
+        ArgumentCaptor<AlarmCreateOrUpdateActiveRequest> captor =
+                ArgumentCaptor.forClass(AlarmCreateOrUpdateActiveRequest.class);
+        verify(alarmService).createAlarm(captor.capture());
+        AlarmCreateOrUpdateActiveRequest request = captor.getValue();
+        assertThat(request.getType()).isEqualTo("SIMULATION_VIOLATION:" + TASK_ID + ":V-9");
+        assertThat(request.getSeverity()).isEqualTo(AlarmSeverity.MINOR);
+        assertThat(request.getDetails().get("contingencyId").asText()).isEqualTo("C-7");
+    }
+
+    @Test
+    void platformAlarmFailureNeverPropagates() {
+        AlarmSubscriptionService alarmService = enablePlatformAlarms();
+        when(alarmService.createAlarm(any())).thenThrow(new RuntimeException("alarm template disabled"));
+
+        List<SimulationViolationEvent> emitted = service.recordViolations(TENANT_ID, TASK_ID, MODEL_ID,
+                List.of(underVoltage("V-1", "BUS-1", "Bus 1")));
+
+        assertThat(emitted).isEmpty();
+        verify(alarmService).createAlarm(any());
+        // A failed attempt is still marked handled so repeated consumption does not spin.
+        service.recordViolations(TENANT_ID, TASK_ID, MODEL_ID,
+                List.of(underVoltage("V-1", "BUS-1", "Bus 1")));
+        verify(alarmService, times(1)).createAlarm(any());
+    }
+
+    @Test
+    void platformAlarmWithoutInjectedAlarmServiceLogsOnly() {
+        properties.setAlertStub(false);
+        properties.setTaskTimeoutSeconds(60);
+        service = new SimulationViolationStubService(properties);
+
+        assertThat(service.recordViolations(TENANT_ID, TASK_ID, MODEL_ID,
+                List.of(underVoltage("V-1", "BUS-1", "Bus 1")))).isEmpty();
+        assertThat(service.getCapturedEvents()).isEmpty();
+        assertThat(service.isEnabled()).isFalse();
     }
 }
