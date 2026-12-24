@@ -44,6 +44,8 @@ import com.sconnect.server.simulation.model.CoreSimulationContracts.TaskResultRe
 import com.sconnect.server.simulation.model.CoreSimulationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -85,6 +87,7 @@ public class SimulationOrchestrationService {
     private final SimulationViolationStubService violationStubService;
     private final SimulationWsNotifier wsNotifier;
     private final CoreSimulationKafkaBridge kafkaBridge;
+    private final SimulationOpsAndGovernanceService opsAuditService;
 
     public SimulationOrchestrationService(CoreSimulationProperties properties,
                                           SimulationInternalClient internalClient,
@@ -94,6 +97,34 @@ public class SimulationOrchestrationService {
                                           SimulationViolationStubService violationStubService,
                                           SimulationWsNotifier wsNotifier,
                                           CoreSimulationKafkaBridge kafkaBridge) {
+        this(properties, internalClient, storageService, repository, validator,
+                violationStubService, wsNotifier, kafkaBridge, (SimulationOpsAndGovernanceService) null);
+    }
+
+    @Autowired
+    public SimulationOrchestrationService(CoreSimulationProperties properties,
+                                          SimulationInternalClient internalClient,
+                                          CoreSharedStorageService storageService,
+                                          SimulationRepository repository,
+                                          SimulationParameterValidator validator,
+                                          SimulationViolationStubService violationStubService,
+                                          SimulationWsNotifier wsNotifier,
+                                          CoreSimulationKafkaBridge kafkaBridge,
+                                          ObjectProvider<SimulationOpsAndGovernanceService> opsAuditProvider) {
+        this(properties, internalClient, storageService, repository, validator,
+                violationStubService, wsNotifier, kafkaBridge,
+                opsAuditProvider == null ? null : opsAuditProvider.getIfAvailable());
+    }
+
+    public SimulationOrchestrationService(CoreSimulationProperties properties,
+                                          SimulationInternalClient internalClient,
+                                          CoreSharedStorageService storageService,
+                                          SimulationRepository repository,
+                                          SimulationParameterValidator validator,
+                                          SimulationViolationStubService violationStubService,
+                                          SimulationWsNotifier wsNotifier,
+                                          CoreSimulationKafkaBridge kafkaBridge,
+                                          SimulationOpsAndGovernanceService opsAuditService) {
         this.properties = properties;
         this.internalClient = internalClient;
         this.storageService = storageService;
@@ -102,6 +133,7 @@ public class SimulationOrchestrationService {
         this.violationStubService = violationStubService;
         this.wsNotifier = wsNotifier;
         this.kafkaBridge = kafkaBridge;
+        this.opsAuditService = opsAuditService;
     }
 
     // --- features & built-in models ---
@@ -368,28 +400,55 @@ public class SimulationOrchestrationService {
     // --- tasks ---
 
     public SimulationTaskResponse submitTask(UUID tenantId, UUID userId, JsonNode body, String traceId) {
+        String taskTraceId = traceId == null || traceId.isBlank() ? UUID.randomUUID().toString() : traceId;
         // P1: request syntax, modelId must be a UUID
         UUID modelId = SimulationParameterValidator.extractModelId(body);
-        // P2: tenant concurrency + queue capacity
-        long active = repository.countActiveTasks(tenantId);
-        if (active >= (long) properties.getMaxConcurrent() + properties.getQueueCapacity()) {
-            throw new CoreSimulationException(SimulationErrorCode.CAPACITY_EXCEEDED,
-                    "Simulation capacity exceeded, please retry later",
-                    Map.of("maxConcurrent", properties.getMaxConcurrent(),
-                            "queueCapacity", properties.getQueueCapacity()));
+        if (!properties.isRateLimitEnabled()) {
+            // Sprint 1/2 compatibility path when SC_SIM_RATE_LIMIT_ENABLED=false
+            long active = repository.countActiveTasks(tenantId);
+            if (active >= (long) properties.getMaxConcurrent() + properties.getQueueCapacity()) {
+                throw new CoreSimulationException(SimulationErrorCode.CAPACITY_EXCEEDED,
+                        "Simulation capacity exceeded, please retry later",
+                        Map.of("maxConcurrent", properties.getMaxConcurrent(),
+                                "queueCapacity", properties.getQueueCapacity()));
+            }
         }
-        // P3: model lookup (404/403) before any 501/400 check
+        // P3: model lookup (404/403) before any 501/400/503/429 check
         ModelRow model = requireVisibleModel(tenantId, modelId);
-        // P4: feature gates (501) followed by strict field validation (400/422)
+        // P4: feature gates (501) followed by strict field validation (400/422) — invalid requests never consume capacity
         SimulationParameterValidator.ValidatedTaskRequest validated = validator.validate(body);
         validateAdjustmentsAgainstModel(model, validated.parameters());
         validateContingenciesAgainstModel(model, validated.taskType(), validated.parameters());
-        // P5: engine health check
-        internalClient.assertHealthy();
+        // P5: degradation check (503 SIM-503-001 precedes 429 per Sprint 3 §2.6 / AC-14-11)
+        try {
+            internalClient.assertHealthy();
+        } catch (CoreSimulationException e) {
+            recordOpsEvent("SIMULATION_TASK_DEGRADED_REJECT", userId, tenantId, null,
+                    "DEGRADED", SimulationErrorCode.SERVICE_UNAVAILABLE.getCode(), taskTraceId,
+                    Map.of("healthyReplicas", 0));
+            throw e;
+        }
+        // P5b: Sprint 3 global in-flight capacity check (429 SIM-429-001, AC-14-2/14-3/14-11)
+        if (properties.isRateLimitEnabled()) {
+            int healthyReplicas = Math.max(1, internalClient.healthyReplicaCount());
+            long capacity = (long) healthyReplicas * (properties.getMaxConcurrent() + properties.getQueueCapacity());
+            long inFlight = repository.countGlobalActiveTasks();
+            if (inFlight >= capacity) {
+                Map<String, Object> details = Map.of(
+                        "inFlight", inFlight,
+                        "capacity", capacity,
+                        "healthyReplicas", healthyReplicas,
+                        "maxConcurrent", properties.getMaxConcurrent(),
+                        "queueCapacity", properties.getQueueCapacity());
+                recordOpsEvent("SIMULATION_TASK_RATE_LIMITED", userId, tenantId, null,
+                        "RATE_LIMITED", SimulationErrorCode.CAPACITY_EXCEEDED.getCode(), taskTraceId, details);
+                throw new CoreSimulationException(SimulationErrorCode.CAPACITY_EXCEEDED,
+                        "Simulation capacity exceeded, please retry later", details);
+            }
+        }
         // P6: persist task + outbox, then publish sim.task.req
         long now = System.currentTimeMillis();
         UUID taskId = UUID.randomUUID();
-        String taskTraceId = traceId == null || traceId.isBlank() ? UUID.randomUUID().toString() : traceId;
         TaskRow task = new TaskRow(taskId, tenantId, model.id(), model.sha256(), validated.name(),
                 validated.taskType(), SimulationTaskStatus.PENDING, 0,
                 JacksonUtil.writeValueAsString(validated.parameters()), null, null, null, null, null,
@@ -406,7 +465,16 @@ public class SimulationOrchestrationService {
                 taskId.toString(), JacksonUtil.writeValueAsString(request), "PENDING", 0, now, now);
         repository.insertTaskWithOutbox(task, outbox);
         publishTaskRequest(taskId, request);
+        recordOpsEvent("SIMULATION_TASK_SUBMITTED", userId, tenantId, taskId.toString(),
+                "ACCEPTED", null, taskTraceId, Map.of("taskType", validated.taskType().name()));
         return task.toResponse();
+    }
+
+    private void recordOpsEvent(String action, UUID userId, UUID tenantId, String targetId,
+                                String result, String reasonCode, String traceId, Map<String, Object> metadata) {
+        if (opsAuditService != null) {
+            opsAuditService.recordSystemEvent(action, userId, tenantId, targetId, result, reasonCode, traceId, metadata);
+        }
     }
 
     private void publishTaskRequest(UUID taskId, SimTaskRequestMessage request) {
@@ -617,6 +685,13 @@ public class SimulationOrchestrationService {
                     "Simulation task is already in a terminal state",
                     Map.of("taskId", task.id().toString(),
                             "status", task.status() == null ? "UNKNOWN" : task.status().name()));
+        }
+        // AC-14-8: during full-outage degradation, accept cancel (202) without fabricating CANCELLED
+        if (properties.isRateLimitEnabled() && internalClient.healthyReplicaCount() == 0) {
+            recordOpsEvent("SIMULATION_TASK_CANCEL_DEGRADED", actorUserId, task.tenantId(), task.id().toString(),
+                    "DEGRADED_ACCEPTED", SimulationErrorCode.SERVICE_UNAVAILABLE.getCode(), task.traceId(),
+                    Map.of("status", task.status().name()));
+            return task.toResponse();
         }
         TaskRow update = new TaskRow(task.id(), task.tenantId(), task.modelId(), task.modelSha256(), task.name(),
                 task.taskType(), SimulationTaskStatus.CANCELLED, 100, task.parametersJson(), task.summaryJson(),

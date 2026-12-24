@@ -2901,6 +2901,7 @@ simulation:
   task-timeout-seconds: "${SC_SIM_TASK_TIMEOUT_SECONDS:60}"
   # Runtime settings
   internal-url: "${SC_SIM_INTERNAL_URL:http://simulation-service:28193}"
+  internal-urls: "${SC_SIM_INTERNAL_URLS:}"
   internal-token: "${SC_SIM_INTERNAL_TOKEN:}"
   storage-dir: "${SC_SIM_STORAGE_DIR:/var/lib/sconnect/simulation}"
   kafka:

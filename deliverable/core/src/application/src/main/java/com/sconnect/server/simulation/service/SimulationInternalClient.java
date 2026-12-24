@@ -41,9 +41,22 @@ public class SimulationInternalClient {
     public static final String TRACE_HEADER = "X-Trace-Id";
 
     private static final String INTERNAL_PREFIX = "/internal/simulation/v1";
-    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);
+    private static final Duration CONNECT_TIMEOUT = Duration.ofMillis(1200);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration PROBE_TIMEOUT = Duration.ofMillis(1500);
     private static final Logger log = LoggerFactory.getLogger(SimulationInternalClient.class);
+
+    public record ReplicaMetricsSnapshot(
+            String replicaId,
+            String baseUrl,
+            String status,
+            String kluStatus,
+            Integer activeThreads,
+            Integer queuedTasks,
+            Long heapUsedBytes,
+            Long heapMaxBytes,
+            String sampledAt) {
+    }
 
     private final CoreSimulationProperties properties;
     private final HttpClient httpClient;
@@ -86,25 +99,180 @@ public class SimulationInternalClient {
     }
 
     /**
-     * PBI-12 / AC-12-5: best-effort cooperative cancel on simulation-service
-     * ({@code POST /internal/simulation/v1/tasks/{taskId}/cancel} with {@code X-Internal-Token}).
+     * PBI-12 / PBI-15 / AC-15-7: broadcasts cooperative cancel to all configured simulation-service
+     * replicas so the replica holding a RUNNING task interrupts it while others record a tombstone.
      */
     public void cancelTask(UUID taskId) {
         if (taskId == null) {
             throw CoreSimulationException.badRequest("taskId is required", "taskId", null, "UUID");
         }
-        HttpResponse<String> response = sendString(INTERNAL_PREFIX + "/tasks/" + taskId + "/cancel", "POST", null);
-        int statusCode = response.statusCode();
-        if (statusCode >= 200 && statusCode < 300) {
-            return;
+        List<String> urls = replicaUrls();
+        boolean anySucceeded = false;
+        for (String baseUrl : urls) {
+            try {
+                HttpResponse<String> response = sendStringTo(baseUrl, INTERNAL_PREFIX + "/tasks/" + taskId + "/cancel",
+                        "POST", null, REQUEST_TIMEOUT);
+                int statusCode = response.statusCode();
+                if (statusCode >= 200 && statusCode < 300) {
+                    anySucceeded = true;
+                } else {
+                    log.warn("Simulation replica {} returned HTTP {} while cancelling task {}", baseUrl, statusCode, taskId);
+                }
+            } catch (RuntimeException e) {
+                log.warn("Simulation replica {} unreachable while cancelling task {}: {}", baseUrl, taskId, e.getMessage());
+            }
         }
-        log.warn("Simulation service returned HTTP {} while cancelling task {}", statusCode, taskId);
-        throw CoreSimulationException.serviceUnavailable();
+        if (!anySucceeded) {
+            throw CoreSimulationException.serviceUnavailable();
+        }
     }
 
     public void assertHealthy() {
         if (!isHealthy()) {
             throw CoreSimulationException.serviceUnavailable();
+        }
+    }
+
+    public int healthyReplicaCount() {
+        List<String> urls = replicaUrls();
+        if (urls.isEmpty()) {
+            return 0;
+        }
+        int healthy = 0;
+        for (String baseUrl : urls) {
+            if (isReplicaHealthy(baseUrl)) {
+                healthy++;
+            }
+        }
+        return healthy;
+    }
+
+    public List<ReplicaMetricsSnapshot> scrapeReplicaMetrics() {
+        List<String> urls = replicaUrls();
+        List<ReplicaMetricsSnapshot> snapshots = new java.util.ArrayList<>(urls.size());
+        for (int i = 0; i < urls.size(); i++) {
+            String baseUrl = urls.get(i);
+            String replicaId = deriveReplicaId(baseUrl, i + 1);
+            String now = java.time.Instant.now().toString();
+            String status = "DOWN";
+            String kluStatus = "DOWN";
+            try {
+                HttpResponse<String> healthResp = sendStringTo(baseUrl, "/actuator/health", "GET", null, PROBE_TIMEOUT);
+                if (healthResp.statusCode() == 200) {
+                    JsonNode body = JacksonUtil.toJsonNode(healthResp.body());
+                    if (body != null && "UP".equalsIgnoreCase(body.path("status").asText())) {
+                        status = "UP";
+                        kluStatus = body.path("components").path("klu").path("status").asText("UP");
+                    }
+                }
+            } catch (RuntimeException e) {
+                log.debug("Health probe failed for {}: {}", replicaId, e.getMessage());
+            }
+            Integer activeThreads = null;
+            Integer queuedTasks = null;
+            Long heapUsed = null;
+            Long heapMax = null;
+            if ("UP".equals(status)) {
+                try {
+                    HttpResponse<String> promResp = sendStringTo(baseUrl, "/actuator/prometheus", "GET", null, PROBE_TIMEOUT);
+                    if (promResp.statusCode() == 200 && promResp.body() != null) {
+                        String prom = promResp.body();
+                        activeThreads = parsePrometheusInt(prom, "executor_active_threads", "simulation-solver");
+                        queuedTasks = parsePrometheusInt(prom, "executor_queued_tasks", "simulation-solver");
+                        heapUsed = sumPrometheusMetric(prom, "jvm_memory_used_bytes", "area=\"heap\"");
+                        heapMax = sumPrometheusMetric(prom, "jvm_memory_max_bytes", "area=\"heap\"");
+                    }
+                } catch (RuntimeException e) {
+                    log.debug("Prometheus scrape failed for {}: {}", replicaId, e.getMessage());
+                }
+            }
+            snapshots.add(new ReplicaMetricsSnapshot(
+                    replicaId, baseUrl, status, kluStatus, activeThreads, queuedTasks, heapUsed, heapMax, now));
+        }
+        return List.copyOf(snapshots);
+    }
+
+    private boolean isReplicaHealthy(String baseUrl) {
+        try {
+            HttpResponse<String> response = sendStringTo(baseUrl, "/actuator/health", "GET", null, PROBE_TIMEOUT);
+            if (response.statusCode() != 200) {
+                return false;
+            }
+            JsonNode body = JacksonUtil.toJsonNode(response.body());
+            return body != null && "UP".equalsIgnoreCase(body.path("status").asText());
+        } catch (RuntimeException e) {
+            log.warn("Simulation service health probe {} failed: {}", baseUrl, e.getMessage());
+            return false;
+        }
+    }
+
+    private List<String> replicaUrls() {
+        List<String> urls = properties.resolvedInternalUrls();
+        if (!urls.isEmpty()) {
+            return urls;
+        }
+        String fallback = properties.getInternalUrl() == null ? "" : properties.getInternalUrl().trim();
+        return fallback.isEmpty() ? List.of() : List.of(fallback);
+    }
+
+    private static String deriveReplicaId(String baseUrl, int index) {
+        try {
+            String host = URI.create(baseUrl).getHost();
+            if (host != null && !host.isBlank()) {
+                return host;
+            }
+        } catch (RuntimeException ignored) {
+        }
+        return "simulation-service-" + index;
+    }
+
+    private static Integer parsePrometheusInt(String prom, String metricName, String labelHint) {
+        Double val = null;
+        for (String line : prom.split("\\R")) {
+            if (line.isEmpty() || line.startsWith("#") || !line.startsWith(metricName)) {
+                continue;
+            }
+            if (labelHint != null && !line.contains(labelHint)) {
+                continue;
+            }
+            Double parsed = parsePromValue(line);
+            if (parsed != null) {
+                val = parsed;
+                break;
+            }
+        }
+        return val == null ? 0 : (int) Math.round(val);
+    }
+
+    private static Long sumPrometheusMetric(String prom, String metricName, String labelContains) {
+        double sum = 0.0;
+        boolean found = false;
+        for (String line : prom.split("\\R")) {
+            if (line.isEmpty() || line.startsWith("#") || !line.startsWith(metricName)) {
+                continue;
+            }
+            if (labelContains != null && !line.contains(labelContains)) {
+                continue;
+            }
+            Double parsed = parsePromValue(line);
+            if (parsed != null && parsed >= 0) {
+                sum += parsed;
+                found = true;
+            }
+        }
+        return found ? Math.round(sum) : null;
+    }
+
+    private static Double parsePromValue(String line) {
+        int lastSpace = line.lastIndexOf(' ');
+        if (lastSpace < 0 || lastSpace >= line.length() - 1) {
+            return null;
+        }
+        try {
+            double v = Double.parseDouble(line.substring(lastSpace + 1).trim());
+            return Double.isFinite(v) ? v : null;
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 
@@ -157,77 +325,77 @@ public class SimulationInternalClient {
     }
 
     public boolean isHealthy() {
-        try {
-            HttpResponse<String> response = sendString("/actuator/health");
-            if (response.statusCode() != 200) {
-                return false;
-            }
-            JsonNode body = JacksonUtil.toJsonNode(response.body());
-            return body != null && "UP".equalsIgnoreCase(body.path("status").asText());
-        } catch (RuntimeException e) {
-            log.warn("Simulation service health probe failed: {}", e.getMessage());
-            return false;
-        }
+        return healthyReplicaCount() > 0;
     }
 
     private HttpResponse<String> sendString(String path) {
-        return sendString(request(path));
+        return sendString(path, "GET", null);
     }
 
     private HttpResponse<String> sendString(String path, String method, String payload) {
-        return sendString(request(path, method, payload));
+        List<String> urls = replicaUrls();
+        CoreSimulationException lastFailure = null;
+        for (String baseUrl : urls) {
+            try {
+                return sendStringTo(baseUrl, path, method, payload, REQUEST_TIMEOUT);
+            } catch (CoreSimulationException e) {
+                lastFailure = e;
+            }
+        }
+        throw lastFailure != null ? lastFailure : CoreSimulationException.serviceUnavailable();
     }
 
-    private HttpResponse<String> sendString(HttpRequest request) {
+    private HttpResponse<String> sendStringTo(String baseUrl, String path, String method, String payload, Duration timeout) {
+        HttpRequest req = requestFor(baseUrl, path, method, payload, timeout);
         try {
-            return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            return httpClient.send(req, HttpResponse.BodyHandlers.ofString());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw CoreSimulationException.serviceUnavailable();
         } catch (IOException | RuntimeException e) {
-            log.warn("Simulation service request {} failed: {}", request.uri(), e.getMessage());
+            log.warn("Simulation service request {} failed: {}", req.uri(), e.getMessage());
             throw CoreSimulationException.serviceUnavailable();
         }
     }
 
     private HttpResponse<byte[]> sendBytes(String path) {
-        try {
-            return httpClient.send(request(path), HttpResponse.BodyHandlers.ofByteArray());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw CoreSimulationException.serviceUnavailable();
-        } catch (IOException | RuntimeException e) {
-            log.warn("Simulation service request {} failed: {}", path, e.getMessage());
-            throw CoreSimulationException.serviceUnavailable();
+        List<String> urls = replicaUrls();
+        CoreSimulationException lastFailure = null;
+        for (String baseUrl : urls) {
+            HttpRequest req = requestFor(baseUrl, path, "GET", null, REQUEST_TIMEOUT);
+            try {
+                return httpClient.send(req, HttpResponse.BodyHandlers.ofByteArray());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw CoreSimulationException.serviceUnavailable();
+            } catch (IOException | RuntimeException e) {
+                log.warn("Simulation service request {} failed: {}", req.uri(), e.getMessage());
+                lastFailure = CoreSimulationException.serviceUnavailable();
+            }
         }
+        throw lastFailure != null ? lastFailure : CoreSimulationException.serviceUnavailable();
     }
 
-    private HttpRequest request(String path) {
-        return requestBuilder(path).GET().build();
-    }
-
-    private HttpRequest request(String path, String method, String payload) {
-        HttpRequest.Builder builder = requestBuilder(path)
-                .header("Content-Type", "application/json");
-        HttpRequest.BodyPublisher publisher = payload == null
-                ? HttpRequest.BodyPublishers.noBody()
-                : HttpRequest.BodyPublishers.ofString(payload);
-        return builder.method(method, publisher).build();
-    }
-
-    private HttpRequest.Builder requestBuilder(String path) {
-        String baseUrl = properties.getInternalUrl() == null ? "" : properties.getInternalUrl().trim();
-        while (baseUrl.endsWith("/")) {
-            baseUrl = baseUrl.substring(0, baseUrl.length() - 1);
+    private HttpRequest requestFor(String baseUrl, String path, String method, String payload, Duration timeout) {
+        String cleanBase = baseUrl == null ? "" : baseUrl.trim();
+        while (cleanBase.endsWith("/")) {
+            cleanBase = cleanBase.substring(0, cleanBase.length() - 1);
         }
-        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + path))
-                .timeout(REQUEST_TIMEOUT)
-                .header("Accept", "application/json");
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(cleanBase + path))
+                .timeout(timeout)
+                .header("Accept", path.contains("prometheus") ? "text/plain" : "application/json");
         String token = properties.getInternalToken();
         if (token != null && !token.isEmpty()) {
             builder.header(TOKEN_HEADER, token);
         }
-        return builder;
+        if ("GET".equalsIgnoreCase(method)) {
+            return builder.GET().build();
+        }
+        builder.header("Content-Type", "application/json");
+        HttpRequest.BodyPublisher publisher = payload == null
+                ? HttpRequest.BodyPublishers.noBody()
+                : HttpRequest.BodyPublishers.ofString(payload);
+        return builder.method(method, publisher).build();
     }
 
     private static void ensureSuccess(int statusCode, String action) {

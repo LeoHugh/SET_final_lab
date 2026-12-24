@@ -14,6 +14,10 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "simulation")
 public class CoreSimulationProperties {
 
+    public static final int MIN_MAX_CONCURRENT = 1;
+    public static final int MAX_MAX_CONCURRENT = 8;
+    public static final int MIN_QUEUE_CAPACITY = 1;
+    public static final int MAX_QUEUE_CAPACITY = 50;
     public static final int MIN_TASK_TIMEOUT_SECONDS = 1;
     public static final int MAX_TASK_TIMEOUT_SECONDS = 3600;
 
@@ -34,21 +38,64 @@ public class CoreSimulationProperties {
 
     // --- Runtime settings ---
     private String internalUrl = "http://simulation-service:28193";
+    private String internalUrls = "";
     private String internalToken = "";
     private String storageDir = "/var/lib/sconnect/simulation";
     private Kafka kafka = new Kafka();
 
     /**
-     * PBI-12 / AC-12-9: {@code taskTimeoutSeconds} must stay inside {@code [1, 3600]} so a bad
-     * deployment value fails fast during startup instead of silently disabling the timeout Saga.
+     * Sprint 3 frozen startup validation:
+     * {@code maxConcurrent} in [1, 8], {@code queueCapacity} in [1, 50],
+     * {@code taskTimeoutSeconds} in [1, 3600].
      */
     @PostConstruct
     public void validate() {
+        if (maxConcurrent < MIN_MAX_CONCURRENT || maxConcurrent > MAX_MAX_CONCURRENT) {
+            throw new IllegalArgumentException("simulation.max-concurrent must be within ["
+                    + MIN_MAX_CONCURRENT + ", " + MAX_MAX_CONCURRENT + "], got " + maxConcurrent);
+        }
+        if (queueCapacity < MIN_QUEUE_CAPACITY || queueCapacity > MAX_QUEUE_CAPACITY) {
+            throw new IllegalArgumentException("simulation.queue-capacity must be within ["
+                    + MIN_QUEUE_CAPACITY + ", " + MAX_QUEUE_CAPACITY + "], got " + queueCapacity);
+        }
         if (taskTimeoutSeconds < MIN_TASK_TIMEOUT_SECONDS || taskTimeoutSeconds > MAX_TASK_TIMEOUT_SECONDS) {
             throw new IllegalArgumentException("simulation.task-timeout-seconds must be within ["
                     + MIN_TASK_TIMEOUT_SECONDS + ", " + MAX_TASK_TIMEOUT_SECONDS + "], got "
                     + taskTimeoutSeconds);
         }
+    }
+
+    public String getInternalUrls() {
+        return internalUrls;
+    }
+
+    public void setInternalUrls(String internalUrls) {
+        this.internalUrls = internalUrls;
+    }
+
+    public java.util.List<String> resolvedInternalUrls() {
+        java.util.List<String> urls = new java.util.ArrayList<>();
+        if (internalUrls != null && !internalUrls.isBlank()) {
+            for (String part : internalUrls.split(",")) {
+                String trimmed = part.trim();
+                while (trimmed.endsWith("/")) {
+                    trimmed = trimmed.substring(0, trimmed.length() - 1);
+                }
+                if (!trimmed.isEmpty() && !urls.contains(trimmed)) {
+                    urls.add(trimmed);
+                }
+            }
+        }
+        if (urls.isEmpty() && internalUrl != null && !internalUrl.isBlank()) {
+            String trimmed = internalUrl.trim();
+            while (trimmed.endsWith("/")) {
+                trimmed = trimmed.substring(0, trimmed.length() - 1);
+            }
+            if (!trimmed.isEmpty()) {
+                urls.add(trimmed);
+            }
+        }
+        return java.util.List.copyOf(urls);
     }
 
     public static class Kafka {

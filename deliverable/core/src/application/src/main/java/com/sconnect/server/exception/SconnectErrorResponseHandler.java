@@ -114,6 +114,8 @@ public class SconnectErrorResponseHandler extends ResponseEntityExceptionHandler
     }
 
     private static final String SIMULATION_API_PREFIX = "/api/simulation";
+    private static final String SIMULATION_ADMIN_OPS_PREFIX = "/api/admin/simulation";
+    private static final String SIMULATION_ADMIN_USERS_PREFIX = "/api/admin/users/";
 
     private static boolean isSimulationApi(HttpServletRequest request) {
         if (request == null) {
@@ -127,7 +129,14 @@ public class SconnectErrorResponseHandler extends ResponseEntityExceptionHandler
         if (contextPath != null && !contextPath.isEmpty() && uri.startsWith(contextPath)) {
             uri = uri.substring(contextPath.length());
         }
-        return uri.equals(SIMULATION_API_PREFIX) || uri.startsWith(SIMULATION_API_PREFIX + "/");
+        if (uri.equals(SIMULATION_API_PREFIX) || uri.startsWith(SIMULATION_API_PREFIX + "/")) {
+            return true;
+        }
+        if (uri.equals(SIMULATION_ADMIN_OPS_PREFIX) || uri.startsWith(SIMULATION_ADMIN_OPS_PREFIX + "/")) {
+            return true;
+        }
+        return uri.startsWith(SIMULATION_ADMIN_USERS_PREFIX)
+                && (uri.contains("/roles/SIMULATION_ENGINEER") || uri.endsWith("/tenant"));
     }
 
     private static String simulationTraceId(HttpServletRequest request) {
