@@ -379,7 +379,7 @@ public class SimulationParameterValidator {
         }
         if (adjustments.size() > 200) {
             throw CoreSimulationException.badRequest("adjustments exceeds 200 items",
-                    "adjustments", adjustments.size(), "0..200 items");
+                    "parameters.adjustments", adjustments.size(), "0..200 items");
         }
         com.fasterxml.jackson.databind.node.ArrayNode array = JsonNodeFactory.instance.arrayNode();
         Set<String> elementIds = new HashSet<>();
@@ -416,23 +416,32 @@ public class SimulationParameterValidator {
                         path + ".targetPMw", targetP, "number in [-10000, 10000]");
             }
             double targetPMw = targetP.asDouble();
-            if (targetPMw < -10000 || targetPMw > 10000) {
+            if (Double.isNaN(targetPMw) || Double.isInfinite(targetPMw)
+                    || targetPMw < -10000 || targetPMw > 10000) {
                 throw CoreSimulationException.badRequest("adjustment targetPMw out of range",
                         path + ".targetPMw", targetPMw, "[-10000, 10000]");
             }
             JsonNode targetQ = item.get("targetQMvar");
-            if (targetQ != null && !targetQ.isNull() && !targetQ.isNumber()) {
-                throw CoreSimulationException.badRequest("adjustment targetQMvar must be a number or null",
-                        path + ".targetQMvar", targetQ, "number or null");
+            Double targetQMvar = null;
+            if (targetQ != null && !targetQ.isNull()) {
+                if (!targetQ.isNumber()) {
+                    throw CoreSimulationException.badRequest("adjustment targetQMvar must be a number or null",
+                            path + ".targetQMvar", targetQ, "number or null");
+                }
+                targetQMvar = targetQ.asDouble();
+                if (Double.isNaN(targetQMvar) || Double.isInfinite(targetQMvar)) {
+                    throw CoreSimulationException.badRequest("adjustment targetQMvar must be finite",
+                            path + ".targetQMvar", targetQMvar, "finite number or null");
+                }
             }
             ObjectNode copy = JsonNodeFactory.instance.objectNode();
             copy.put("elementType", elementType.asText());
             copy.put("elementId", elementId.asText());
             copy.put("targetPMw", targetPMw);
-            if (targetQ == null || targetQ.isNull()) {
+            if (targetQMvar == null) {
                 copy.putNull("targetQMvar");
             } else {
-                copy.put("targetQMvar", targetQ.asDouble());
+                copy.put("targetQMvar", targetQMvar);
             }
             array.add(copy);
         }

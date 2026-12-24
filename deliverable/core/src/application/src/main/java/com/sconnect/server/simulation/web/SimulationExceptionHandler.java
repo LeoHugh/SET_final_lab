@@ -19,6 +19,9 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -50,17 +53,33 @@ public class SimulationExceptionHandler {
 
     @ExceptionHandler({HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class,
-            MissingServletRequestParameterException.class})
+            MissingServletRequestParameterException.class,
+            MissingServletRequestPartException.class,
+            MultipartException.class})
     public ResponseEntity<SimulationErrorResponse> handleBadRequest(Exception e, HttpServletRequest request) {
         Map<String, Object> details = new LinkedHashMap<>();
         if (e instanceof MethodArgumentTypeMismatchException mismatch) {
             details.put("field", mismatch.getName());
         } else if (e instanceof MissingServletRequestParameterException missing) {
             details.put("field", missing.getParameterName());
+        } else if (e instanceof MissingServletRequestPartException missingPart) {
+            details.put("field", missingPart.getRequestPartName());
+        } else if (e instanceof MultipartException) {
+            details.put("field", "file");
         }
         CoreSimulationException invalidArgument = new CoreSimulationException(SimulationErrorCode.INVALID_ARGUMENT,
                 "Invalid request parameter or body", details);
         return respond(invalidArgument.getHttpStatus(), invalidArgument.toErrorResponse(traceId(request)));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<SimulationErrorResponse> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException e,
+                                                                                HttpServletRequest request) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("field", "file");
+        CoreSimulationException tooLarge = new CoreSimulationException(SimulationErrorCode.MODEL_FILE_TOO_LARGE,
+                "Uploaded model file exceeds the 20 MB limit", details);
+        return respond(tooLarge.getHttpStatus(), tooLarge.toErrorResponse(traceId(request)));
     }
 
     @ExceptionHandler(Exception.class)

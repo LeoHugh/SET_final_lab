@@ -4,6 +4,9 @@ package com.sconnect.server.simulation.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sconnect.common.util.JacksonUtil;
+import com.sconnect.server.common.data.id.TenantId;
+import com.sconnect.server.common.data.id.UserId;
+import com.sconnect.server.service.security.model.SecurityUser;
 import com.sconnect.server.simulation.config.CoreSimulationProperties;
 import com.sconnect.server.simulation.dao.SimulationRepository;
 import com.sconnect.server.simulation.dao.SimulationRepository.ModelRow;
@@ -11,17 +14,20 @@ import com.sconnect.server.simulation.dao.SimulationRepository.OutboxRow;
 import com.sconnect.server.simulation.dao.SimulationRepository.PageResult;
 import com.sconnect.server.simulation.dao.SimulationRepository.TaskRow;
 import com.sconnect.server.simulation.kafka.CoreSimulationKafkaBridge;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.AdjustmentElementType;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.BuiltInCase;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.BuiltInCaseDescriptor;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.CancelResponse;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.DiagramReference;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.DiagramType;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.ElementSummary;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.Features;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.GridModelPageResponse;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.GridModelResponse;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.ModelFormat;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.ModelRef;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.ModelSourceType;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.ModelValidationResponse;
 import static com.sconnect.server.simulation.model.CoreSimulationContracts.SCHEMA_VERSION;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimTaskRequestMessage;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimTaskResponseMessage;
@@ -36,9 +42,14 @@ import com.sconnect.server.simulation.model.CoreSimulationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -51,8 +62,12 @@ import java.util.UUID;
 public class SimulationOrchestrationService {
 
     private static final Logger log = LoggerFactory.getLogger(SimulationOrchestrationService.class);
+    private static final Logger AUDIT_LOG = LoggerFactory.getLogger("SIMULATION_MODEL_AUDIT");
     private static final int DEFAULT_PAGE_SIZE = 20;
     private static final int MAX_PAGE_SIZE = 100;
+    private static final long MAX_MODEL_SIZE_BYTES = 20L * 1024L * 1024L;
+    private static final int XXE_SCAN_PREFIX_BYTES = 64 * 1024;
+    private static final int MAX_MODEL_NAME_LENGTH = 128;
 
     private final CoreSimulationProperties properties;
     private final SimulationInternalClient internalClient;
@@ -121,8 +136,188 @@ public class SimulationOrchestrationService {
         return model.toResponse();
     }
 
-    public GridModelResponse uploadModel() {
-        throw CoreSimulationException.featureNotAvailable("customModelUpload");
+    public GridModelResponse uploadModel(SecurityUser user, MultipartFile file, String name) {
+        UUID tenantId = user == null ? null : tenantIdOf(user);
+        UUID userId = user == null ? null : userIdOf(user);
+        String traceId = UUID.randomUUID().toString();
+
+        // P2: capability switch precedes request validation
+        if (!properties.isCustomModelEnabled()) {
+            auditReject(tenantId, userId, null, sizeOf(file),
+                    SimulationErrorCode.FEATURE_NOT_AVAILABLE.getCode(), traceId);
+            throw CoreSimulationException.featureNotAvailable("customModelUpload");
+        }
+        if (file == null) {
+            auditReject(tenantId, userId, null, null, SimulationErrorCode.INVALID_ARGUMENT.getCode(), traceId);
+            throw CoreSimulationException.badRequest("file is required", "file", null, "multipart file");
+        }
+        String originalFilename = file.getOriginalFilename();
+        if (originalFilename == null || originalFilename.isBlank()) {
+            auditReject(tenantId, userId, null, sizeOf(file), SimulationErrorCode.INVALID_ARGUMENT.getCode(), traceId);
+            throw CoreSimulationException.badRequest("file name is required", "file", originalFilename,
+                    "non-blank file name");
+        }
+        String trimmedName = null;
+        if (name != null) {
+            trimmedName = name.trim();
+            if (trimmedName.isEmpty() || trimmedName.length() > MAX_MODEL_NAME_LENGTH) {
+                auditReject(tenantId, userId, null, sizeOf(file), SimulationErrorCode.INVALID_ARGUMENT.getCode(), traceId);
+                throw CoreSimulationException.badRequest("name must be 1..128 non-blank characters", "name", name,
+                        "1..128 non-blank characters");
+            }
+        }
+        long sizeBytes = file.getSize();
+
+        // P4: file name safety, format whitelist, size limit, content inspection in that order
+        if (isUnsafeFilename(originalFilename)) {
+            auditReject(tenantId, userId, null, sizeBytes, SimulationErrorCode.INVALID_MODEL_FILE.getCode(), traceId);
+            throw CoreSimulationException.invalidModelFileField("Model file name is not allowed", "file", originalFilename);
+        }
+        int lastDot = originalFilename.lastIndexOf('.');
+        String extension = lastDot >= 0 && lastDot < originalFilename.length() - 1
+                ? originalFilename.substring(lastDot + 1).toLowerCase(Locale.ROOT) : "";
+        ModelFormat format = switch (extension) {
+            case "xiidm" -> ModelFormat.XIIDM;
+            case "cdf" -> ModelFormat.IEEE_CDF;
+            case "m" -> ModelFormat.MATPOWER;
+            default -> null;
+        };
+        if (format == null) {
+            auditReject(tenantId, userId, null, sizeBytes, SimulationErrorCode.UNSUPPORTED_MODEL_FORMAT.getCode(), traceId);
+            throw CoreSimulationException.unsupportedModelFormat("Unsupported model file format", originalFilename);
+        }
+        if (sizeBytes > MAX_MODEL_SIZE_BYTES) {
+            auditReject(tenantId, userId, null, sizeBytes, SimulationErrorCode.MODEL_FILE_TOO_LARGE.getCode(), traceId);
+            throw CoreSimulationException.modelFileTooLarge("Uploaded model file exceeds the 20 MB limit",
+                    sizeBytes, MAX_MODEL_SIZE_BYTES);
+        }
+        byte[] bytes;
+        try {
+            bytes = file.getBytes();
+        } catch (IOException e) {
+            auditReject(tenantId, userId, null, sizeBytes, SimulationErrorCode.INVALID_MODEL_FILE.getCode(), traceId);
+            throw new CoreSimulationException(SimulationErrorCode.INVALID_MODEL_FILE,
+                    "Unable to read uploaded model file", Map.of("field", "file"));
+        }
+        if (bytes == null) {
+            bytes = new byte[0];
+        }
+        String sha256 = CoreSharedStorageService.sha256Hex(bytes);
+        long actualSize = bytes.length;
+        if (actualSize == 0) {
+            auditReject(tenantId, userId, sha256, actualSize, SimulationErrorCode.INVALID_MODEL_FILE.getCode(), traceId);
+            throw CoreSimulationException.invalidModelFileField("Model file is empty", "file", originalFilename);
+        }
+        if (containsXxeSignature(bytes)) {
+            auditReject(tenantId, userId, sha256, actualSize, SimulationErrorCode.INVALID_MODEL_FILE.getCode(), traceId);
+            throw CoreSimulationException.invalidModelFileField(
+                    "Model file contains forbidden XML external entity constructs", "file", originalFilename);
+        }
+
+        String resolvedName = trimmedName != null ? trimmedName : deriveModelName(originalFilename, lastDot);
+        UUID modelId = UUID.randomUUID();
+        CoreSharedStorageService.StoredModel stored;
+        try {
+            stored = storageService.writeModel(tenantId, modelId, format.name(), bytes);
+        } catch (RuntimeException e) {
+            String code = e instanceof CoreSimulationException c
+                    ? c.getSimulationErrorCode().getCode() : SimulationErrorCode.INTERNAL_ERROR.getCode();
+            auditReject(tenantId, userId, sha256, actualSize, code, traceId);
+            throw e;
+        }
+        ModelValidationResponse validation;
+        try {
+            validation = internalClient.validateModel(format.name(), stored.objectKey(), stored.sha256());
+            if (validation == null) {
+                throw CoreSimulationException.serviceUnavailable();
+            }
+        } catch (RuntimeException e) {
+            String code = e instanceof CoreSimulationException c
+                    ? c.getSimulationErrorCode().getCode() : SimulationErrorCode.INTERNAL_ERROR.getCode();
+            try {
+                storageService.deleteObject(stored.objectKey());
+            } catch (RuntimeException cleanupFailure) {
+                log.warn("Failed to delete rejected model object {}: {}", stored.objectKey(), cleanupFailure.getMessage());
+            }
+            auditReject(tenantId, userId, stored.sha256(), stored.sizeBytes(), code, traceId);
+            throw e;
+        }
+
+        long now = System.currentTimeMillis();
+        ModelRow model = new ModelRow(modelId, tenantId, resolvedName, ModelSourceType.UPLOAD, null, format,
+                stored.objectKey(), stored.sha256(), stored.sizeBytes(),
+                validation.busCount(), validation.branchCount(), validation.generatorCount(),
+                false, userId, now);
+        repository.insertModel(model);
+        internalClient.cacheElementSummary(modelId, stored.sha256(), validation.elementSummary());
+        auditSuccess(tenantId, userId, stored.sha256(), stored.sizeBytes(), modelId, format, traceId);
+        return model.toResponse();
+    }
+
+    private static boolean isUnsafeFilename(String filename) {
+        String lower = filename.toLowerCase(Locale.ROOT);
+        return lower.contains("..") || lower.contains("/") || lower.contains("\\")
+                || lower.contains("%2e") || filename.indexOf('\0') >= 0;
+    }
+
+    private static boolean containsXxeSignature(byte[] bytes) {
+        int length = Math.min(bytes.length, XXE_SCAN_PREFIX_BYTES);
+        String prefix = new String(bytes, 0, length, StandardCharsets.UTF_8).toLowerCase(Locale.ROOT);
+        return prefix.contains("<!doctype") || prefix.contains("<!entity")
+                || prefix.contains("xi:include") || prefix.contains("http://www.w3.org/2001/xinclude");
+    }
+
+    private static String deriveModelName(String filename, int lastDot) {
+        String base = lastDot > 0 ? filename.substring(0, lastDot) : filename;
+        String trimmed = base.trim();
+        if (trimmed.isEmpty()) {
+            trimmed = filename.trim();
+        }
+        if (trimmed.length() > MAX_MODEL_NAME_LENGTH) {
+            trimmed = trimmed.substring(0, MAX_MODEL_NAME_LENGTH);
+        }
+        return trimmed;
+    }
+
+    private static UUID tenantIdOf(SecurityUser user) {
+        TenantId tenantId = user.getTenantId();
+        return tenantId == null ? null : tenantId.getId();
+    }
+
+    private static UUID userIdOf(SecurityUser user) {
+        UserId id = user.getId();
+        return id == null ? null : id.getId();
+    }
+
+    private static Long sizeOf(MultipartFile file) {
+        return file == null ? null : file.getSize();
+    }
+
+    private static void auditReject(UUID tenantId, UUID userId, String sha256, Long sizeBytes,
+                                    String code, String traceId) {
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("event", "SIMULATION_MODEL_UPLOAD_REJECTED");
+        entry.put("tenantId", tenantId == null ? "" : tenantId.toString());
+        entry.put("userId", userId == null ? "" : userId.toString());
+        entry.put("sha256", sha256 == null ? "" : sha256);
+        entry.put("sizeBytes", sizeBytes == null ? 0L : sizeBytes);
+        entry.put("code", code);
+        entry.put("traceId", traceId);
+        AUDIT_LOG.info(JacksonUtil.writeValueAsString(entry));
+    }
+
+    private static void auditSuccess(UUID tenantId, UUID userId, String sha256, long sizeBytes,
+                                     UUID modelId, ModelFormat format, String traceId) {
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("event", "SIMULATION_MODEL_UPLOAD_SUCCEEDED");
+        entry.put("tenantId", tenantId == null ? "" : tenantId.toString());
+        entry.put("userId", userId == null ? "" : userId.toString());
+        entry.put("sha256", sha256 == null ? "" : sha256);
+        entry.put("sizeBytes", sizeBytes);
+        entry.put("modelId", modelId.toString());
+        entry.put("format", format.name());
+        entry.put("traceId", traceId);
+        AUDIT_LOG.info(JacksonUtil.writeValueAsString(entry));
     }
 
     // --- model registry ---
@@ -179,6 +374,7 @@ public class SimulationOrchestrationService {
         ModelRow model = requireVisibleModel(tenantId, modelId);
         // P4: feature gates (501) followed by strict field validation (400/422)
         SimulationParameterValidator.ValidatedTaskRequest validated = validator.validate(body);
+        validateAdjustmentsAgainstModel(model, validated.parameters());
         // P5: engine health check
         internalClient.assertHealthy();
         // P6: persist task + outbox, then publish sim.task.req
@@ -216,6 +412,50 @@ public class SimulationOrchestrationService {
         repository.updateOutboxStatus(taskId, "PENDING", 1);
         throw new CoreSimulationException(SimulationErrorCode.DEPENDENCY_UNAVAILABLE,
                 "Failed to enqueue simulation task for processing", Map.of("taskId", taskId.toString()));
+    }
+
+    private void validateAdjustmentsAgainstModel(ModelRow model, JsonNode parameters) {
+        if (parameters == null) {
+            return;
+        }
+        JsonNode adjustments = parameters.get("adjustments");
+        if (adjustments == null || adjustments.isNull() || !adjustments.isArray() || adjustments.isEmpty()) {
+            return;
+        }
+        if (!properties.isAdjustmentsEnabled()) {
+            throw CoreSimulationException.featureNotAvailable("adjustments");
+        }
+        ElementSummary summary = internalClient.cachedElementSummary(model.id(), model.sha256());
+        if (summary == null) {
+            ModelFormat format = model.format() == null ? ModelFormat.XIIDM : model.format();
+            ModelValidationResponse validation = internalClient.validateModel(format.name(), model.objectKey(),
+                    model.sha256());
+            summary = validation == null ? null : validation.elementSummary();
+            if (summary != null) {
+                internalClient.cacheElementSummary(model.id(), model.sha256(), summary);
+            }
+        }
+        if (summary == null) {
+            summary = new ElementSummary(List.of(), List.of(), List.of(), List.of());
+        }
+        for (int i = 0; i < adjustments.size(); i++) {
+            JsonNode item = adjustments.get(i);
+            String elementTypeText = item == null ? null : item.path("elementType").asText(null);
+            String elementId = item == null ? null : item.path("elementId").asText(null);
+            AdjustmentElementType elementType;
+            try {
+                elementType = AdjustmentElementType.valueOf(elementTypeText);
+            } catch (RuntimeException e) {
+                throw CoreSimulationException.badRequest("adjustment elementType is invalid",
+                        "parameters.adjustments[" + i + "].elementType", elementTypeText, "LOAD or GENERATOR");
+            }
+            if (!summary.contains(elementType, elementId)) {
+                throw CoreSimulationException.badRequest(
+                        "adjustment element does not exist in the target model or has a mismatched elementType",
+                        "parameters.adjustments[" + i + "].elementId", elementId,
+                        "existing " + elementType.name() + " element id");
+            }
+        }
     }
 
     public SimulationTaskPageResponse listTasks(UUID tenantId, int page, int size, String status, UUID modelId) {

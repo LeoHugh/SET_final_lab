@@ -162,6 +162,39 @@ public final class CoreSimulationContracts {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ElementSummary(
+            List<String> loadIds,
+            List<String> generatorIds,
+            List<String> branchIds,
+            List<String> transformerIds) {
+
+        public ElementSummary {
+            loadIds = loadIds == null ? List.of() : List.copyOf(loadIds);
+            generatorIds = generatorIds == null ? List.of() : List.copyOf(generatorIds);
+            branchIds = branchIds == null ? List.of() : List.copyOf(branchIds);
+            transformerIds = transformerIds == null ? List.of() : List.copyOf(transformerIds);
+        }
+
+        public boolean contains(AdjustmentElementType elementType, String elementId) {
+            if (elementType == null || elementId == null) {
+                return false;
+            }
+            return switch (elementType) {
+                case LOAD -> loadIds.contains(elementId);
+                case GENERATOR -> generatorIds.contains(elementId);
+            };
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ModelValidationResponse(
+            int busCount,
+            int branchCount,
+            int generatorCount,
+            ElementSummary elementSummary) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record EngineInfo(
             String serviceVersion,
             String powsyblVersion,

@@ -2,24 +2,46 @@
 // SPDX-License-Identifier: BUSL-1.1
 package com.sconnect.server.simulation;
 
+import com.sconnect.server.common.data.id.TenantId;
+import com.sconnect.server.common.data.id.UserId;
+import com.sconnect.server.service.security.model.SecurityUser;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.GridModelResponse;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationErrorCode;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationErrorResponse;
 import com.sconnect.server.simulation.model.CoreSimulationException;
+import com.sconnect.server.simulation.service.SimulationOrchestrationService;
 import com.sconnect.server.simulation.web.SimulationController;
 import com.sconnect.server.simulation.web.SimulationExceptionHandler;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.Parameter;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class SimulationControllerTest {
 
@@ -95,5 +117,88 @@ class SimulationControllerTest {
     @Test
     void errorCodeEnumCoversAllFrozenCodes() {
         assertThat(SimulationErrorCode.values()).hasSize(19);
+    }
+
+    @Test
+    void uploadModelIsMultipartCreatedEndpointWithOptionalFileAndName() throws Exception {
+        Method upload = SimulationController.class.getDeclaredMethod("uploadModel",
+                MultipartFile.class, String.class);
+        assertThat(upload.getAnnotation(ResponseStatus.class).value()).isEqualTo(HttpStatus.CREATED);
+        PostMapping post = upload.getAnnotation(PostMapping.class);
+        assertThat(post).isNotNull();
+        assertThat(post.value()).contains("/models");
+        assertThat(post.consumes()).containsExactly(MediaType.MULTIPART_FORM_DATA_VALUE);
+        PreAuthorize preAuthorize = upload.getAnnotation(PreAuthorize.class);
+        assertThat(preAuthorize).isNotNull();
+        assertThat(preAuthorize.value()).contains("SIMULATION_ENGINEER")
+                .doesNotContain("TENANT_ADMIN", "SYS_ADMIN", "CUSTOMER_USER");
+
+        Parameter[] parameters = upload.getParameters();
+        RequestParam fileParam = parameters[0].getAnnotation(RequestParam.class);
+        assertThat(fileParam.value()).isEqualTo("file");
+        assertThat(fileParam.required()).isFalse();
+        RequestParam nameParam = parameters[1].getAnnotation(RequestParam.class);
+        assertThat(nameParam.value()).isEqualTo("name");
+        assertThat(nameParam.required()).isFalse();
+    }
+
+    @Test
+    void uploadModelDelegatesToOrchestrationWithCurrentUserFileAndName() {
+        SimulationOrchestrationService service = mock(SimulationOrchestrationService.class);
+        SimulationController controller = new SimulationController(service);
+        UUID tenantId = UUID.fromString("11111111-1111-1111-1111-111111111111");
+        UUID userId = UUID.fromString("22222222-2222-2222-2222-222222222222");
+        SecurityUser user = new SecurityUser(new UserId(userId));
+        user.setTenantId(TenantId.fromUUID(tenantId));
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(user, null, List.of()));
+        MockMultipartFile file = new MockMultipartFile("file", "grid.xiidm", "application/xml",
+                "<network/>".getBytes());
+        GridModelResponse expected = new GridModelResponse("model-id", tenantId.toString(), "Grid",
+                com.sconnect.server.simulation.model.CoreSimulationContracts.ModelSourceType.UPLOAD,
+                null, com.sconnect.server.simulation.model.CoreSimulationContracts.ModelFormat.XIIDM,
+                "simulation/models/key/model.xiidm", "a".repeat(64), 10L, 1, 0, 0, false,
+                "2026-12-23T00:00:00Z");
+        when(service.uploadModel(any(), eq(file), eq("Grid"))).thenReturn(expected);
+        try {
+            GridModelResponse response = controller.uploadModel(file, "Grid");
+            assertThat(response).isEqualTo(expected);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void exceptionHandlerMapsMultipartFailuresToFrozenCodesAndSevenFieldEnvelope() {
+        SimulationExceptionHandler handler = new SimulationExceptionHandler();
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/simulation/models");
+        req.addHeader("X-Trace-Id", "trace-upload-001");
+
+        ResponseEntity<SimulationErrorResponse> tooLarge = handler.handleMaxUploadSizeExceeded(
+                new MaxUploadSizeExceededException(20971521L), req);
+        assertThat(tooLarge.getStatusCode().value()).isEqualTo(400);
+        assertThat(tooLarge.getBody()).isNotNull();
+        assertThat(tooLarge.getBody().simulationErrorCode().getCode()).isEqualTo("SIM-400-004");
+        assertThat(tooLarge.getBody().traceId()).isEqualTo("trace-upload-001");
+
+        ResponseEntity<SimulationErrorResponse> missingPart = handler.handleBadRequest(
+                new MissingServletRequestPartException("file"), req);
+        assertThat(missingPart.getStatusCode().value()).isEqualTo(400);
+        assertThat(missingPart.getBody().simulationErrorCode().getCode()).isEqualTo("SIM-400-001");
+        assertThat(missingPart.getBody().details()).containsEntry("field", "file");
+
+        ResponseEntity<SimulationErrorResponse> multipart = handler.handleBadRequest(
+                new MultipartException("malformed multipart"), req);
+        assertThat(multipart.getStatusCode().value()).isEqualTo(400);
+        assertThat(multipart.getBody().simulationErrorCode().getCode()).isEqualTo("SIM-400-001");
+        String json = com.sconnect.common.util.JacksonUtil.toString(tooLarge.getBody());
+        assertThat(json)
+                .contains("\"status\":400")
+                .contains("\"message\":")
+                .contains("\"errorCode\":30")
+                .contains("\"timestamp\":")
+                .contains("\"simulationErrorCode\":\"SIM-400-004\"")
+                .contains("\"traceId\":\"trace-upload-001\"")
+                .contains("\"details\":");
     }
 }

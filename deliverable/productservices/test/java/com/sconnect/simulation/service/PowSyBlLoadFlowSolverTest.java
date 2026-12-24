@@ -2,6 +2,7 @@ package com.sconnect.simulation.service;
 
 import com.sconnect.simulation.model.SimulationContracts.BranchResultDto;
 import com.sconnect.simulation.model.SimulationContracts.BusResultDto;
+import com.sconnect.simulation.model.SimulationContracts.ElementAdjustment;
 import com.sconnect.simulation.model.SimulationContracts.LoadFlowMode;
 import com.sconnect.simulation.model.SimulationContracts.LoadFlowRequestParameters;
 import com.sconnect.simulation.model.SimulationContracts.SimulationResult;
@@ -10,9 +11,15 @@ import com.sconnect.simulation.model.SimulationContracts.ViolationSeverity;
 import com.sconnect.simulation.model.SimulationContracts.ViolationType;
 import com.sconnect.simulation.model.SimulationContracts.VoltageLimitsDto;
 import com.sconnect.simulation.model.SimulationException;
+import com.powsybl.iidm.network.Generator;
+import com.powsybl.iidm.network.Load;
+import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.serde.NetworkSerDe;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
@@ -303,5 +310,176 @@ class PowSyBlLoadFlowSolverTest {
                     assertThat(se.getCode()).isEqualTo("SIM-400-001");
                     assertThat(se.getReason()).isEqualTo("UNKNOWN_ELEMENT");
                 });
+    }
+
+    // --- PBI-08: loadScale + adjustments (frozen "scale first, then override in array order") ---
+
+    private static LoadFlowRequestParameters adjusted(String mode,
+                                                      double loadScale,
+                                                      List<ElementAdjustment> adjustments) {
+        return new LoadFlowRequestParameters(mode, 1e-6, 30, loadScale, null,
+                new VoltageLimitsDto(0.9, 1.1), 100.0, false, "SLD", adjustments);
+    }
+
+    private static Network ieee14Network() {
+        BuiltInCaseService.BuiltInCase builtInCase = cases.findCase("IEEE_14").orElseThrow();
+        return NetworkSerDe.read(new ByteArrayInputStream(builtInCase.xiidmBytes()));
+    }
+
+    private static List<Load> loadsOf(Network network) {
+        List<Load> loads = new ArrayList<>();
+        network.getLoads().forEach(loads::add);
+        return loads;
+    }
+
+    private static List<Generator> generatorsOf(Network network) {
+        List<Generator> generators = new ArrayList<>();
+        network.getGenerators().forEach(generators::add);
+        return generators;
+    }
+
+    private void assertAdjustmentRejected(String caseCode,
+                                          List<ElementAdjustment> adjustments,
+                                          String expectedReason,
+                                          String expectedField) {
+        assertThatThrownBy(() -> {
+            BuiltInCaseService.BuiltInCase builtInCase = cases.findCase(caseCode).orElseThrow();
+            solver.solve(builtInCase.xiidmBytes(), TASK_ID, MODEL_ID, builtInCase.descriptor().sha256(),
+                    adjusted("AC", 1.0, adjustments));
+        })
+                .isInstanceOf(SimulationException.class)
+                .satisfies(e -> {
+                    SimulationException se = (SimulationException) e;
+                    assertThat(se.getCode()).isEqualTo("SIM-400-001");
+                    assertThat(se.isRetryable()).isFalse();
+                    assertThat(se.getReason()).isEqualTo(expectedReason);
+                    assertThat(se.httpStatus()).isEqualTo(400);
+                    assertThat(se.getDetails()).containsEntry("field", expectedField);
+                });
+    }
+
+    @Test
+    void loadScaleIsAppliedBeforeAdjustmentsWhichOverrideInArrayOrder() {
+        BuiltInCaseService.BuiltInCase builtInCase = cases.findCase("IEEE_14").orElseThrow();
+        Network network = ieee14Network();
+        List<Load> loads = loadsOf(network);
+        Load overridden = loads.get(0);
+        Load untouched = loads.get(1);
+
+        double originalTotalLoad = 0.0;
+        for (Load load : loads) {
+            originalTotalLoad += load.getP0();
+        }
+        double overriddenP0 = overridden.getP0();
+        double overriddenQ0 = overridden.getQ0();
+        double untouchedP0 = untouched.getP0();
+        double untouchedQ0 = untouched.getQ0();
+        double targetP = overriddenP0 + 15.0;
+
+        SimulationResult result = solver.solve(network, TASK_ID, MODEL_ID, builtInCase.descriptor().sha256(),
+                adjusted("AC", 1.5, List.of(new ElementAdjustment("LOAD", overridden.getId(), targetP, null))));
+
+        assertThat(result.loadFlow().converged()).isTrue();
+        // 1) loadScale scales every load first
+        assertThat(untouched.getP0()).isCloseTo(untouchedP0 * 1.5, within(1e-9));
+        assertThat(untouched.getQ0()).isCloseTo(untouchedQ0 * 1.5, within(1e-9));
+        // 2) adjustment overrides the scaled active target; targetQMvar=null keeps the scaled reactive target
+        assertThat(overridden.getP0()).isCloseTo(targetP, within(1e-9));
+        assertThat(overridden.getQ0()).isCloseTo(overriddenQ0 * 1.5, within(1e-9));
+        double expectedTotalLoad = (originalTotalLoad - overriddenP0) * 1.5 + targetP;
+        assertThat(result.loadFlow().summary().totalLoadMw()).isCloseTo(expectedTotalLoad, within(TOLERANCE));
+        assertThat(result.loadFlow().summary().totalLoadMw())
+                .isNotCloseTo(originalTotalLoad * 1.5, within(1e-2));
+        assertThat(result.loadFlow().summary().totalGenerationMw() - result.loadFlow().summary().totalLoadMw())
+                .isCloseTo(result.loadFlow().summary().totalLossMw(), within(TOLERANCE));
+    }
+
+    @Test
+    void generatorAdjustmentUpdatesTargetPAndTargetQWhileNullTargetQKeepsExistingValue() {
+        BuiltInCaseService.BuiltInCase builtInCase = cases.findCase("IEEE_14").orElseThrow();
+        Network network = ieee14Network();
+        List<Generator> generators = generatorsOf(network);
+        Generator adjusted = generators.get(1);
+        Generator other = generators.get(2);
+        String adjustedId = adjusted.getId();
+        double originalTargetP = adjusted.getTargetP();
+        double originalTargetQ = adjusted.getTargetQ();
+        double originalOtherTargetP = other.getTargetP();
+
+        SimulationResult result = solver.solve(network, TASK_ID, MODEL_ID, builtInCase.descriptor().sha256(),
+                adjusted("AC", 1.0, List.of(new ElementAdjustment("GENERATOR", adjustedId, originalTargetP - 10.0, 7.5))));
+
+        assertThat(result.loadFlow().converged()).isTrue();
+        assertThat(adjusted.getTargetP()).isCloseTo(originalTargetP - 10.0, within(1e-9));
+        assertThat(adjusted.getTargetQ()).isCloseTo(7.5, within(1e-9));
+        assertThat(other.getTargetP()).isCloseTo(originalOtherTargetP, within(1e-9));
+        assertThat(result.loadFlow().summary().totalLoadMw()).isCloseTo(259.0, within(TOLERANCE));
+
+        // targetQMvar=null: reactive target untouched, only active target overridden
+        Network second = ieee14Network();
+        List<Generator> secondGenerators = generatorsOf(second);
+        Generator nullQTarget = secondGenerators.get(1);
+        double qBefore = nullQTarget.getTargetQ();
+        double pBefore = nullQTarget.getTargetP();
+        solver.solve(second, TASK_ID, MODEL_ID, builtInCase.descriptor().sha256(),
+                adjusted("AC", 1.0, List.of(new ElementAdjustment("GENERATOR", nullQTarget.getId(), pBefore - 5.0, null))));
+        assertThat(nullQTarget.getTargetP()).isCloseTo(pBefore - 5.0, within(1e-9));
+        assertThat(nullQTarget.getTargetQ()).isCloseTo(qBefore, within(1e-9));
+    }
+
+    @Test
+    void adjustmentsApplyInDcModeAndKeepNullVoltages() {
+        BuiltInCaseService.BuiltInCase builtInCase = cases.findCase("IEEE_14").orElseThrow();
+        Network network = ieee14Network();
+        List<Load> loads = loadsOf(network);
+        Load targetLoad = loads.get(0);
+        double originalTotal = 0.0;
+        for (Load load : loads) {
+            originalTotal += load.getP0();
+        }
+        double delta = 5.0;
+
+        SimulationResult result = solver.solve(network, TASK_ID, MODEL_ID, builtInCase.descriptor().sha256(),
+                adjusted("DC", 1.0, List.of(new ElementAdjustment("LOAD", targetLoad.getId(),
+                        targetLoad.getP0() + delta, null))));
+
+        assertThat(result.loadFlow().mode()).isEqualTo(LoadFlowMode.DC);
+        assertThat(result.loadFlow().converged()).isTrue();
+        assertThat(result.loadFlow().summary().totalLoadMw()).isCloseTo(originalTotal + delta, within(TOLERANCE));
+        assertThat(result.loadFlow().buses()).allMatch(b -> b.voltageKv() == null && b.voltagePu() == null);
+        assertThat(targetLoad.getP0()).isCloseTo(loadsOf(ieee14Network()).get(0).getP0() + delta, within(1e-9));
+    }
+
+    @Test
+    void invalidAdjustmentsAreRejectedWithSim400001() {
+        Network network = ieee14Network();
+        String loadId = loadsOf(network).get(0).getId();
+        String generatorId = generatorsOf(network).get(0).getId();
+
+        assertAdjustmentRejected("IEEE_14",
+                List.of(new ElementAdjustment("LOAD", "NO-SUCH-LOAD", 10.0, null)),
+                "UNKNOWN_ELEMENT", "parameters.adjustments[0].elementId");
+        assertAdjustmentRejected("IEEE_14",
+                List.of(new ElementAdjustment("GENERATOR", loadId, 10.0, null)),
+                "UNKNOWN_ELEMENT", "parameters.adjustments[0].elementId");
+        assertAdjustmentRejected("IEEE_14",
+                List.of(new ElementAdjustment("LOAD", generatorId, 10.0, null)),
+                "UNKNOWN_ELEMENT", "parameters.adjustments[0].elementId");
+        assertAdjustmentRejected("IEEE_14",
+                List.of(new ElementAdjustment("BUS", loadId, 10.0, null)),
+                "INVALID_MODEL", "parameters.adjustments[0].elementType");
+        assertAdjustmentRejected("IEEE_14",
+                List.of(new ElementAdjustment("LOAD", loadId, 10000.1, null)),
+                "INVALID_MODEL", "parameters.adjustments[0].targetPMw");
+        assertAdjustmentRejected("IEEE_14",
+                List.of(new ElementAdjustment("LOAD", "   ", 10.0, null)),
+                "INVALID_MODEL", "parameters.adjustments[0].elementId");
+        assertAdjustmentRejected("IEEE_14",
+                List.of(new ElementAdjustment("LOAD", loadId, 10.0, null),
+                        new ElementAdjustment("LOAD", loadId, 20.0, null)),
+                "INVALID_MODEL", "parameters.adjustments[1].elementId");
+        List<ElementAdjustment> withNullEntry = new ArrayList<>();
+        withNullEntry.add(null);
+        assertAdjustmentRejected("IEEE_14", withNullEntry, "INVALID_MODEL", "parameters.adjustments[0].elementId");
     }
 }

@@ -104,6 +104,31 @@ public class CoreSimulationException extends RuntimeException {
         return new CoreSimulationException(SimulationErrorCode.INVALID_MODEL_FILE, message, details);
     }
 
+    public static CoreSimulationException invalidModelFileField(String message, String field, Object rejectedValue) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        if (field != null) {
+            details.put("field", field);
+        }
+        details.put("rejectedValue", rejectedValue);
+        return new CoreSimulationException(SimulationErrorCode.INVALID_MODEL_FILE, message, details);
+    }
+
+    public static CoreSimulationException unsupportedModelFormat(String message, Object fileName) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("field", "file");
+        details.put("rejectedValue", fileName);
+        details.put("expected", ".xiidm, .cdf or .m");
+        return new CoreSimulationException(SimulationErrorCode.UNSUPPORTED_MODEL_FORMAT, message, details);
+    }
+
+    public static CoreSimulationException modelFileTooLarge(String message, long sizeBytes, long maxBytes) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("field", "file");
+        details.put("sizeBytes", sizeBytes);
+        details.put("maxBytes", maxBytes);
+        return new CoreSimulationException(SimulationErrorCode.MODEL_FILE_TOO_LARGE, message, details);
+    }
+
     public static CoreSimulationException unauthenticated() {
         return new CoreSimulationException(SimulationErrorCode.UNAUTHENTICATED,
                 "Authentication is required", Map.of());

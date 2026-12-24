@@ -8,9 +8,12 @@ import com.sconnect.simulation.model.SimulationContracts.EngineInfo;
 import com.sconnect.simulation.model.SimulationContracts.EngineMetadata;
 import com.sconnect.simulation.model.SimulationContracts.Features;
 import com.sconnect.simulation.model.SimulationContracts.InternalSimulationErrorResponse;
+import com.sconnect.simulation.model.SimulationContracts.ModelValidationRequest;
+import com.sconnect.simulation.model.SimulationContracts.ModelValidationResponse;
 import com.sconnect.simulation.model.SimulationContracts.SimulationTaskStatusView;
 import com.sconnect.simulation.model.SimulationException;
 import com.sconnect.simulation.service.BuiltInCaseService;
+import com.sconnect.simulation.service.ModelValidationService;
 import com.sconnect.simulation.service.PowSyBlLoadFlowSolver;
 import com.sconnect.simulation.service.SimTaskOrchestrator;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,6 +25,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -43,13 +47,16 @@ public class InternalSimulationController {
     private final SimulationProperties properties;
     private final BuiltInCaseService builtInCaseService;
     private final SimTaskOrchestrator orchestrator;
+    private final ModelValidationService modelValidationService;
 
     public InternalSimulationController(SimulationProperties properties,
                                        BuiltInCaseService builtInCaseService,
-                                       SimTaskOrchestrator orchestrator) {
+                                       SimTaskOrchestrator orchestrator,
+                                       ModelValidationService modelValidationService) {
         this.properties = properties;
         this.builtInCaseService = builtInCaseService;
         this.orchestrator = orchestrator;
+        this.modelValidationService = modelValidationService;
     }
 
     @GetMapping("/engine")
@@ -137,6 +144,11 @@ public class InternalSimulationController {
                 .header(HttpHeaders.CONTENT_LENGTH, String.valueOf(builtInCase.xiidmBytes().length))
                 .header("X-Model-Sha256", builtInCase.descriptor().sha256())
                 .body(builtInCase.xiidmBytes());
+    }
+
+    @PostMapping("/models/validate")
+    public ModelValidationResponse validateModel(@RequestBody(required = false) ModelValidationRequest request) {
+        return modelValidationService.validate(request);
     }
 
     @ExceptionHandler(SimulationException.class)

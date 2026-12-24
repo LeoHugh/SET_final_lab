@@ -2,6 +2,8 @@ package com.sconnect.simulation.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -108,6 +110,37 @@ public final class SimulationContracts {
             String acceptedAt) {
     }
 
+    // --- Custom model validation DTOs (PBI-07) ---
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ModelValidationRequest(
+            String format,
+            String objectKey,
+            String sha256) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ElementSummary(
+            List<String> loadIds,
+            List<String> generatorIds,
+            List<String> branchIds,
+            List<String> transformerIds) {
+
+        public ElementSummary {
+            loadIds = loadIds == null ? List.of() : List.copyOf(loadIds);
+            generatorIds = generatorIds == null ? List.of() : List.copyOf(generatorIds);
+            branchIds = branchIds == null ? List.of() : List.copyOf(branchIds);
+            transformerIds = transformerIds == null ? List.of() : List.copyOf(transformerIds);
+        }
+    }
+
+    public record ModelValidationResponse(
+            int busCount,
+            int branchCount,
+            int generatorCount,
+            ElementSummary elementSummary) {
+    }
+
     public record BusResultDto(
             String busId,
             String name,
@@ -198,6 +231,17 @@ public final class SimulationContracts {
             Double maxPu) {
     }
 
+    /**
+     * Local operating-condition override of a single element target value (PBI-08).
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ElementAdjustment(
+            String elementType,
+            String elementId,
+            double targetPMw,
+            Double targetQMvar) {
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record LoadFlowRequestParameters(
             String mode,
@@ -208,7 +252,28 @@ public final class SimulationContracts {
             VoltageLimitsDto voltageLimits,
             Double branchLoadingLimitPercent,
             Boolean generateDiagram,
-            String diagramType) {
+            String diagramType,
+            List<ElementAdjustment> adjustments) {
+
+        public LoadFlowRequestParameters {
+            adjustments = normalizeAdjustments(adjustments);
+        }
+
+        /**
+         * Sprint 1 compatible constructor without adjustments.
+         */
+        public LoadFlowRequestParameters(String mode,
+                                         Double tolerance,
+                                         Integer maxIterations,
+                                         Double loadScale,
+                                         String slackBusId,
+                                         VoltageLimitsDto voltageLimits,
+                                         Double branchLoadingLimitPercent,
+                                         Boolean generateDiagram,
+                                         String diagramType) {
+            this(mode, tolerance, maxIterations, loadScale, slackBusId, voltageLimits,
+                    branchLoadingLimitPercent, generateDiagram, diagramType, List.of());
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -277,6 +342,35 @@ public final class SimulationContracts {
             double maxPu,
             double branchLoadingLimitPercent,
             boolean generateDiagram,
-            String diagramType) {
+            String diagramType,
+            List<ElementAdjustment> adjustments) {
+
+        public NormalizedLoadFlowParameters {
+            adjustments = normalizeAdjustments(adjustments);
+        }
+
+        /**
+         * Sprint 1 compatible constructor without adjustments.
+         */
+        public NormalizedLoadFlowParameters(LoadFlowMode mode,
+                                            double tolerance,
+                                            int maxIterations,
+                                            double loadScale,
+                                            String slackBusId,
+                                            double minPu,
+                                            double maxPu,
+                                            double branchLoadingLimitPercent,
+                                            boolean generateDiagram,
+                                            String diagramType) {
+            this(mode, tolerance, maxIterations, loadScale, slackBusId, minPu, maxPu,
+                    branchLoadingLimitPercent, generateDiagram, diagramType, List.of());
+        }
+    }
+
+    private static List<ElementAdjustment> normalizeAdjustments(List<ElementAdjustment> adjustments) {
+        if (adjustments == null || adjustments.isEmpty()) {
+            return List.of();
+        }
+        return Collections.unmodifiableList(new ArrayList<>(adjustments));
     }
 }

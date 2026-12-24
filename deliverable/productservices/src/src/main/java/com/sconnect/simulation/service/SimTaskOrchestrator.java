@@ -1,6 +1,7 @@
 package com.sconnect.simulation.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.powsybl.iidm.network.Network;
 import com.sconnect.simulation.config.SimulationProperties;
 import com.sconnect.simulation.model.SimulationContracts;
 import com.sconnect.simulation.model.SimulationContracts.EngineMetadata;
@@ -41,9 +42,11 @@ public class SimTaskOrchestrator {
     public static final int MAX_MODEL_BYTES = 20 * 1024 * 1024;
     public static final int RUNNING_PROGRESS = 10;
     public static final int TERMINAL_PROGRESS = 100;
+    public static final String SOURCE_TYPE_UPLOAD = "UPLOAD";
 
     private final SharedStorageService storage;
     private final PowSyBlLoadFlowSolver solver;
+    private final NetworkModelLoader modelLoader;
     private final TaskResponsePublisher publisher;
     private final ObjectMapper objectMapper;
     private final Semaphore permits;
@@ -57,17 +60,31 @@ public class SimTaskOrchestrator {
                                PowSyBlLoadFlowSolver solver,
                                ObjectProvider<TaskResponsePublisher> publisherProvider,
                                ObjectMapper objectMapper,
+                               SimulationProperties properties,
+                               NetworkModelLoader modelLoader) {
+        this(storage, solver, publisherProvider.getIfAvailable(() -> message -> { }), objectMapper, properties, modelLoader);
+    }
+
+    /**
+     * Compatibility constructor for Sprint 1 callers/tests: wires the stateless XIIDM/IEEE_CDF/MATPOWER loader.
+     */
+    public SimTaskOrchestrator(SharedStorageService storage,
+                               PowSyBlLoadFlowSolver solver,
+                               TaskResponsePublisher publisher,
+                               ObjectMapper objectMapper,
                                SimulationProperties properties) {
-        this(storage, solver, publisherProvider.getIfAvailable(() -> message -> { }), objectMapper, properties);
+        this(storage, solver, publisher, objectMapper, properties, new NetworkModelLoader());
     }
 
     public SimTaskOrchestrator(SharedStorageService storage,
                                PowSyBlLoadFlowSolver solver,
                                TaskResponsePublisher publisher,
                                ObjectMapper objectMapper,
-                               SimulationProperties properties) {
+                               SimulationProperties properties,
+                               NetworkModelLoader modelLoader) {
         this.storage = storage;
         this.solver = solver;
+        this.modelLoader = modelLoader;
         this.publisher = publisher;
         this.objectMapper = objectMapper;
         this.permits = new Semaphore(Math.max(1, properties.getMaxConcurrent()));
@@ -158,16 +175,21 @@ public class SimTaskOrchestrator {
                         "INVALID_MODEL",
                         Map.of("sizeBytes", model.sizeBytes()));
             }
-            byte[] modelBytes = storage.read(model.objectKey(), model.sha256());
-            if (modelBytes.length > MAX_MODEL_BYTES) {
-                throw new SimulationException("SIM-400-004",
-                        "Model file exceeds the 20 MB limit",
-                        false,
-                        "INVALID_MODEL",
-                        Map.of("sizeBytes", modelBytes.length));
-            }
             LoadFlowRequestParameters parameters = request.parameters();
-            SimulationResult result = solver.solve(modelBytes, taskId, model.modelId(), model.sha256(), parameters);
+            SimulationResult result;
+            if (SOURCE_TYPE_UPLOAD.equals(model.sourceType())) {
+                result = solveUploadModel(model, taskId, parameters);
+            } else {
+                byte[] modelBytes = storage.read(model.objectKey(), model.sha256());
+                if (modelBytes.length > MAX_MODEL_BYTES) {
+                    throw new SimulationException("SIM-400-004",
+                            "Model file exceeds the 20 MB limit",
+                            false,
+                            "INVALID_MODEL",
+                            Map.of("sizeBytes", modelBytes.length));
+                }
+                result = solver.solve(modelBytes, taskId, model.modelId(), model.sha256(), parameters);
+            }
             byte[] resultJson = objectMapper.writeValueAsBytes(result);
             SharedStorageService.ResultWrite written = storage.writeResult(taskId, resultJson);
             LoadFlowResultDto loadFlow = result.loadFlow();
@@ -201,6 +223,44 @@ public class SimTaskOrchestrator {
             return finishFailed(request, started, new SimulationException(
                     "SIM-500-001", "Unexpected internal error during simulation", true, "INTERNAL_ERROR", Map.of()));
         }
+    }
+
+    private SimulationResult solveUploadModel(ModelRef model,
+                                              String taskId,
+                                              LoadFlowRequestParameters parameters) {
+        if (model.objectKey() == null || model.objectKey().isBlank()) {
+            throw invalidUploadRef("objectKey");
+        }
+        if (model.sha256() == null || model.sha256().isBlank()) {
+            throw invalidUploadRef("sha256");
+        }
+        byte[] modelBytes = storage.read(model.objectKey(), null);
+        if (modelBytes.length > MAX_MODEL_BYTES) {
+            throw new SimulationException("SIM-400-004",
+                    "Model file exceeds the 20 MB limit",
+                    false,
+                    "INVALID_MODEL",
+                    Map.of("sizeBytes", modelBytes.length));
+        }
+        // UPLOAD models always recompute the digest from the stored bytes server-side (contract §8.1, AC-07-8).
+        String actualSha256 = SharedStorageService.sha256Hex(modelBytes);
+        if (!actualSha256.equalsIgnoreCase(model.sha256().trim())) {
+            throw new SimulationException("SIM-400-003",
+                    "Model file SHA-256 mismatch",
+                    false,
+                    "INVALID_MODEL",
+                    Map.of("objectKey", model.objectKey()));
+        }
+        Network network = modelLoader.load(model.format(), modelBytes);
+        return solver.solve(network, taskId, model.modelId(), model.sha256(), parameters);
+    }
+
+    private static SimulationException invalidUploadRef(String field) {
+        return new SimulationException("SIM-400-003",
+                "UPLOAD model reference is incomplete: " + field + " is required",
+                false,
+                "INVALID_MODEL",
+                Map.of("field", field));
     }
 
     private SimTaskResponseMessage finishFailed(SimTaskRequestMessage request, Instant started, SimulationException error) {

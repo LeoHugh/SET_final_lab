@@ -3,10 +3,12 @@ package com.sconnect.simulation.web;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sconnect.simulation.SimulationServiceApplication;
+import com.sconnect.simulation.service.BuiltInCaseService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -38,9 +40,12 @@ class InternalSimulationControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    private static Path storageDirField;
+
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) throws IOException {
         Path storageDir = Files.createTempDirectory("sim-controller-test");
+        storageDirField = storageDir;
         registry.add("sc.sim.storage-dir", storageDir::toString);
         registry.add("sc.sim.internal-token", () -> TOKEN);
         registry.add("sc.sim.kafka.enabled", () -> "false");
@@ -156,6 +161,68 @@ class InternalSimulationControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
                 .andExpect(jsonPath("$.components.klu.status").value("UP"));
+    }
+
+    @Test
+    void modelValidationReturns200WithElementSummaryForStoredXiidm() throws Exception {
+        byte[] bytes = new BuiltInCaseService().findCase("IEEE_14").orElseThrow().xiidmBytes();
+        String objectKey = "simulation/models/tenant-1/model-1/model.xiidm";
+        Path target = storageDirField.resolve(objectKey);
+        Files.createDirectories(target.getParent());
+        Files.write(target, bytes);
+        String sha = sha256Hex(bytes);
+
+        String body = "{\"format\":\"XIIDM\",\"objectKey\":\"" + objectKey + "\",\"sha256\":\"" + sha + "\"}";
+        mockMvc.perform(post("/internal/simulation/v1/models/validate")
+                        .header("X-Internal-Token", TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.busCount").value(14))
+                .andExpect(jsonPath("$.branchCount").value(20))
+                .andExpect(jsonPath("$.generatorCount").value(5))
+                .andExpect(jsonPath("$.elementSummary.generatorIds.length()").value(5))
+                .andExpect(jsonPath("$.elementSummary.loadIds").isArray())
+                .andExpect(jsonPath("$.elementSummary.branchIds").isArray())
+                .andExpect(jsonPath("$.elementSummary.transformerIds").isArray());
+    }
+
+    @Test
+    void modelValidationReturns400WithFrozenCodeForTamperedOrIncompleteRequest() throws Exception {
+        byte[] bytes = new BuiltInCaseService().findCase("IEEE_14").orElseThrow().xiidmBytes();
+        String objectKey = "simulation/models/tenant-1/model-2/model.xiidm";
+        Path target = storageDirField.resolve(objectKey);
+        Files.createDirectories(target.getParent());
+        Files.write(target, bytes);
+
+        String tampered = "{\"format\":\"XIIDM\",\"objectKey\":\"" + objectKey + "\",\"sha256\":\""
+                + "0".repeat(64) + "\"}";
+        mockMvc.perform(post("/internal/simulation/v1/models/validate")
+                        .header("X-Internal-Token", TOKEN)
+                        .header("X-Trace-Id", "trace-validate-400")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(tampered))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.simulationErrorCode").value("SIM-400-003"))
+                .andExpect(jsonPath("$.retryable").value(false))
+                .andExpect(jsonPath("$.traceId").value("trace-validate-400"))
+                .andExpect(jsonPath("$.message").isNotEmpty())
+                .andExpect(jsonPath("$.details").isMap());
+
+        String missingKey = "{\"format\":\"XIIDM\",\"sha256\":\"" + sha256Hex(bytes) + "\"}";
+        mockMvc.perform(post("/internal/simulation/v1/models/validate")
+                        .header("X-Internal-Token", TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(missingKey))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.simulationErrorCode").value("SIM-400-003"))
+                .andExpect(jsonPath("$.retryable").value(false));
+
+        mockMvc.perform(post("/internal/simulation/v1/models/validate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.simulationErrorCode").value("SIM-401-001"));
     }
 
     private static String sha256Hex(byte[] data) throws Exception {
