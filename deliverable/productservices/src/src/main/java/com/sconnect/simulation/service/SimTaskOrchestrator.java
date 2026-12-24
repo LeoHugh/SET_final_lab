@@ -25,19 +25,28 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Task orchestrator: idempotent per taskId, bounded concurrency, RUNNING(10) -> terminal(100) events,
- * in-memory status view for core reconciliation.
+ * in-memory status view for core reconciliation, cancellation (AC-12-4) and execution timeout
+ * interruption (AC-12-7/12-8).
  */
 @Service
 public class SimTaskOrchestrator {
@@ -56,10 +65,13 @@ public class SimTaskOrchestrator {
     private final ObjectMapper objectMapper;
     private final SimulationProperties properties;
     private final Semaphore permits;
+    private final ExecutorService workers;
 
     private final ConcurrentHashMap<String, SimulationTaskStatusView> views = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, SimTaskResponseMessage> terminalMessages = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Object> taskLocks = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, RunningTaskHandle> runningTasks = new ConcurrentHashMap<>();
+    private final Set<UUID> cancelledTaskIds = ConcurrentHashMap.newKeySet();
 
     @Autowired
     public SimTaskOrchestrator(SharedStorageService storage,
@@ -125,6 +137,11 @@ public class SimTaskOrchestrator {
         this.objectMapper = objectMapper;
         this.properties = properties;
         this.permits = new Semaphore(Math.max(1, properties.getMaxConcurrent()));
+        this.workers = Executors.newCachedThreadPool(runnable -> {
+            Thread thread = new Thread(runnable, "sim-worker");
+            thread.setDaemon(true);
+            return thread;
+        });
     }
 
     /**
@@ -134,12 +151,16 @@ public class SimTaskOrchestrator {
     public SimTaskResponseMessage handleRequest(SimTaskRequestMessage request) {
         validateRequest(request);
         String taskId = request.taskId();
+        UUID taskKey = taskKey(taskId);
         Object lock = taskLocks.computeIfAbsent(taskId, key -> new Object());
         synchronized (lock) {
             SimTaskResponseMessage cached = terminalMessages.get(taskId);
             if (cached != null) {
                 publisher.publish(cached);
                 return cached;
+            }
+            if (cancelledTaskIds.remove(taskKey)) {
+                return publishCancelledBeforeStart(request);
             }
             boolean acquired = false;
             try {
@@ -150,16 +171,69 @@ public class SimTaskOrchestrator {
                     publisher.publish(cached);
                     return cached;
                 }
-                return execute(request);
+                if (cancelledTaskIds.remove(taskKey)) {
+                    return publishCancelledBeforeStart(request);
+                }
+                return execute(request, taskKey);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                return finishFailed(request, Instant.now(), new SimulationException(
+                if (cancelledTaskIds.remove(taskKey)) {
+                    return publishCancelledBeforeStart(request);
+                }
+                return publishFailedWithoutContext(request, Instant.now(), new SimulationException(
                         "SIM-500-001", "Task execution was interrupted", true, "INTERNAL_ERROR", Map.of()));
             } finally {
                 if (acquired) {
                     permits.release();
                 }
             }
+        }
+    }
+
+    /**
+     * AC-12-4: registers a cancellation request. Returns {@code RUNNING} when a live worker was
+     * interrupted, otherwise {@code UNKNOWN} (tombstone registered for a task not yet executing).
+     */
+    public String requestCancel(String taskId) {
+        if (taskId == null || taskId.isBlank()) {
+            return "UNKNOWN";
+        }
+        return requestCancel(taskKey(taskId));
+    }
+
+    public String requestCancel(UUID taskId) {
+        if (taskId == null) {
+            return "UNKNOWN";
+        }
+        cancelledTaskIds.add(taskId);
+        RunningTaskHandle handle = runningTasks.get(taskId);
+        if (handle == null) {
+            return "UNKNOWN";
+        }
+        TaskContext context = handle.context();
+        synchronized (context.lock) {
+            if (context.terminalPublished) {
+                SimTaskResponseMessage existing = context.terminalMessage;
+                if (existing != null && existing.status() == SimulationTaskStatus.CANCELLED) {
+                    return "RUNNING";
+                }
+                return "UNKNOWN";
+            }
+            Instant finished = Instant.now();
+            SimTaskResponseMessage cancelled = buildMessage(context.request,
+                    SimulationTaskStatus.CANCELLED,
+                    TERMINAL_PROGRESS,
+                    context.startedAt,
+                    timestamp(finished),
+                    durationMs(context.started, finished),
+                    null,
+                    null);
+            publishTerminalLocked(context, cancelled);
+            FutureTask<SimulationResult> future = context.future;
+            if (future != null) {
+                future.cancel(true);
+            }
+            return "RUNNING";
         }
     }
 
@@ -182,10 +256,15 @@ public class SimTaskOrchestrator {
         }
     }
 
-    private SimTaskResponseMessage execute(SimTaskRequestMessage request) {
+    private SimTaskResponseMessage execute(SimTaskRequestMessage request, UUID taskKey) {
         Instant started = Instant.now();
         String startedAt = timestamp(started);
         String taskId = request.taskId();
+        TaskContext context = new TaskContext(request, taskId, taskKey, started, startedAt);
+        FutureTask<SimulationResult> futureTask = new FutureTask<>(() -> computeResult(context));
+        context.future = futureTask;
+        RunningTaskHandle handle = new RunningTaskHandle(context);
+        runningTasks.put(taskKey, handle);
         SimTaskResponseMessage running = buildMessage(request,
                 SimulationTaskStatus.RUNNING,
                 RUNNING_PROGRESS,
@@ -196,85 +275,106 @@ public class SimTaskOrchestrator {
                 null);
         views.put(taskId, new SimulationTaskStatusView(taskId, SimulationTaskStatus.RUNNING, RUNNING_PROGRESS, startedAt, null));
         publisher.publish(running);
+        workers.execute(futureTask);
         try {
-            SimulationTaskType taskType = request.taskType();
-            if (taskType != SimulationTaskType.LOAD_FLOW
-                    && taskType != SimulationTaskType.N1_SECURITY_ANALYSIS) {
-                throw new SimulationException("SIM-501-001",
-                        "Task type is not available in this release",
-                        false,
-                        "INTERNAL_ERROR",
-                        Map.of("taskType", String.valueOf(taskType)));
+            SimulationResult result;
+            if (properties.isTimeoutEnabled()) {
+                result = futureTask.get(properties.getTaskTimeoutSeconds(), TimeUnit.SECONDS);
+            } else {
+                result = futureTask.get();
             }
-            if (taskType == SimulationTaskType.N1_SECURITY_ANALYSIS && !properties.isN1Enabled()) {
-                throw new SimulationException("SIM-501-001",
-                        "N-1 security analysis is not available in this release",
-                        false,
-                        "INTERNAL_ERROR",
-                        Map.of("taskType", taskType.name(), "field", "n1Enabled"));
+            return finishSucceeded(context, result);
+        } catch (TimeoutException e) {
+            return finishTimeout(context);
+        } catch (CancellationException e) {
+            SimTaskResponseMessage terminal = context.terminalMessage;
+            return terminal != null ? terminal : finishCancelled(context);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            futureTask.cancel(true);
+            return finishFailed(context, new SimulationException(
+                    "SIM-500-001", "Task execution was interrupted", true, "INTERNAL_ERROR", Map.of()));
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof SimulationException simulationException) {
+                return finishFailed(context, simulationException);
             }
-            ModelRef model = request.model();
-            if (model.sizeBytes() > MAX_MODEL_BYTES) {
+            if (cause instanceof CancellationException) {
+                SimTaskResponseMessage terminal = context.terminalMessage;
+                return terminal != null ? terminal : finishCancelled(context);
+            }
+            return finishFailed(context, new SimulationException(
+                    "SIM-500-001", "Unexpected internal error during simulation", true, "INTERNAL_ERROR", Map.of()));
+        } finally {
+            runningTasks.remove(taskKey, handle);
+        }
+    }
+
+    private SimulationResult computeResult(TaskContext context) {
+        if (Thread.currentThread().isInterrupted() || cancelledTaskIds.contains(context.taskKey)) {
+            throw new CancellationException("Task was cancelled before execution");
+        }
+        SimTaskRequestMessage request = context.request;
+        String taskId = context.taskId;
+        SimulationTaskType taskType = request.taskType();
+        if (taskType != SimulationTaskType.LOAD_FLOW
+                && taskType != SimulationTaskType.N1_SECURITY_ANALYSIS) {
+            throw new SimulationException("SIM-501-001",
+                    "Task type is not available in this release",
+                    false,
+                    "INTERNAL_ERROR",
+                    Map.of("taskType", String.valueOf(taskType)));
+        }
+        if (taskType == SimulationTaskType.N1_SECURITY_ANALYSIS && !properties.isN1Enabled()) {
+            throw new SimulationException("SIM-501-001",
+                    "N-1 security analysis is not available in this release",
+                    false,
+                    "INTERNAL_ERROR",
+                    Map.of("taskType", taskType.name(), "field", "n1Enabled"));
+        }
+        ModelRef model = request.model();
+        if (model.sizeBytes() > MAX_MODEL_BYTES) {
+            throw new SimulationException("SIM-400-004",
+                    "Model file exceeds the 20 MB limit",
+                    false,
+                    "INVALID_MODEL",
+                    Map.of("sizeBytes", model.sizeBytes()));
+        }
+        LoadFlowRequestParameters parameters = request.parameters();
+        SolveOutcome outcome;
+        if (taskType == SimulationTaskType.N1_SECURITY_ANALYSIS) {
+            outcome = solveSecurityAnalysis(model, taskId, parameters);
+        } else if (SOURCE_TYPE_UPLOAD.equals(model.sourceType())) {
+            outcome = solveUploadModel(model, taskId, parameters);
+        } else {
+            byte[] modelBytes = storage.read(model.objectKey(), model.sha256());
+            if (modelBytes.length > MAX_MODEL_BYTES) {
                 throw new SimulationException("SIM-400-004",
                         "Model file exceeds the 20 MB limit",
                         false,
                         "INVALID_MODEL",
-                        Map.of("sizeBytes", model.sizeBytes()));
+                        Map.of("sizeBytes", modelBytes.length));
             }
-            LoadFlowRequestParameters parameters = request.parameters();
-            SolveOutcome outcome;
-            if (taskType == SimulationTaskType.N1_SECURITY_ANALYSIS) {
-                outcome = solveSecurityAnalysis(model, taskId, parameters);
-            } else if (SOURCE_TYPE_UPLOAD.equals(model.sourceType())) {
-                outcome = solveUploadModel(model, taskId, parameters);
-            } else {
-                byte[] modelBytes = storage.read(model.objectKey(), model.sha256());
-                if (modelBytes.length > MAX_MODEL_BYTES) {
-                    throw new SimulationException("SIM-400-004",
-                            "Model file exceeds the 20 MB limit",
-                            false,
-                            "INVALID_MODEL",
-                            Map.of("sizeBytes", modelBytes.length));
-                }
-                if (shouldGenerateDiagram(parameters)) {
-                    String format = model.format() == null || model.format().isBlank()
-                            ? NetworkModelLoader.FORMAT_XIIDM
-                            : model.format();
-                    Network network = modelLoader.load(format, modelBytes);
-                    SimulationResult solved = solver.solve(network, taskId, model.modelId(), model.sha256(), parameters);
-                    outcome = new SolveOutcome(solved, network);
-                } else {
-                    SimulationResult solved = solver.solve(modelBytes, taskId, model.modelId(), model.sha256(), parameters);
-                    outcome = new SolveOutcome(solved, null);
-                }
-            }
-            SimulationResult result = outcome.result();
             if (shouldGenerateDiagram(parameters)) {
-                result = attachDiagram(taskId, parameters, result, outcome.network());
+                String format = model.format() == null || model.format().isBlank()
+                        ? NetworkModelLoader.FORMAT_XIIDM
+                        : model.format();
+                Network network = modelLoader.load(format, modelBytes);
+                SimulationResult solved = solver.solve(network, taskId, model.modelId(), model.sha256(), parameters);
+                outcome = new SolveOutcome(solved, network);
+            } else {
+                SimulationResult solved = solver.solve(modelBytes, taskId, model.modelId(), model.sha256(), parameters);
+                outcome = new SolveOutcome(solved, null);
             }
-            byte[] resultJson = objectMapper.writeValueAsBytes(result);
-            SharedStorageService.ResultWrite written = storage.writeResult(taskId, resultJson);
-            TaskResultSummary summary = buildTaskResultSummary(result);
-            Instant finished = Instant.now();
-            TaskResultReference reference = new TaskResultReference(
-                    written.objectKey(), written.sha256(), result.diagram(), summary);
-            SimTaskResponseMessage succeeded = buildMessage(request,
-                    SimulationTaskStatus.SUCCEEDED,
-                    TERMINAL_PROGRESS,
-                    startedAt,
-                    timestamp(finished),
-                    durationMs(started, finished),
-                    reference,
-                    null);
-            rememberTerminal(succeeded);
-            publisher.publish(succeeded);
-            return succeeded;
-        } catch (SimulationException e) {
-            return finishFailed(request, started, e);
-        } catch (Exception e) {
-            return finishFailed(request, started, new SimulationException(
-                    "SIM-500-001", "Unexpected internal error during simulation", true, "INTERNAL_ERROR", Map.of()));
         }
+        SimulationResult result = outcome.result();
+        if (shouldGenerateDiagram(parameters)) {
+            result = attachDiagram(taskId, parameters, result, outcome.network());
+        }
+        if (Thread.currentThread().isInterrupted() || cancelledTaskIds.contains(context.taskKey)) {
+            throw new CancellationException("Task was cancelled during execution");
+        }
+        return result;
     }
 
     private static TaskResultSummary buildTaskResultSummary(SimulationResult result) {
@@ -441,6 +541,33 @@ public class SimTaskOrchestrator {
     private record SolveOutcome(SimulationResult result, Network network) {
     }
 
+    private record RunningTaskHandle(TaskContext context) {
+    }
+
+    private static final class TaskContext {
+        private final SimTaskRequestMessage request;
+        private final String taskId;
+        private final UUID taskKey;
+        private final Instant started;
+        private final String startedAt;
+        private final Object lock = new Object();
+        private volatile FutureTask<SimulationResult> future;
+        private volatile boolean terminalPublished;
+        private volatile SimTaskResponseMessage terminalMessage;
+
+        private TaskContext(SimTaskRequestMessage request,
+                            String taskId,
+                            UUID taskKey,
+                            Instant started,
+                            String startedAt) {
+            this.request = request;
+            this.taskId = taskId;
+            this.taskKey = taskKey;
+            this.started = started;
+            this.startedAt = startedAt;
+        }
+    }
+
     private static SimulationException invalidUploadRef(String field) {
         return new SimulationException("SIM-400-003",
                 "UPLOAD model reference is incomplete: " + field + " is required",
@@ -449,20 +576,149 @@ public class SimTaskOrchestrator {
                 Map.of("field", field));
     }
 
-    private SimTaskResponseMessage finishFailed(SimTaskRequestMessage request, Instant started, SimulationException error) {
+    private SimTaskResponseMessage finishSucceeded(TaskContext context, SimulationResult result) {
+        synchronized (context.lock) {
+            if (context.terminalPublished) {
+                return context.terminalMessage;
+            }
+            try {
+                byte[] resultJson = objectMapper.writeValueAsBytes(result);
+                SharedStorageService.ResultWrite written = storage.writeResult(context.taskId, resultJson);
+                TaskResultSummary summary = buildTaskResultSummary(result);
+                Instant finished = Instant.now();
+                TaskResultReference reference = new TaskResultReference(
+                        written.objectKey(), written.sha256(), result.diagram(), summary);
+                SimTaskResponseMessage succeeded = buildMessage(context.request,
+                        SimulationTaskStatus.SUCCEEDED,
+                        TERMINAL_PROGRESS,
+                        context.startedAt,
+                        timestamp(finished),
+                        durationMs(context.started, finished),
+                        reference,
+                        null);
+                return publishTerminalLocked(context, succeeded);
+            } catch (Exception e) {
+                SimulationException error = e instanceof SimulationException simulationException
+                        ? simulationException
+                        : new SimulationException("SIM-500-001",
+                        "Unexpected internal error during simulation", true, "INTERNAL_ERROR", Map.of());
+                return publishFailedLocked(context, error);
+            }
+        }
+    }
+
+    private SimTaskResponseMessage finishTimeout(TaskContext context) {
+        synchronized (context.lock) {
+            if (context.terminalPublished) {
+                return context.terminalMessage;
+            }
+            FutureTask<SimulationResult> future = context.future;
+            if (future != null) {
+                future.cancel(true);
+            }
+            Instant finished = Instant.now();
+            SimulationErrorPayload error = new SimulationErrorPayload(
+                    "SIM-408-001",
+                    "Task execution timed out",
+                    false,
+                    "TIMEOUT",
+                    Map.of());
+            SimTaskResponseMessage timeout = buildMessage(context.request,
+                    SimulationTaskStatus.TIMEOUT,
+                    TERMINAL_PROGRESS,
+                    context.startedAt,
+                    timestamp(finished),
+                    durationMs(context.started, finished),
+                    null,
+                    error);
+            return publishTerminalLocked(context, timeout);
+        }
+    }
+
+    private SimTaskResponseMessage finishCancelled(TaskContext context) {
+        synchronized (context.lock) {
+            if (context.terminalPublished) {
+                return context.terminalMessage;
+            }
+            FutureTask<SimulationResult> future = context.future;
+            if (future != null) {
+                future.cancel(true);
+            }
+            Instant finished = Instant.now();
+            SimTaskResponseMessage cancelled = buildMessage(context.request,
+                    SimulationTaskStatus.CANCELLED,
+                    TERMINAL_PROGRESS,
+                    context.startedAt,
+                    timestamp(finished),
+                    durationMs(context.started, finished),
+                    null,
+                    null);
+            return publishTerminalLocked(context, cancelled);
+        }
+    }
+
+    private SimTaskResponseMessage finishFailed(TaskContext context, SimulationException error) {
+        synchronized (context.lock) {
+            if (context.terminalPublished) {
+                return context.terminalMessage;
+            }
+            return publishFailedLocked(context, error);
+        }
+    }
+
+    private SimTaskResponseMessage publishFailedLocked(TaskContext context, SimulationException error) {
         Instant finished = Instant.now();
-        String finishedAt = timestamp(finished);
+        SimTaskResponseMessage failed = buildMessage(context.request,
+                SimulationTaskStatus.FAILED,
+                TERMINAL_PROGRESS,
+                context.startedAt,
+                timestamp(finished),
+                durationMs(context.started, finished),
+                null,
+                error.toPayload());
+        return publishTerminalLocked(context, failed);
+    }
+
+    private SimTaskResponseMessage publishCancelledBeforeStart(SimTaskRequestMessage request) {
+        Instant now = Instant.now();
+        String at = timestamp(now);
+        SimTaskResponseMessage cancelled = buildMessage(request,
+                SimulationTaskStatus.CANCELLED,
+                TERMINAL_PROGRESS,
+                at,
+                at,
+                0L,
+                null,
+                null);
+        rememberTerminal(cancelled);
+        publisher.publish(cancelled);
+        return cancelled;
+    }
+
+    private SimTaskResponseMessage publishFailedWithoutContext(SimTaskRequestMessage request,
+                                                               Instant started,
+                                                               SimulationException error) {
+        Instant finished = Instant.now();
         SimTaskResponseMessage failed = buildMessage(request,
                 SimulationTaskStatus.FAILED,
                 TERMINAL_PROGRESS,
                 timestamp(started),
-                finishedAt,
+                timestamp(finished),
                 durationMs(started, finished),
                 null,
                 error.toPayload());
         rememberTerminal(failed);
         publisher.publish(failed);
         return failed;
+    }
+
+    private SimTaskResponseMessage publishTerminalLocked(TaskContext context, SimTaskResponseMessage message) {
+        context.terminalPublished = true;
+        context.terminalMessage = message;
+        cancelledTaskIds.remove(context.taskKey);
+        rememberTerminal(message);
+        publisher.publish(message);
+        return message;
     }
 
     private void rememberTerminal(SimTaskResponseMessage message) {
@@ -499,6 +755,14 @@ public class SimTaskOrchestrator {
                 engine(),
                 result,
                 error);
+    }
+
+    private static UUID taskKey(String taskId) {
+        try {
+            return UUID.fromString(taskId);
+        } catch (IllegalArgumentException e) {
+            return UUID.nameUUIDFromBytes(("sim-task:" + taskId).getBytes(StandardCharsets.UTF_8));
+        }
     }
 
     private static EngineMetadata engine() {

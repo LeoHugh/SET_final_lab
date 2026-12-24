@@ -3,7 +3,11 @@ package com.sconnect.simulation.web;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sconnect.simulation.SimulationServiceApplication;
+import com.sconnect.simulation.config.SimulationProperties;
 import com.sconnect.simulation.service.BuiltInCaseService;
+import com.sconnect.simulation.service.ModelValidationService;
+import com.sconnect.simulation.service.SimTaskOrchestrator;
+import com.sconnect.simulation.web.InternalTokenFilter;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -13,6 +17,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -21,6 +26,9 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -73,7 +81,7 @@ class InternalSimulationControllerTest {
         MvcResult result = mockMvc.perform(get("/internal/simulation/v1/engine")
                         .header("X-Internal-Token", TOKEN))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.serviceVersion").value("4.4.2"))
+                .andExpect(jsonPath("$.serviceVersion").value("4.4.3"))
                 .andExpect(jsonPath("$.powsyblVersion").value("7.5.0"))
                 .andExpect(jsonPath("$.solverName").value("open-loadflow"))
                 .andExpect(jsonPath("$.solverVersion").value("3.0.2"))
@@ -144,6 +152,74 @@ class InternalSimulationControllerTest {
                 .andExpect(status().isNotImplemented())
                 .andExpect(jsonPath("$.simulationErrorCode").value("SIM-501-001"))
                 .andExpect(jsonPath("$.retryable").value(false));
+    }
+
+    @Test
+    void cancelWithoutInternalTokenIsRejectedWith401() throws Exception {
+        mockMvc.perform(post("/internal/simulation/v1/tasks/" + TASK_ID + "/cancel"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.simulationErrorCode").value("SIM-401-001"));
+    }
+
+    private MockMvc standaloneCancelMvc(boolean cancelEnabled, SimTaskOrchestrator orchestrator) {
+        SimulationProperties properties = new SimulationProperties();
+        properties.setInternalToken(TOKEN);
+        properties.setCancelEnabled(cancelEnabled);
+        InternalSimulationController controller = new InternalSimulationController(
+                properties,
+                mock(BuiltInCaseService.class),
+                orchestrator,
+                mock(ModelValidationService.class));
+        return MockMvcBuilders.standaloneSetup(controller)
+                .addFilters(new InternalTokenFilter(properties, objectMapper))
+                .build();
+    }
+
+    @Test
+    void cancelReturns202WithRunningOrUnknownStateWhenCancelEnabled() throws Exception {
+        SimTaskOrchestrator orchestrator = mock(SimTaskOrchestrator.class);
+        String otherTaskId = "3c8d0d44-1e5f-4a80-ae9f-0d1b2c3d4e5f";
+        when(orchestrator.requestCancel(TASK_ID)).thenReturn("RUNNING");
+        when(orchestrator.requestCancel(otherTaskId)).thenReturn("UNKNOWN");
+        MockMvc mvc = standaloneCancelMvc(true, orchestrator);
+
+        mvc.perform(post("/internal/simulation/v1/tasks/" + TASK_ID + "/cancel")
+                        .header("X-Internal-Token", TOKEN))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.taskId").value(TASK_ID))
+                .andExpect(jsonPath("$.cancelRequested").value(true))
+                .andExpect(jsonPath("$.state").value("RUNNING"))
+                .andExpect(jsonPath("$.acceptedAt").isNotEmpty());
+        verify(orchestrator).requestCancel(TASK_ID);
+
+        mvc.perform(post("/internal/simulation/v1/tasks/" + otherTaskId + "/cancel")
+                        .header("X-Internal-Token", TOKEN))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.taskId").value(otherTaskId))
+                .andExpect(jsonPath("$.cancelRequested").value(true))
+                .andExpect(jsonPath("$.state").value("UNKNOWN"))
+                .andExpect(jsonPath("$.acceptedAt").isNotEmpty());
+    }
+
+    @Test
+    void cancelReturns501WhenDisabledOnStandaloneEndpoint() throws Exception {
+        SimTaskOrchestrator orchestrator = mock(SimTaskOrchestrator.class);
+        MockMvc mvc = standaloneCancelMvc(false, orchestrator);
+
+        mvc.perform(post("/internal/simulation/v1/tasks/" + TASK_ID + "/cancel")
+                        .header("X-Internal-Token", TOKEN))
+                .andExpect(status().isNotImplemented())
+                .andExpect(jsonPath("$.simulationErrorCode").value("SIM-501-001"))
+                .andExpect(jsonPath("$.retryable").value(false));
+    }
+
+    @Test
+    void cancelStandaloneWithoutTokenIsRejectedWith401() throws Exception {
+        MockMvc mvc = standaloneCancelMvc(true, mock(SimTaskOrchestrator.class));
+
+        mvc.perform(post("/internal/simulation/v1/tasks/" + TASK_ID + "/cancel"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.simulationErrorCode").value("SIM-401-001"));
     }
 
     @Test

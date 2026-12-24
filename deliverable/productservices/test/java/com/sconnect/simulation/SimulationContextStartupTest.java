@@ -62,6 +62,7 @@ class SimulationContextStartupTest {
         assertThat(properties.isCustomModelEnabled()).isFalse();
         assertThat(properties.isAdjustmentsEnabled()).isFalse();
         assertThat(properties.getMaxConcurrent()).isEqualTo(2);
+        assertThat(properties.getServiceVersion()).isEqualTo("4.4.3");
         assertThat(properties.getTaskTimeoutSeconds()).isEqualTo(60);
         assertThat(properties.getInternalToken()).isEqualTo("test-internal-token");
         assertThat(properties.getKafka().isEnabled()).isFalse();

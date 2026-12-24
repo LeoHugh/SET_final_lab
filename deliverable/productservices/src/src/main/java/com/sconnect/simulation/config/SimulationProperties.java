@@ -1,13 +1,20 @@
 package com.sconnect.simulation.config;
 
+import jakarta.annotation.PostConstruct;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * Binds all {@code SC_SIM_*} capability flags, concurrency defaults and runtime settings.
- * Defaults mirror {@code docs/02-requirements/contracts/simulation-flags.defaults.env} (Sprint 1 / 4.4.2).
+ * Defaults mirror {@code docs/02-requirements/contracts/simulation-flags.defaults.env} (Sprint 2 / 4.4.3).
  */
 @ConfigurationProperties(prefix = "sc.sim")
 public class SimulationProperties {
+
+    public static final int MIN_TASK_TIMEOUT_SECONDS = 1;
+    public static final int MAX_TASK_TIMEOUT_SECONDS = 3600;
+
+    // --- Service version ---
+    private String serviceVersion = "4.4.3";
 
     // --- Sprint capability switches (§10.1) ---
     private boolean customModelEnabled = false;
@@ -57,6 +64,27 @@ public class SimulationProperties {
         public void setResponseTopic(String responseTopic) {
             this.responseTopic = responseTopic;
         }
+    }
+
+    /**
+     * AC-12-9: {@code SC_SIM_TASK_TIMEOUT_SECONDS} must be an integer in the frozen range [1, 3600].
+     * An out-of-range value fails application startup immediately.
+     */
+    @PostConstruct
+    public void validate() {
+        if (taskTimeoutSeconds < MIN_TASK_TIMEOUT_SECONDS || taskTimeoutSeconds > MAX_TASK_TIMEOUT_SECONDS) {
+            throw new IllegalArgumentException(
+                    "SC_SIM_TASK_TIMEOUT_SECONDS must be between " + MIN_TASK_TIMEOUT_SECONDS
+                            + " and " + MAX_TASK_TIMEOUT_SECONDS + " but was " + taskTimeoutSeconds);
+        }
+    }
+
+    public String getServiceVersion() {
+        return serviceVersion;
+    }
+
+    public void setServiceVersion(String serviceVersion) {
+        this.serviceVersion = serviceVersion;
     }
 
     public boolean isCustomModelEnabled() {

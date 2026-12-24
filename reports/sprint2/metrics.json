@@ -1656,6 +1656,119 @@
         "first_seen": 1798084510.604875,
         "last_seen": 1798085101.2785368
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T04:20:44Z",
+      "role": "dev",
+      "label": "stage3-slice4a-sim",
+      "branch": "feature/pbi-11-12-alarms-cancel-timeout",
+      "changed_files": [
+        "deliverable/productservices/src/pom.xml",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/config/SimulationProperties.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/model/SimulationContracts.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/PowSyBlLoadFlowSolver.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/SimTaskOrchestrator.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/web/InternalSimulationController.java",
+        "deliverable/productservices/src/src/main/resources/application.yml",
+        "deliverable/productservices/test/java/com/sconnect/simulation/SimulationContextStartupTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskOrchestratorTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/web/InternalSimulationControllerTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/config/SimulationPropertiesTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-c09cfcfda7a73a2899a72b06568fd97c235edf258e05251989a63039d9d73551",
+        "model": "deepseek-flash",
+        "api_call_count": 28,
+        "input_tokens": 115495,
+        "output_tokens": 40333,
+        "cache_read_tokens": 3316352,
+        "reasoning_tokens": 22518,
+        "estimated_cost_usd": 0.05147310599999999,
+        "cost_status": "estimated",
+        "first_seen": 1798085709.2370584,
+        "last_seen": 1798086014.8560026
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T05:22:34Z",
+      "role": "dev",
+      "label": "stage3-slice4b-core",
+      "branch": "feature/pbi-11-12-alarms-cancel-timeout",
+      "changed_files": [
+        "deliverable/productservices/src/pom.xml",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/config/SimulationProperties.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/model/SimulationContracts.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/PowSyBlLoadFlowSolver.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/SimTaskOrchestrator.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/web/InternalSimulationController.java",
+        "deliverable/productservices/src/src/main/resources/application.yml",
+        "deliverable/productservices/test/java/com/sconnect/simulation/SimulationContextStartupTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskOrchestratorTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/web/InternalSimulationControllerTest.java",
+        "reports/sprint2/metrics.json",
+        "deliverable/productservices/test/java/com/sconnect/simulation/config/SimulationPropertiesTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-c902e737167adca0de11bd0f11f3f96b57b70484bcc335bbccb1516a4d887f77",
+        "model": "deepseek-flash",
+        "api_call_count": 5,
+        "input_tokens": 41404,
+        "output_tokens": 1165,
+        "cache_read_tokens": 144512,
+        "reasoning_tokens": 106,
+        "estimated_cost_usd": 0.007343136,
+        "cost_status": "estimated",
+        "first_seen": 1798086167.515513,
+        "last_seen": 1798086260.7542229
+      }
     }
   ]
 }

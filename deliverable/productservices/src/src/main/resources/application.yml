@@ -24,6 +24,8 @@ spring:
 
 sc:
   sim:
+    # --- Service version (Sprint 2 / 4.4.3) ---
+    service-version: ${SC_SIM_SERVICE_VERSION:4.4.3}
     # --- Sprint capability switches (§10.1), defaults mirror simulation-flags.defaults.env ---
     custom-model-enabled: ${SC_SIM_CUSTOM_MODEL_ENABLED:false}
     adjustments-enabled: ${SC_SIM_ADJUSTMENTS_ENABLED:false}

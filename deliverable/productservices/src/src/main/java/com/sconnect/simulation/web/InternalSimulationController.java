@@ -68,10 +68,8 @@ public class InternalSimulationController {
         }
         List<String> formats = new ArrayList<>();
         formats.add("XIIDM");
-        if (properties.isCustomModelEnabled()) {
-            formats.add("IEEE_CDF");
-            formats.add("MATPOWER");
-        }
+        formats.add("IEEE_CDF");
+        formats.add("MATPOWER");
         Features features = new Features(
                 properties.isCustomModelEnabled(),
                 true,
@@ -80,7 +78,7 @@ public class InternalSimulationController {
                 properties.isCancelEnabled());
         EngineMetadata metadata = PowSyBlLoadFlowSolver.engineMetadata();
         return new EngineInfo(
-                PowSyBlLoadFlowSolver.SERVICE_VERSION,
+                properties.getServiceVersion(),
                 metadata.powsyblVersion(),
                 metadata.solverName(),
                 metadata.solverVersion(),
@@ -109,15 +107,7 @@ public class InternalSimulationController {
                     "INTERNAL_ERROR",
                     Map.of("field", "cancelEnabled"));
         }
-        SimulationTaskStatusView view = orchestrator.getStatus(taskId).orElse(null);
-        if (view != null && view.status() != SimulationContracts.SimulationTaskStatus.RUNNING) {
-            throw new SimulationException("SIM-409-001",
-                    "Task is already in a terminal state",
-                    false,
-                    "INTERNAL_ERROR",
-                    Map.of("taskId", taskId, "status", view.status().name()));
-        }
-        String state = view == null ? "UNKNOWN" : "RUNNING";
+        String state = orchestrator.requestCancel(taskId);
         CancelResponse response = new CancelResponse(
                 taskId,
                 true,
