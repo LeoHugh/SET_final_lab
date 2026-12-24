@@ -1365,6 +1365,297 @@
         "first_seen": 1798081661.4969282,
         "last_seen": 1798081825.6457758
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T03:24:17Z",
+      "role": "dev",
+      "label": "stage3-slice3a-sim",
+      "branch": "feature/pbi-10-svg-visualization",
+      "changed_files": [
+        "deliverable/productservices/src/Dockerfile",
+        "deliverable/productservices/src/pom.xml"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-e6260ff2abefeb7be08e21150b0b34452b7e2c99c57ace5fd7fc287862e71f0e",
+        "model": "deepseek-flash",
+        "api_call_count": 28,
+        "input_tokens": 141316,
+        "output_tokens": 25805,
+        "cache_read_tokens": 3512576,
+        "reasoning_tokens": 13726,
+        "estimated_cost_usd": 0.047218128,
+        "cost_status": "estimated",
+        "first_seen": 1798082055.3541553,
+        "last_seen": 1798082629.0634637
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T03:32:28Z",
+      "role": "dev",
+      "label": "stage3-slice3a-done",
+      "branch": "feature/pbi-10-svg-visualization",
+      "changed_files": [
+        "deliverable/productservices/src/Dockerfile",
+        "deliverable/productservices/src/pom.xml",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/SharedStorageService.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/SimTaskOrchestrator.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/SharedStorageServiceTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskOrchestratorTest.java",
+        "reports/sprint2/metrics.json",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/PowSyBlDiagramGenerator.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/PowSyBlDiagramGeneratorTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-53a8f51b8b9a294422b96760f91cc4522af9cf1138cd828c2135525c39c99a57",
+        "model": "deepseek-flash",
+        "api_call_count": 26,
+        "input_tokens": 95250,
+        "output_tokens": 33177,
+        "cache_read_tokens": 2287616,
+        "reasoning_tokens": 14757,
+        "estimated_cost_usd": 0.04105654800000001,
+        "cost_status": "estimated",
+        "first_seen": 1798082765.1802964,
+        "last_seen": 1798083132.0125117
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T03:39:57Z",
+      "role": "dev",
+      "label": "stage3-slice3b-core",
+      "branch": "feature/pbi-10-svg-visualization",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/CoreSharedStorageService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationOrchestrationService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationController.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationControllerTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationOrchestrationServiceTest.java",
+        "deliverable/productservices/src/Dockerfile",
+        "deliverable/productservices/src/pom.xml",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/SharedStorageService.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/SimTaskOrchestrator.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/SharedStorageServiceTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskOrchestratorTest.java",
+        "reports/sprint2/metrics.json",
+        "deliverable/core/test/java/com/sconnect/server/simulation/CoreSharedStorageServiceTest.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/PowSyBlDiagramGenerator.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/PowSyBlDiagramGeneratorTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-2a76d7c525bf1c663009b7931e426e94d6fb76b88a76ddd5efc39154eb5a479a",
+        "model": "deepseek-flash",
+        "api_call_count": 28,
+        "input_tokens": 106034,
+        "output_tokens": 30862,
+        "cache_read_tokens": 2828160,
+        "reasoning_tokens": 17477,
+        "estimated_cost_usd": 0.04290678,
+        "cost_status": "estimated",
+        "first_seen": 1798083217.6866467,
+        "last_seen": 1798083570.9563975
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T03:52:14Z",
+      "role": "dev",
+      "label": "stage3-slice3-done",
+      "branch": "feature/pbi-10-svg-visualization",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/CoreSharedStorageService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationOrchestrationService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationController.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationControllerTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationOrchestrationServiceTest.java",
+        "deliverable/productservices/src/Dockerfile",
+        "deliverable/productservices/src/pom.xml",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/SharedStorageService.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/SimTaskOrchestrator.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/SharedStorageServiceTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskOrchestratorTest.java",
+        "deliverable/webconsole/src/apps/console/package.json",
+        "deliverable/webconsole/src/pnpm-lock.yaml",
+        "deliverable/webconsole/src/pnpm-workspace.yaml",
+        "reports/sprint2/metrics.json",
+        "deliverable/core/test/java/com/sconnect/server/simulation/CoreSharedStorageServiceTest.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/PowSyBlDiagramGenerator.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/PowSyBlDiagramGeneratorTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-df4b48aaed10be4c7ac37679db35c0b8ae55d5e250f51b0dc50047d020e450a8",
+        "model": "deepseek-flash",
+        "api_call_count": 28,
+        "input_tokens": 65809,
+        "output_tokens": 18912,
+        "cache_read_tokens": 1783936,
+        "reasoning_tokens": 12201,
+        "estimated_cost_usd": 0.026570358000000002,
+        "cost_status": "estimated",
+        "first_seen": 1798083859.5118847,
+        "last_seen": 1798084310.14315
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T04:05:28Z",
+      "role": "dev",
+      "label": "stage3-slice3-final",
+      "branch": "feature/pbi-10-svg-visualization",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/CoreSharedStorageService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationOrchestrationService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationController.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationControllerTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationOrchestrationServiceTest.java",
+        "deliverable/productservices/src/Dockerfile",
+        "deliverable/productservices/src/pom.xml",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/SharedStorageService.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/SimTaskOrchestrator.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/SharedStorageServiceTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskOrchestratorTest.java",
+        "deliverable/webconsole/src/apps/console/package.json",
+        "deliverable/webconsole/src/apps/console/src/api/console/simulation.ts",
+        "deliverable/webconsole/src/apps/console/src/views/console/simulation/index.vue",
+        "deliverable/webconsole/src/apps/console/tsconfig.json",
+        "deliverable/webconsole/src/apps/console/vite.config.ts",
+        "deliverable/webconsole/src/pnpm-lock.yaml",
+        "deliverable/webconsole/src/pnpm-workspace.yaml",
+        "reports/sprint2/metrics.json",
+        "deliverable/core/test/java/com/sconnect/server/simulation/CoreSharedStorageServiceTest.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/PowSyBlDiagramGenerator.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/PowSyBlDiagramGeneratorTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-d128a8ea7ef137d8171e9ca315b7a66a00c6622e4ff2dc97544853b33a2a3ba1",
+        "model": "deepseek-flash",
+        "api_call_count": 28,
+        "input_tokens": 66834,
+        "output_tokens": 37262,
+        "cache_read_tokens": 1580928,
+        "reasoning_tokens": 14257,
+        "estimated_cost_usd": 0.03712508399999999,
+        "cost_status": "estimated",
+        "first_seen": 1798084510.604875,
+        "last_seen": 1798085101.2785368
+      }
     }
   ]
 }

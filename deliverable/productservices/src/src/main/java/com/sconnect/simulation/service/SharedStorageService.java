@@ -1,6 +1,7 @@
 package com.sconnect.simulation.service;
 
 import com.sconnect.simulation.config.SimulationProperties;
+import com.sconnect.simulation.model.SimulationContracts.DiagramReference;
 import com.sconnect.simulation.model.SimulationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -14,6 +15,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Map;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
@@ -136,6 +138,40 @@ public class SharedStorageService {
         String objectKey = "simulation/results/" + taskId + "/result.json";
         write(objectKey, content);
         return new ResultWrite(objectKey, sha256Hex(content), content.length);
+    }
+
+    /**
+     * Atomically stores a validated SVG at the frozen shared-storage diagram path:
+     * {@code simulation/results/{taskId}/diagram-sld.svg} (SLD) or
+     * {@code simulation/results/{taskId}/diagram-nad.svg} (NAD).
+     */
+    public DiagramReference writeDiagram(UUID taskId, String diagramType, byte[] svgBytes) {
+        if (taskId == null) {
+            throw invalidKey("taskId is required");
+        }
+        String type = diagramType == null || diagramType.isBlank() ? "SLD" : diagramType.trim();
+        String fileName;
+        if ("SLD".equals(type)) {
+            fileName = "diagram-sld.svg";
+        } else if ("NAD".equals(type)) {
+            fileName = "diagram-nad.svg";
+        } else {
+            throw new SimulationException("SIM-400-001",
+                    "Unsupported diagramType: " + diagramType,
+                    false,
+                    "INVALID_MODEL",
+                    Map.of("field", "diagramType", "rejectedValue", String.valueOf(diagramType), "expected", "SLD or NAD"));
+        }
+        if (svgBytes == null || svgBytes.length == 0) {
+            throw invalidKey("diagram content must not be empty");
+        }
+        String taskIdText = taskId.toString();
+        if (!SAFE_ID.matcher(taskIdText).matches()) {
+            throw invalidKey("taskId is not a safe identifier");
+        }
+        String objectKey = "simulation/results/" + taskIdText + "/" + fileName;
+        write(objectKey, svgBytes);
+        return new DiagramReference(type, objectKey, sha256Hex(svgBytes));
     }
 
     public static String sha256Hex(byte[] data) {

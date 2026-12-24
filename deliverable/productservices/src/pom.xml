@@ -25,6 +25,7 @@
         <powsybl.version>7.5.0</powsybl.version>
         <powsybl.openloadflow.version>3.0.2</powsybl.openloadflow.version>
         <powsybl.math.native.version>1.5.0</powsybl.math.native.version>
+        <powsybl.diagram.version>5.7.0</powsybl.diagram.version>
         <jacoco.version>0.8.14</jacoco.version>
         <groovy.group.exclusion>org.codehaus.groovy</groovy.group.exclusion>
     </properties>
@@ -156,6 +157,46 @@
                 <exclusion>
                     <groupId>org.apache.groovy</groupId>
                     <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
+        <!-- PowSyBl diagram 5.7.0 stack (SLD/NAD SVG, all Groovy scripting dependencies excluded) -->
+        <dependency>
+            <groupId>com.powsybl</groupId>
+            <artifactId>powsybl-single-line-diagram-core</artifactId>
+            <version>${powsybl.diagram.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.codehaus.groovy</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.apache.groovy</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.slf4j</groupId>
+                    <artifactId>slf4j-simple</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>com.powsybl</groupId>
+            <artifactId>powsybl-network-area-diagram</artifactId>
+            <version>${powsybl.diagram.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.codehaus.groovy</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.apache.groovy</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.slf4j</groupId>
+                    <artifactId>slf4j-simple</artifactId>
                 </exclusion>
             </exclusions>
         </dependency>

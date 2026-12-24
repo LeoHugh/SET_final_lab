@@ -69,6 +69,7 @@
     "@wasm-fmt/clang-format": "catalog:",
     "antdv-next": "catalog:",
     "dayjs": "catalog:",
+    "dompurify": "catalog:",
     "js-beautify": "catalog:",
     "monaco-editor": "catalog:",
     "pinia": "catalog:",

@@ -18,6 +18,7 @@ import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationTa
 import com.sconnect.server.simulation.model.CoreSimulationException;
 import com.sconnect.server.simulation.service.SimulationOrchestrationService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -51,6 +52,7 @@ public class SimulationController {
             "hasAnyAuthority('SIMULATION_ENGINEER', 'TENANT_ADMIN', 'SYS_ADMIN')";
     private static final String WRITE_ROLE = "hasAuthority('SIMULATION_ENGINEER')";
     private static final String TRACE_HEADER = "X-Trace-Id";
+    private static final String SVG_CONTENT_TYPE = "image/svg+xml; charset=UTF-8";
 
     private final SimulationOrchestrationService orchestrationService;
 
@@ -168,8 +170,13 @@ public class SimulationController {
 
     @PreAuthorize(READ_ROLES)
     @GetMapping("/tasks/{taskId}/diagram")
-    public byte[] getTaskDiagram(@PathVariable UUID taskId) {
-        return orchestrationService.getTaskDiagram(tenantId(currentUser()), taskId);
+    public ResponseEntity<byte[]> getTaskDiagram(@PathVariable("taskId") UUID taskId,
+                                                 @RequestParam(value = "type", required = false) String type) {
+        SecurityUser user = currentUser();
+        byte[] svg = orchestrationService.getTaskDiagram(user, taskId, type);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_TYPE, SVG_CONTENT_TYPE)
+                .body(svg);
     }
 
     // --- security helpers ---

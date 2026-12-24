@@ -3,7 +3,10 @@
   "extends": "@vben/tsconfig/web-app.json",
   "compilerOptions": {
     "paths": {
-      "#/*": ["./src/*"]
+      "#/*": ["./src/*"],
+      "dompurify": [
+        "../../node_modules/.pnpm/node_modules/dompurify/dist/purify.es.d.mts"
+      ]
     }
   },
   "references": [

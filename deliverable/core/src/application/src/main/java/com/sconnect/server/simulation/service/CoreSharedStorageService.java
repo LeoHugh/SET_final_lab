@@ -3,6 +3,7 @@
 package com.sconnect.server.simulation.service;
 
 import com.sconnect.server.simulation.config.CoreSimulationProperties;
+import com.sconnect.server.simulation.model.CoreSimulationContracts.DiagramType;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationErrorCode;
 import com.sconnect.server.simulation.model.CoreSimulationException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +20,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -81,6 +83,21 @@ public class CoreSharedStorageService {
                     "taskId", taskId, "UUID");
         }
         return "simulation/results/" + taskId + "/result.json";
+    }
+
+    /**
+     * Frozen diagram key layout (contract §8.1): {@code simulation/results/{taskId}/diagram-sld.svg}
+     * for {@code SLD} and {@code simulation/results/{taskId}/diagram-nad.svg} for {@code NAD}.
+     * {@code null} defaults to {@code SLD} (AC-10-1/AC-10-2).
+     */
+    public static String diagramObjectKey(String taskId, DiagramType type) {
+        if (taskId == null || !SAFE_ID.matcher(taskId).matches()) {
+            throw CoreSimulationException.badRequest("taskId is not a safe identifier",
+                    "taskId", taskId, "UUID");
+        }
+        DiagramType effective = type == null ? DiagramType.SLD : type;
+        String fileName = effective == DiagramType.NAD ? "diagram-nad.svg" : "diagram-sld.svg";
+        return "simulation/results/" + taskId + "/" + fileName;
     }
 
     public static void validateObjectKey(String objectKey) {
@@ -165,6 +182,27 @@ public class CoreSharedStorageService {
 
     public String readResultText(String taskId) {
         return new String(readResult(taskId), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Reads an optional shared-storage object (e.g. a generated SVG diagram). The key is validated
+     * by {@link #resolve(String)} (no {@code ..}, no leading {@code /}, no root escape); a missing
+     * file yields {@link Optional#empty()} so the caller decides between 404 and other outcomes.
+     */
+    public Optional<byte[]> readBytes(String objectKey) {
+        Path path = resolve(objectKey);
+        if (!Files.isRegularFile(path)) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(Files.readAllBytes(path));
+        } catch (IOException e) {
+            throw CoreSimulationException.internalError("Failed to read simulation object " + objectKey);
+        }
+    }
+
+    public Optional<byte[]> readDiagram(String objectKey) {
+        return readBytes(objectKey);
     }
 
     public static String sha256Hex(byte[] data) {
