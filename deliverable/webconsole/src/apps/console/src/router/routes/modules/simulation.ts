@@ -9,6 +9,8 @@ const simulationRoles = [
   Authority.SYS_ADMIN,
 ];
 
+const simulationOpsRoles = [Authority.TENANT_ADMIN, Authority.SYS_ADMIN];
+
 const routes: RouteRecordRaw[] = [
   {
     name: 'Simulation',
@@ -19,6 +21,17 @@ const routes: RouteRecordRaw[] = [
       icon: 'lucide:zap',
       order: 2,
       title: '电网仿真',
+    },
+  },
+  {
+    name: 'SimulationOps',
+    path: '/simulation/ops',
+    component: () => import('#/views/console/simulation/ops.vue'),
+    meta: {
+      authority: simulationOpsRoles,
+      icon: 'lucide:activity',
+      order: 3,
+      title: '仿真运维监控',
     },
   },
 ];

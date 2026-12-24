@@ -417,3 +417,88 @@ export function cancelSimulationTask(taskId: string) {
     `/simulation/tasks/${encodeURIComponent(taskId)}/cancel`,
   );
 }
+
+/** Sprint 3 PBI-13: 仿真单副本运维指标视图 */
+export interface ReplicaOpsView {
+  activeThreads?: null | number;
+  heapMaxBytes?: null | number;
+  heapUsedBytes?: null | number;
+  kluStatus: string;
+  p95DurationMs?: null | number;
+  p95SampleCount: number;
+  queuedTasks?: null | number;
+  replicaId: string;
+  sampledAt: string;
+  stale: boolean;
+  status: 'DOWN' | 'UP';
+}
+
+/** Sprint 3 PBI-13: 仿真集群运维聚合快照 */
+export interface SimulationOpsResponse {
+  capacity: number;
+  degraded: boolean;
+  healthyReplicas: number;
+  inFlight: number;
+  maxConcurrentPerReplica: number;
+  p95DurationMs?: null | number;
+  p95SampleCount: number;
+  queueCapacityPerReplica: number;
+  rateLimitEnabled: boolean;
+  replicas: ReplicaOpsView[];
+  sampledAt: string;
+  serviceVersion: string;
+  totalReplicas: number;
+}
+
+/** Sprint 3 PBI-13: 运维与角色治理审计记录 */
+export interface SimulationAuditRecord {
+  action: string;
+  id: string;
+  metadata?: Record<string, unknown>;
+  occurredAt: string;
+  operatorId: string;
+  operatorTenantId?: null | string;
+  reasonCode?: null | string;
+  result: string;
+  targetTenantId?: null | string;
+  targetUserId?: null | string;
+  traceId: string;
+}
+
+/** Sprint 3 PBI-13: 角色治理响应 */
+export interface RoleGovernanceResponse {
+  action: string;
+  authority: string;
+  occurredAt: string;
+  role: string;
+  tenantId?: null | string;
+  traceId: string;
+  userId: string;
+}
+
+/** 查询仿真运维聚合指标(GET /api/admin/simulation/ops) */
+export function getSimulationOps() {
+  return requestClient.get<SimulationOpsResponse>('/admin/simulation/ops');
+}
+
+/** 查询仿真运维与角色治理审计记录(GET /api/admin/simulation/audit) */
+export function getSimulationAudit(limit = 50) {
+  return requestClient.get<{ items: SimulationAuditRecord[]; total: number }>(
+    '/admin/simulation/audit',
+    { params: { limit } },
+  );
+}
+
+/** 授予 SIMULATION_ENGINEER 角色(POST /api/admin/users/{userId}/roles/SIMULATION_ENGINEER) */
+export function grantSimulationEngineer(userId: string) {
+  return requestClient.post<RoleGovernanceResponse>(
+    `/admin/users/${encodeURIComponent(userId)}/roles/SIMULATION_ENGINEER`,
+  );
+}
+
+/** 撤销 SIMULATION_ENGINEER 角色(DELETE /api/admin/users/{userId}/roles/SIMULATION_ENGINEER) */
+export function revokeSimulationEngineer(userId: string) {
+  return requestClient.delete<RoleGovernanceResponse>(
+    `/admin/users/${encodeURIComponent(userId)}/roles/SIMULATION_ENGINEER`,
+  );
+}
