@@ -8,6 +8,8 @@ import com.sconnect.simulation.model.SimulationContracts.EngineMetadata;
 import com.sconnect.simulation.model.SimulationContracts.LoadFlowRequestParameters;
 import com.sconnect.simulation.model.SimulationContracts.LoadFlowResultDto;
 import com.sconnect.simulation.model.SimulationContracts.ModelRef;
+import com.sconnect.simulation.model.SimulationContracts.SecurityAnalysisResult;
+import com.sconnect.simulation.model.SimulationContracts.SecurityAnalysisSummary;
 import com.sconnect.simulation.model.SimulationContracts.SimTaskRequestMessage;
 import com.sconnect.simulation.model.SimulationContracts.SimTaskResponseMessage;
 import com.sconnect.simulation.model.SimulationContracts.SimulationErrorPayload;
@@ -46,9 +48,11 @@ public class SimTaskOrchestrator {
 
     private final SharedStorageService storage;
     private final PowSyBlLoadFlowSolver solver;
+    private final PowSyBlSecurityAnalysisSolver securityAnalysisSolver;
     private final NetworkModelLoader modelLoader;
     private final TaskResponsePublisher publisher;
     private final ObjectMapper objectMapper;
+    private final SimulationProperties properties;
     private final Semaphore permits;
 
     private final ConcurrentHashMap<String, SimulationTaskStatusView> views = new ConcurrentHashMap<>();
@@ -61,8 +65,10 @@ public class SimTaskOrchestrator {
                                ObjectProvider<TaskResponsePublisher> publisherProvider,
                                ObjectMapper objectMapper,
                                SimulationProperties properties,
-                               NetworkModelLoader modelLoader) {
-        this(storage, solver, publisherProvider.getIfAvailable(() -> message -> { }), objectMapper, properties, modelLoader);
+                               NetworkModelLoader modelLoader,
+                               PowSyBlSecurityAnalysisSolver securityAnalysisSolver) {
+        this(storage, solver, publisherProvider.getIfAvailable(() -> message -> { }), objectMapper,
+                properties, modelLoader, securityAnalysisSolver);
     }
 
     /**
@@ -82,11 +88,26 @@ public class SimTaskOrchestrator {
                                ObjectMapper objectMapper,
                                SimulationProperties properties,
                                NetworkModelLoader modelLoader) {
+        this(storage, solver, publisher, objectMapper, properties, modelLoader,
+                new PowSyBlSecurityAnalysisSolver(solver));
+    }
+
+    public SimTaskOrchestrator(SharedStorageService storage,
+                               PowSyBlLoadFlowSolver solver,
+                               TaskResponsePublisher publisher,
+                               ObjectMapper objectMapper,
+                               SimulationProperties properties,
+                               NetworkModelLoader modelLoader,
+                               PowSyBlSecurityAnalysisSolver securityAnalysisSolver) {
         this.storage = storage;
         this.solver = solver;
+        this.securityAnalysisSolver = securityAnalysisSolver == null
+                ? new PowSyBlSecurityAnalysisSolver(solver)
+                : securityAnalysisSolver;
         this.modelLoader = modelLoader;
         this.publisher = publisher;
         this.objectMapper = objectMapper;
+        this.properties = properties;
         this.permits = new Semaphore(Math.max(1, properties.getMaxConcurrent()));
     }
 
@@ -160,12 +181,21 @@ public class SimTaskOrchestrator {
         views.put(taskId, new SimulationTaskStatusView(taskId, SimulationTaskStatus.RUNNING, RUNNING_PROGRESS, startedAt, null));
         publisher.publish(running);
         try {
-            if (request.taskType() != SimulationTaskType.LOAD_FLOW) {
+            SimulationTaskType taskType = request.taskType();
+            if (taskType != SimulationTaskType.LOAD_FLOW
+                    && taskType != SimulationTaskType.N1_SECURITY_ANALYSIS) {
                 throw new SimulationException("SIM-501-001",
                         "Task type is not available in this release",
                         false,
                         "INTERNAL_ERROR",
-                        Map.of("taskType", String.valueOf(request.taskType())));
+                        Map.of("taskType", String.valueOf(taskType)));
+            }
+            if (taskType == SimulationTaskType.N1_SECURITY_ANALYSIS && !properties.isN1Enabled()) {
+                throw new SimulationException("SIM-501-001",
+                        "N-1 security analysis is not available in this release",
+                        false,
+                        "INTERNAL_ERROR",
+                        Map.of("taskType", taskType.name(), "field", "n1Enabled"));
             }
             ModelRef model = request.model();
             if (model.sizeBytes() > MAX_MODEL_BYTES) {
@@ -177,7 +207,9 @@ public class SimTaskOrchestrator {
             }
             LoadFlowRequestParameters parameters = request.parameters();
             SimulationResult result;
-            if (SOURCE_TYPE_UPLOAD.equals(model.sourceType())) {
+            if (taskType == SimulationTaskType.N1_SECURITY_ANALYSIS) {
+                result = solveSecurityAnalysis(model, taskId, parameters);
+            } else if (SOURCE_TYPE_UPLOAD.equals(model.sourceType())) {
                 result = solveUploadModel(model, taskId, parameters);
             } else {
                 byte[] modelBytes = storage.read(model.objectKey(), model.sha256());
@@ -192,18 +224,7 @@ public class SimTaskOrchestrator {
             }
             byte[] resultJson = objectMapper.writeValueAsBytes(result);
             SharedStorageService.ResultWrite written = storage.writeResult(taskId, resultJson);
-            LoadFlowResultDto loadFlow = result.loadFlow();
-            TaskResultSummary summary = new TaskResultSummary(
-                    loadFlow.converged(),
-                    loadFlow.iterationCount(),
-                    loadFlow.summary().totalGenerationMw(),
-                    loadFlow.summary().totalLoadMw(),
-                    loadFlow.summary().totalLossMw(),
-                    loadFlow.summary().busCount(),
-                    loadFlow.summary().branchCount(),
-                    result.violations().size(),
-                    0,
-                    0);
+            TaskResultSummary summary = buildTaskResultSummary(result);
             Instant finished = Instant.now();
             TaskResultReference reference = new TaskResultReference(written.objectKey(), written.sha256(), null, summary);
             SimTaskResponseMessage succeeded = buildMessage(request,
@@ -223,6 +244,87 @@ public class SimTaskOrchestrator {
             return finishFailed(request, started, new SimulationException(
                     "SIM-500-001", "Unexpected internal error during simulation", true, "INTERNAL_ERROR", Map.of()));
         }
+    }
+
+    private static TaskResultSummary buildTaskResultSummary(SimulationResult result) {
+        LoadFlowResultDto loadFlow = result.loadFlow();
+        int violationCount = result.violations() == null ? 0 : result.violations().size();
+        SecurityAnalysisResult securityAnalysis = result.securityAnalysis();
+        if (securityAnalysis != null) {
+            SecurityAnalysisSummary summary = securityAnalysis.summary();
+            return new TaskResultSummary(
+                    securityAnalysis.baseCase().converged(),
+                    securityAnalysis.baseCase().iterationCount(),
+                    loadFlow.summary().totalGenerationMw(),
+                    loadFlow.summary().totalLoadMw(),
+                    loadFlow.summary().totalLossMw(),
+                    loadFlow.summary().busCount(),
+                    loadFlow.summary().branchCount(),
+                    violationCount,
+                    summary.contingencyCount(),
+                    summary.nonConvergedCount() + summary.islandedCount());
+        }
+        return new TaskResultSummary(
+                loadFlow.converged(),
+                loadFlow.iterationCount(),
+                loadFlow.summary().totalGenerationMw(),
+                loadFlow.summary().totalLoadMw(),
+                loadFlow.summary().totalLossMw(),
+                loadFlow.summary().busCount(),
+                loadFlow.summary().branchCount(),
+                violationCount,
+                0,
+                0);
+    }
+
+    /**
+     * N-1 path: reads the model bytes once, parses once through the injected loader and
+     * delegates the full contingency scan to the security analysis solver (AC-09-8).
+     */
+    private SimulationResult solveSecurityAnalysis(ModelRef model,
+                                                   String taskId,
+                                                   LoadFlowRequestParameters parameters) {
+        byte[] modelBytes = readSecurityAnalysisModelBytes(model);
+        Network network = modelLoader.load(model.format(), modelBytes);
+        securityAnalysisSolver.recordModelParse();
+        return securityAnalysisSolver.solve(network, taskId, model.modelId(), model.sha256(), parameters);
+    }
+
+    private byte[] readSecurityAnalysisModelBytes(ModelRef model) {
+        if (SOURCE_TYPE_UPLOAD.equals(model.sourceType())) {
+            if (model.objectKey() == null || model.objectKey().isBlank()) {
+                throw invalidUploadRef("objectKey");
+            }
+            if (model.sha256() == null || model.sha256().isBlank()) {
+                throw invalidUploadRef("sha256");
+            }
+            byte[] modelBytes = storage.read(model.objectKey(), null);
+            if (modelBytes.length > MAX_MODEL_BYTES) {
+                throw new SimulationException("SIM-400-004",
+                        "Model file exceeds the 20 MB limit",
+                        false,
+                        "INVALID_MODEL",
+                        Map.of("sizeBytes", modelBytes.length));
+            }
+            String actualSha256 = SharedStorageService.sha256Hex(modelBytes);
+            if (!actualSha256.equalsIgnoreCase(model.sha256().trim())) {
+                throw new SimulationException("SIM-400-003",
+                        "Model file SHA-256 mismatch",
+                        false,
+                        "INVALID_MODEL",
+                        Map.of("objectKey", model.objectKey()));
+            }
+            return modelBytes;
+        }
+        byte[] modelBytes = storage.read(model.objectKey(), model.sha256());
+        if (modelBytes.length > MAX_MODEL_BYTES) {
+            throw new SimulationException("SIM-400-004",
+                    "Model file exceeds the 20 MB limit",
+                    false,
+                    "INVALID_MODEL",
+                    Map.of("sizeBytes", modelBytes.length));
+        }
+        return modelBytes;
     }
 
     private SimulationResult solveUploadModel(ModelRef model,

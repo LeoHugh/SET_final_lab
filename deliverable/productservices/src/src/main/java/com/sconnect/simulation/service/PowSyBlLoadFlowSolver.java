@@ -67,6 +67,10 @@ public class PowSyBlLoadFlowSolver {
     public static final double DEFAULT_MAX_PU = 1.05;
     public static final double DEFAULT_BRANCH_LOADING_LIMIT_PERCENT = 100.0;
 
+    /** Violation phase values (contract §8.2). */
+    public static final String PHASE_BASE_CASE = "BASE_CASE";
+    public static final String PHASE_CONTINGENCY = "CONTINGENCY";
+
     public static EngineMetadata engineMetadata() {
         return new EngineMetadata(
                 POWSYBL_VERSION,
@@ -111,25 +115,9 @@ public class PowSyBlLoadFlowSolver {
         if (!result.isFullyConverged()) {
             throw notConverged(params, result, iterationCount);
         }
-        List<BusResultDto> buses = collectBuses(network, params.mode());
-        List<BranchResultDto> branches = collectBranches(network, params.mode());
-        double totalLoadMw = round6(totalLoadMw(network));
-        double totalLossMw = round6(totalActiveLossMw(branches));
-        double totalGenerationMw = round6(totalLoadMw + totalLossMw);
-        LoadFlowSummary summary = new LoadFlowSummary(
-                totalGenerationMw,
-                totalLoadMw,
-                totalLossMw,
-                buses.size(),
-                branches.size());
-        List<ViolationDto> violations = collectViolations(buses, branches, params);
-        LoadFlowResultDto loadFlow = new LoadFlowResultDto(
-                params.mode(),
-                true,
-                iterationCount,
-                summary,
-                buses,
-                branches);
+        LoadFlowResultDto loadFlow = buildLoadFlowResult(network, params, result, iterationCount);
+        List<ViolationDto> violations = collectViolations(
+                loadFlow.buses(), loadFlow.branches(), params, PHASE_BASE_CASE, null);
         return new SimulationResult(
                 SimulationContracts.SCHEMA_VERSION,
                 taskId,
@@ -207,7 +195,8 @@ public class PowSyBlLoadFlowSolver {
                 branchLimit,
                 generateDiagram,
                 diagramType,
-                source.adjustments());
+                source.adjustments(),
+                source.contingencies());
     }
 
     private static SimulationException invalidParameter(String field, Object rejected, String expected) {
@@ -234,7 +223,7 @@ public class PowSyBlLoadFlowSolver {
         }
     }
 
-    private static void applyLoadScale(Network network, double loadScale) {
+    static void applyLoadScale(Network network, double loadScale) {
         if (loadScale == 1.0) {
             return;
         }
@@ -248,7 +237,7 @@ public class PowSyBlLoadFlowSolver {
      * Overrides element targets in array order after the global load scaling.
      * {@code targetQMvar == null} keeps the current reactive target (already scaled for loads).
      */
-    private static void applyAdjustments(Network network, List<ElementAdjustment> adjustments) {
+    static void applyAdjustments(Network network, List<ElementAdjustment> adjustments) {
         if (adjustments == null || adjustments.isEmpty()) {
             return;
         }
@@ -318,7 +307,7 @@ public class PowSyBlLoadFlowSolver {
                 details);
     }
 
-    private static LoadFlowResult runLoadFlow(Network network, NormalizedLoadFlowParameters params) {
+    static LoadFlowResult runLoadFlow(Network network, NormalizedLoadFlowParameters params) {
         LoadFlowParameters lfParameters = new LoadFlowParameters();
         lfParameters.setDc(params.mode() == LoadFlowMode.DC);
         OpenLoadFlowParameters olfParameters = OpenLoadFlowParameters.create(lfParameters);
@@ -342,7 +331,7 @@ public class PowSyBlLoadFlowSolver {
         }
     }
 
-    private static int resolveIterationCount(LoadFlowResult result) {
+    static int resolveIterationCount(LoadFlowResult result) {
         int iterations = 0;
         for (LoadFlowResult.ComponentResult component : result.getComponentResults()) {
             iterations = Math.max(iterations, component.getIterationCount());
@@ -350,7 +339,7 @@ public class PowSyBlLoadFlowSolver {
         return iterations;
     }
 
-    private static SimulationException notConverged(NormalizedLoadFlowParameters params,
+    static SimulationException notConverged(NormalizedLoadFlowParameters params,
                                                     LoadFlowResult result,
                                                     int iterationCount) {
         boolean iterationLimitReached = result.getComponentResults().stream()
@@ -367,7 +356,7 @@ public class PowSyBlLoadFlowSolver {
                 details);
     }
 
-    private static List<BusResultDto> collectBuses(Network network, LoadFlowMode mode) {
+    static List<BusResultDto> collectBuses(Network network, LoadFlowMode mode) {
         List<BusResultDto> buses = new ArrayList<>();
         network.getBusView().getBusStream()
                 .sorted(Comparator.comparing(Bus::getId))
@@ -391,7 +380,7 @@ public class PowSyBlLoadFlowSolver {
         return buses;
     }
 
-    private static List<BranchResultDto> collectBranches(Network network, LoadFlowMode mode) {
+    static List<BranchResultDto> collectBranches(Network network, LoadFlowMode mode) {
         List<BranchResultDto> result = new ArrayList<>();
         network.getBranchStream()
                 .sorted(Comparator.comparing(Branch::getId))
@@ -474,9 +463,40 @@ public class PowSyBlLoadFlowSolver {
         return total;
     }
 
-    private static List<ViolationDto> collectViolations(List<BusResultDto> buses,
-                                                        List<BranchResultDto> branches,
-                                                        NormalizedLoadFlowParameters params) {
+    /**
+     * Builds the load flow DTO of an already solved network (base case or plain LOAD_FLOW).
+     */
+    static LoadFlowResultDto buildLoadFlowResult(Network network,
+                                                 NormalizedLoadFlowParameters params,
+                                                 LoadFlowResult result,
+                                                 int iterationCount) {
+        List<BusResultDto> buses = collectBuses(network, params.mode());
+        List<BranchResultDto> branches = collectBranches(network, params.mode());
+        double totalLoadMw = round6(totalLoadMw(network));
+        double totalLossMw = round6(totalActiveLossMw(branches));
+        double totalGenerationMw = round6(totalLoadMw + totalLossMw);
+        LoadFlowSummary summary = new LoadFlowSummary(
+                totalGenerationMw,
+                totalLoadMw,
+                totalLossMw,
+                buses.size(),
+                branches.size());
+        return new LoadFlowResultDto(
+                params.mode(),
+                true,
+                iterationCount,
+                summary,
+                buses,
+                branches);
+    }
+
+    static List<ViolationDto> collectViolations(List<BusResultDto> buses,
+                                                List<BranchResultDto> branches,
+                                                NormalizedLoadFlowParameters params,
+                                                String phase,
+                                                String contingencyId) {
+        String violationPhase = phase == null ? PHASE_BASE_CASE : phase;
+        String idPrefix = violationPhase + ":" + (contingencyId == null ? "BASE" : contingencyId) + ":";
         List<ViolationDto> violations = new ArrayList<>();
         for (BusResultDto bus : buses) {
             Double voltagePu = bus.voltagePu();
@@ -485,9 +505,9 @@ public class PowSyBlLoadFlowSolver {
             }
             if (voltagePu < params.minPu()) {
                 violations.add(new ViolationDto(
-                        "BASE_CASE:BASE:" + ViolationType.BUS_UNDER_VOLTAGE + ":" + bus.busId(),
-                        "BASE_CASE",
-                        null,
+                        idPrefix + ViolationType.BUS_UNDER_VOLTAGE + ":" + bus.busId(),
+                        violationPhase,
+                        contingencyId,
                         ViolationType.BUS_UNDER_VOLTAGE,
                         bus.busId(),
                         bus.name(),
@@ -497,9 +517,9 @@ public class PowSyBlLoadFlowSolver {
                         voltageSeverity(params.minPu() - voltagePu)));
             } else if (voltagePu > params.maxPu()) {
                 violations.add(new ViolationDto(
-                        "BASE_CASE:BASE:" + ViolationType.BUS_OVER_VOLTAGE + ":" + bus.busId(),
-                        "BASE_CASE",
-                        null,
+                        idPrefix + ViolationType.BUS_OVER_VOLTAGE + ":" + bus.busId(),
+                        violationPhase,
+                        contingencyId,
                         ViolationType.BUS_OVER_VOLTAGE,
                         bus.busId(),
                         bus.name(),
@@ -513,9 +533,9 @@ public class PowSyBlLoadFlowSolver {
             double loadingPercent = branch.loadingPercent();
             if (loadingPercent > params.branchLoadingLimitPercent()) {
                 violations.add(new ViolationDto(
-                        "BASE_CASE:BASE:" + ViolationType.BRANCH_OVERLOAD + ":" + branch.branchId(),
-                        "BASE_CASE",
-                        null,
+                        idPrefix + ViolationType.BRANCH_OVERLOAD + ":" + branch.branchId(),
+                        violationPhase,
+                        contingencyId,
                         ViolationType.BRANCH_OVERLOAD,
                         branch.branchId(),
                         branch.name(),
@@ -559,7 +579,7 @@ public class PowSyBlLoadFlowSolver {
         return ViolationSeverity.MINOR;
     }
 
-    private static double round6(double value) {
+    static double round6(double value) {
         return Math.round(value * 1_000_000.0) / 1_000_000.0;
     }
 }

@@ -315,7 +315,7 @@ class SimulationParameterValidatorTest {
                     assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.INVALID_CONTINGENCY_SET);
                     assertThat(e.getSimulationErrorCode().getCode()).isEqualTo("SIM-400-005");
                     assertThat(e.getHttpStatus()).isEqualTo(400);
-                    assertThat(e.getDetails()).containsEntry("field", "contingencies");
+                    assertThat(e.getDetails()).containsEntry("field", "parameters.contingencies");
                 });
 
         ObjectNode duplicate = baseBody();
@@ -329,9 +329,210 @@ class SimulationParameterValidatorTest {
                 .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
                     assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.INVALID_CONTINGENCY_SET);
                     assertThat(e.getHttpStatus()).isEqualTo(400);
-                    assertThat(e.getDetails()).containsEntry("field", "contingencies[1].contingencyId");
+                    assertThat(e.getDetails()).containsEntry("field", "parameters.contingencies[1].contingencyId");
                     assertThat(e.getMessage()).contains("unique");
                 });
+    }
+
+    // --- PBI-09 N-1 contingencies (1..200, SIM-400-005 semantics / SIM-400-001 schema) ---
+
+    private ObjectNode n1BodyWith(ArrayNodeCustomizer contingenciesCustomizer) {
+        properties.setN1Enabled(true);
+        ObjectNode body = baseBody();
+        body.put("taskType", "N1_SECURITY_ANALYSIS");
+        ArrayNode contingencies = ((ObjectNode) body.get("parameters")).putArray("contingencies");
+        contingenciesCustomizer.accept(contingencies);
+        return body;
+    }
+
+    @FunctionalInterface
+    private interface ArrayNodeCustomizer {
+        void accept(ArrayNode array);
+    }
+
+    private static void addContingency(ArrayNode array, String id, String elementId, String elementType) {
+        array.addObject()
+                .put("contingencyId", id)
+                .put("elementId", elementId)
+                .put("elementType", elementType);
+    }
+
+    private void assertContingencySetRejected(JsonNode body, String expectedField) {
+        assertThatThrownBy(() -> validator.validate(body))
+                .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                    assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.INVALID_CONTINGENCY_SET);
+                    assertThat(e.getSimulationErrorCode().getCode()).isEqualTo("SIM-400-005");
+                    assertThat(e.getHttpStatus()).isEqualTo(400);
+                    assertThat(e.getDetails()).containsEntry("field", expectedField);
+                });
+    }
+
+    @Test
+    void n1MissingNullNonArrayAndEmptyContingenciesAreInvalidSet() {
+        properties.setN1Enabled(true);
+
+        ObjectNode missing = baseBody();
+        missing.put("taskType", "N1_SECURITY_ANALYSIS");
+        assertContingencySetRejected(missing, "parameters.contingencies");
+
+        ObjectNode explicitNull = baseBody();
+        explicitNull.put("taskType", "N1_SECURITY_ANALYSIS");
+        ((ObjectNode) explicitNull.get("parameters")).putNull("contingencies");
+        assertContingencySetRejected(explicitNull, "parameters.contingencies");
+
+        ObjectNode nonArray = baseBody();
+        nonArray.put("taskType", "N1_SECURITY_ANALYSIS");
+        ((ObjectNode) nonArray.get("parameters")).put("contingencies", "C-001");
+        assertContingencySetRejected(nonArray, "parameters.contingencies");
+
+        ObjectNode notAnObject = n1BodyWith(array -> array.add("C-001"));
+        assertContingencySetRejected(notAnObject, "parameters.contingencies[0]");
+
+        ObjectNode empty = n1BodyWith(array -> {
+        });
+        assertContingencySetRejected(empty, "parameters.contingencies");
+    }
+
+    @Test
+    void n1ContingencyCountBoundariesAcceptOneTo200AndReject201() {
+        for (int count : new int[]{1, 2, 199, 200}) {
+            ObjectNode body = n1BodyWith(array -> {
+                for (int i = 0; i < count; i++) {
+                    addContingency(array, "C-" + i, "LINE-" + i, i % 2 == 0 ? "BRANCH" : "TRANSFORMER");
+                }
+            });
+            ValidatedTaskRequest request = validator.validate(body);
+            JsonNode normalized = request.parameters().get("contingencies");
+            assertThat(normalized.size()).isEqualTo(count);
+            assertThat(normalized.get(0).get("contingencyId").asText()).isEqualTo("C-0");
+            assertThat(normalized.get(count - 1).get("elementId").asText()).isEqualTo("LINE-" + (count - 1));
+        }
+
+        ObjectNode tooMany = n1BodyWith(array -> {
+            for (int i = 0; i < 201; i++) {
+                addContingency(array, "C-" + i, "LINE-" + i, "BRANCH");
+            }
+        });
+        assertRejected(tooMany, "parameters.contingencies", "exceeds 200 items");
+    }
+
+    @Test
+    void n1ContingencyIdLengthBoundariesFollowOneTo64Characters() {
+        for (String invalid : new String[]{"", "   ", "c".repeat(65)}) {
+            ObjectNode body = n1BodyWith(array -> addContingency(array, invalid, "LINE-1", "BRANCH"));
+            assertContingencySetRejected(body, "parameters.contingencies[0].contingencyId");
+        }
+
+        for (String valid : new String[]{"C", "c".repeat(64)}) {
+            ObjectNode body = n1BodyWith(array -> addContingency(array, valid, "LINE-1", "BRANCH"));
+            ValidatedTaskRequest request = validator.validate(body);
+            assertThat(request.parameters().get("contingencies").get(0).get("contingencyId").asText())
+                    .isEqualTo(valid);
+        }
+    }
+
+    @Test
+    void n1DuplicateContingencyIdCarriesIndexAndIdDetails() {
+        ObjectNode duplicate = n1BodyWith(array -> {
+            addContingency(array, "C-1", "LINE-1", "BRANCH");
+            addContingency(array, "C-2", "LINE-2", "BRANCH");
+            addContingency(array, "C-1", "LINE-3", "BRANCH");
+        });
+
+        assertThatThrownBy(() -> validator.validate(duplicate))
+                .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                    assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.INVALID_CONTINGENCY_SET);
+                    assertThat(e.getHttpStatus()).isEqualTo(400);
+                    assertThat(e.getDetails())
+                            .containsEntry("field", "parameters.contingencies[2].contingencyId")
+                            .containsEntry("index", 2)
+                            .containsEntry("contingencyId", "C-1");
+                    assertThat(e.getMessage()).contains("unique");
+                });
+    }
+
+    @Test
+    void n1ElementTypeMustBeBranchOrTransformer() {
+        for (String invalid : new String[]{"BUS", "LINE", "branch", ""}) {
+            ObjectNode body = n1BodyWith(array -> addContingency(array, "C-1", "EL-1", invalid));
+            assertContingencySetRejected(body, "parameters.contingencies[0].elementType");
+        }
+
+        for (String valid : new String[]{"BRANCH", "TRANSFORMER"}) {
+            ObjectNode body = n1BodyWith(array -> addContingency(array, "C-1", "EL-1", valid));
+            ValidatedTaskRequest request = validator.validate(body);
+            assertThat(request.parameters().get("contingencies").get(0).get("elementType").asText())
+                    .isEqualTo(valid);
+        }
+    }
+
+    @Test
+    void n1MissingRequiredContingencyFieldsAreSchemaViolations() {
+        for (String field : new String[]{"contingencyId", "elementId", "elementType"}) {
+            ObjectNode missing = n1BodyWith(array -> {
+                ObjectNode item = array.addObject();
+                if (!"contingencyId".equals(field)) {
+                    item.put("contingencyId", "C-1");
+                }
+                if (!"elementId".equals(field)) {
+                    item.put("elementId", "LINE-1");
+                }
+                if (!"elementType".equals(field)) {
+                    item.put("elementType", "BRANCH");
+                }
+            });
+            assertRejected(missing, "parameters.contingencies[0]." + field, "is required");
+
+            ObjectNode explicitNull = n1BodyWith(array -> {
+                ObjectNode item = array.addObject();
+                item.put("contingencyId", "contingencyId".equals(field) ? null : "C-1");
+                item.put("elementId", "elementId".equals(field) ? null : "LINE-1");
+                item.put("elementType", "elementType".equals(field) ? null : "BRANCH");
+            });
+            assertRejected(explicitNull, "parameters.contingencies[0]." + field, "is required");
+        }
+
+        ObjectNode nonTextual = n1BodyWith(array -> {
+            ObjectNode item = array.addObject();
+            item.put("contingencyId", "C-1");
+            item.put("elementId", "LINE-1");
+            item.put("elementType", 7);
+        });
+        assertRejected(nonTextual, "parameters.contingencies[0].elementType", "must be a string");
+    }
+
+    @Test
+    void n1ContingenciesAreNormalizedAndCompositedWithAdjustments() {
+        properties.setN1Enabled(true);
+        properties.setAdjustmentsEnabled(true);
+        ObjectNode body = baseBody();
+        body.put("taskType", "N1_SECURITY_ANALYSIS");
+        ObjectNode parameters = (ObjectNode) body.get("parameters");
+        parameters.putArray("adjustments").addObject()
+                .put("elementType", "LOAD")
+                .put("elementId", "LOAD-1")
+                .put("targetPMw", 12.5)
+                .putNull("targetQMvar");
+        ArrayNode contingencies = parameters.putArray("contingencies");
+        addContingency(contingencies, "C-001", "LINE-1", "BRANCH");
+        addContingency(contingencies, "C-002", "TR-1", "TRANSFORMER");
+
+        ValidatedTaskRequest request = validator.validate(body);
+
+        assertThat(request.taskType()).isEqualTo(SimulationTaskType.N1_SECURITY_ANALYSIS);
+        JsonNode normalized = request.parameters();
+        assertThat(normalized.has("adjustments")).isTrue();
+        assertThat(normalized.get("adjustments")).hasSize(1);
+        assertThat(normalized.get("adjustments").get(0).get("elementId").asText()).isEqualTo("LOAD-1");
+        JsonNode normalizedContingencies = normalized.get("contingencies");
+        assertThat(normalizedContingencies).hasSize(2);
+        assertThat(normalizedContingencies.get(0).get("contingencyId").asText()).isEqualTo("C-001");
+        assertThat(normalizedContingencies.get(0).get("elementId").asText()).isEqualTo("LINE-1");
+        assertThat(normalizedContingencies.get(0).get("elementType").asText()).isEqualTo("BRANCH");
+        assertThat(normalizedContingencies.get(1).get("contingencyId").asText()).isEqualTo("C-002");
+        assertThat(normalizedContingencies.get(1).get("elementId").asText()).isEqualTo("TR-1");
+        assertThat(normalizedContingencies.get(1).get("elementType").asText()).isEqualTo("TRANSFORMER");
+        assertThat(normalized.get("mode").asText()).isEqualTo("AC");
     }
 
     // --- diagram flag is ignored (no 501) ---

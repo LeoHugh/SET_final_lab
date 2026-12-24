@@ -454,59 +454,77 @@ public class SimulationParameterValidator {
                 || !contingencies.isArray() || contingencies.isEmpty()) {
             throw CoreSimulationException.invalidContingencySet(
                     "contingencies must contain 1..200 items",
-                    "contingencies", contingencies, "array of 1..200 contingency items");
+                    "parameters.contingencies", contingencies, "array of 1..200 contingency items");
         }
         if (contingencies.size() > 200) {
-            throw CoreSimulationException.invalidContingencySet(
+            throw CoreSimulationException.badRequest(
                     "contingencies exceeds 200 items",
-                    "contingencies", contingencies.size(), "array of 1..200 contingency items");
+                    "parameters.contingencies", contingencies.size(), "array of 1..200 contingency items");
         }
         Set<String> ids = new HashSet<>();
         com.fasterxml.jackson.databind.node.ArrayNode array = JsonNodeFactory.instance.arrayNode();
         for (int i = 0; i < contingencies.size(); i++) {
             JsonNode item = contingencies.get(i);
-            String path = "contingencies[" + i + "]";
+            String itemPath = "parameters.contingencies[" + i + "]";
             if (item == null || !item.isObject()) {
                 throw CoreSimulationException.invalidContingencySet(
-                        "contingency item must be an object", path, item, "contingency object");
+                        "contingency item must be an object",
+                        itemPath, item, "contingency object", i, null);
             }
-            JsonNode contingencyId = item.get("contingencyId");
-            if (contingencyId == null || !contingencyId.isTextual()
-                    || contingencyId.asText().isBlank() || contingencyId.asText().length() > 64) {
+            JsonNode contingencyId = requireContingencyField(item, itemPath, "contingencyId", "1..64 characters");
+            JsonNode elementId = requireContingencyField(item, itemPath, "elementId", "non-empty string");
+            JsonNode elementType = requireContingencyField(item, itemPath, "elementType", "BRANCH or TRANSFORMER");
+
+            String contingencyIdText = contingencyId.asText();
+            if (contingencyIdText.isBlank() || contingencyIdText.length() > 64) {
                 throw CoreSimulationException.invalidContingencySet(
                         "contingencyId is required (1..64 chars)",
-                        path + ".contingencyId", contingencyId, "1..64 characters");
+                        itemPath + ".contingencyId", contingencyIdText, "1..64 characters", i, null);
             }
-            if (!ids.add(contingencyId.asText())) {
+            if (!ids.add(contingencyIdText)) {
                 throw CoreSimulationException.invalidContingencySet(
                         "contingencyId must be unique",
-                        path + ".contingencyId", contingencyId.asText(), "unique contingencyId");
+                        itemPath + ".contingencyId", contingencyIdText, "unique contingencyId", i, contingencyIdText);
             }
-            JsonNode elementId = item.get("elementId");
-            if (elementId == null || !elementId.isTextual() || elementId.asText().isBlank()) {
+            String elementIdText = elementId.asText();
+            if (elementIdText.isBlank()) {
                 throw CoreSimulationException.invalidContingencySet(
                         "contingency elementId is required",
-                        path + ".elementId", elementId, "non-empty string");
+                        itemPath + ".elementId", elementIdText, "non-empty string", i, contingencyIdText);
             }
-            JsonNode elementType = item.get("elementType");
-            if (elementType == null || !elementType.isTextual()) {
-                throw CoreSimulationException.invalidContingencySet(
-                        "contingency elementType is required",
-                        path + ".elementType", elementType, "BRANCH or TRANSFORMER");
-            }
+            String elementTypeText = elementType.asText();
             try {
-                ContingencyElementType.valueOf(elementType.asText());
+                ContingencyElementType.valueOf(elementTypeText);
             } catch (IllegalArgumentException e) {
                 throw CoreSimulationException.invalidContingencySet(
                         "contingency elementType is invalid",
-                        path + ".elementType", elementType.asText(), "BRANCH or TRANSFORMER");
+                        itemPath + ".elementType", elementTypeText, "BRANCH or TRANSFORMER", i, contingencyIdText);
             }
             ObjectNode copy = JsonNodeFactory.instance.objectNode();
-            copy.put("contingencyId", contingencyId.asText());
-            copy.put("elementId", elementId.asText());
-            copy.put("elementType", elementType.asText());
+            copy.put("contingencyId", contingencyIdText);
+            copy.put("elementId", elementIdText);
+            copy.put("elementType", elementTypeText);
             array.add(copy);
         }
         return array;
+    }
+
+    /**
+     * Missing (or explicitly null) required contingency fields are schema violations (SIM-400-001)
+     * whose {@code details.field} points at {@code parameters.contingencies[i].<field>}.
+     */
+    private static JsonNode requireContingencyField(JsonNode item, String itemPath, String field, String expected) {
+        JsonNode node = item.get(field);
+        if (node == null || node.isNull()) {
+            throw CoreSimulationException.badRequest(
+                    "contingency " + field + " is required",
+                    itemPath + "." + field, null, expected);
+        }
+        if (!node.isTextual()) {
+            throw CoreSimulationException.badRequest(
+                    "contingency " + field + " must be a string",
+                    itemPath + "." + field, node, expected);
+        }
+        return node;
     }
 }

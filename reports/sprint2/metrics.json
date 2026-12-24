@@ -1155,6 +1155,216 @@
         "first_seen": 1798072161.7695436,
         "last_seen": 1798072222.2540793
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T00:38:03Z",
+      "role": "dev",
+      "label": "stage3-slice2a-sim",
+      "branch": "feature/pbi-09-n1-variant-manager",
+      "changed_files": [
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/model/SimulationContracts.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/PowSyBlLoadFlowSolver.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/SimTaskOrchestrator.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/PowSyBlSecurityAnalysisSolver.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-72dba11395a5561685f53b5c4f9027ce55d0b78d986b7939c6f8e45e90dc229d",
+        "model": "deepseek-flash",
+        "api_call_count": 28,
+        "input_tokens": 109571,
+        "output_tokens": 43381,
+        "cache_read_tokens": 2912256,
+        "reasoning_tokens": 26975,
+        "estimated_cost_usd": 0.051201018,
+        "cost_status": "estimated",
+        "first_seen": 1798072376.7690058,
+        "last_seen": 1798072661.4450643
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T00:54:29Z",
+      "role": "dev",
+      "label": "stage3-slice2a-done",
+      "branch": "feature/pbi-09-n1-variant-manager",
+      "changed_files": [
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/model/SimulationContracts.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/PowSyBlLoadFlowSolver.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/SimTaskOrchestrator.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskOrchestratorTest.java",
+        "reports/sprint2/metrics.json",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/PowSyBlSecurityAnalysisSolver.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/PowSyBlSecurityAnalysisSolverTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-30ae49eb6f529025772457ebc972268908510876872ada06ba4e263f6608cf4d",
+        "model": "deepseek-flash",
+        "api_call_count": 28,
+        "input_tokens": 105756,
+        "output_tokens": 39979,
+        "cache_read_tokens": 2822400,
+        "reasoning_tokens": 23331,
+        "estimated_cost_usd": 0.04831799999999999,
+        "cost_status": "estimated",
+        "first_seen": 1798072774.295886,
+        "last_seen": 1798073645.4148586
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T01:02:34Z",
+      "role": "dev",
+      "label": "stage3-slice2a-fix",
+      "branch": "feature/pbi-09-n1-variant-manager",
+      "changed_files": [
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/model/SimulationContracts.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/PowSyBlLoadFlowSolver.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/SimTaskOrchestrator.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskOrchestratorTest.java",
+        "reports/sprint2/metrics.json",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/PowSyBlSecurityAnalysisSolver.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/PowSyBlSecurityAnalysisSolverTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-bc99519eb5559b6e9e6576824be032cc809723337a7ceb3e619415ae9b4ea31e",
+        "model": "deepseek-flash",
+        "api_call_count": 5,
+        "input_tokens": 24504,
+        "output_tokens": 5773,
+        "cache_read_tokens": 128128,
+        "reasoning_tokens": 4016,
+        "estimated_cost_usd": 0.0075237839999999995,
+        "cost_status": "estimated",
+        "first_seen": 1798074089.0901384,
+        "last_seen": 1798074142.2108235
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-24T03:10:40Z",
+      "role": "dev",
+      "label": "stage3-slice2-done",
+      "branch": "feature/pbi-09-n1-variant-manager",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/model/CoreSimulationException.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationOrchestrationService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationParameterValidator.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationOrchestrationServiceTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationParameterValidatorTest.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/model/SimulationContracts.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/PowSyBlLoadFlowSolver.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/SimTaskOrchestrator.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskOrchestratorTest.java",
+        "reports/sprint2/metrics.json",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/PowSyBlSecurityAnalysisSolver.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/PowSyBlSecurityAnalysisSolverTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-e65010d7decd47650b26ac70770a8b1a1849ee0a037e2deca593ac412ac31306",
+        "model": "deepseek-flash",
+        "api_call_count": 15,
+        "input_tokens": 72995,
+        "output_tokens": 9540,
+        "cache_read_tokens": 982016,
+        "reasoning_tokens": 3753,
+        "estimated_cost_usd": 0.019619297999999993,
+        "cost_status": "estimated",
+        "first_seen": 1798081661.4969282,
+        "last_seen": 1798081825.6457758
+      }
     }
   ]
 }
