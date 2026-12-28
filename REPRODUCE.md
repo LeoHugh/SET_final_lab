@@ -27,15 +27,22 @@
 - **操作系统**：Windows 11（Docker Desktop + WSL2，建议 `.wslconfig` 内存 ≥ 20 GB）或 Linux / macOS（内存 ≥ 16 GB）
 - **工具**：Docker（含 Compose v2）、Git、Python 3.10+
 
-### 2.2 准备基础 Agent 镜像（2 枚）
-1. 导入或准备基础 Hermes 镜像 `hermes-agent:exp01`（若随提交包附带离线包）：
+### 2.2 准备基础 Agent 镜像（2 枚，全部基于公开镜像，无需传输大体积 tar 包）
+1. 拉取公开的基础 Hermes 镜像 `nousresearch/hermes-agent:v1.0.6` 并打上本地约定标签 `hermes-agent:exp01`：
    ```bash
-   docker load -i images/hermes-agent-exp01.tar
+   # 官方源：
+   docker pull nousresearch/hermes-agent:v1.0.6
+   docker tag nousresearch/hermes-agent:v1.0.6 hermes-agent:exp01
+
+   # 国内镜像加速（二选一）：
+   docker pull docker.m.daocloud.io/nousresearch/hermes-agent:v1.0.6
+   docker tag docker.m.daocloud.io/nousresearch/hermes-agent:v1.0.6 hermes-agent:exp01
    ```
 2. 基于 `hermes-agent:exp01` 构建开发角色工具链镜像 `hermes-dev:4.4`（含 JDK 25、Maven 3.9.16、pnpm 11.16.0）：
    ```bash
    docker build -f script/agents/dev.Dockerfile -t hermes-dev:4.4 .
    ```
+> 其余基础设施与运行时基础镜像（`postgres:16-alpine`、`cassandra:4.1`、`apache/kafka:3.9.0`、`redis:7-alpine`、`zookeeper:3.9`、`eclipse-temurin:25-jre`、`nginx:1.27-alpine`、`python:3.12-slim`）均为公开官方镜像，Docker 会自动拉取。
 
 ### 2.3 配置大模型 API Key（脱敏槽位）
 复制模板并填入自己的 API Key（支持 DeepSeek、OpenAI、OpenRouter、Anthropic、Gemini 等）：
@@ -50,7 +57,7 @@ cp script/agents/.env.example script/agents/.env
 ## 3. 喂入初始作业并运行复现
 
 假设：
-- 初始课程作业材料（`.docx` / `.pptx` / 语音转写 `.txt` 等）放在目录：`<ASSIGNMENT_DIR>`
+- 复现者准备好的初始作业要求目录放在：`<ASSIGNMENT_DIR>`（可选，本提交包本身不含任何课程讲义或录音）
 - 原始未修改的 SConnect `4.4.1` 起始仓库放在目录：`<STARTER_REPO>`
 
 ### 第 1 步：零费用预检（`--dry-run`）
@@ -101,11 +108,8 @@ bash tests/qa-suite/ec1/smoke.sh
 在当前仓库根目录执行导出脚本，会自动剔除真实 `.env`、`xaccount`、`__pycache__` 等敏感或缓存文件，并生成 `MANIFEST.sha256` 校验清单：
 
 ```bash
-# 仅打包代码框架与文档（轻量化，适合 Git / 网盘上传）
+# 仅打包代码框架与文档（超轻量纯文本，约 38 个文件，无需任何镜像 tar 包）
 python script/agents/export-submission.py --out ../sconnect-agent-factory-submission --force
-
-# 若老师离线环境需要基础镜像，附带导出 hermes-agent:exp01（约 4.7 GB）
-python script/agents/export-submission.py --out ../sconnect-agent-factory-submission --include-image-tar --force
 ```
 
 ---
