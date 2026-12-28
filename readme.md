@@ -1,7 +1,60 @@
-# SConnect
+# SConnect × PowSyBl（`4.4.4` GA）
 
 > Project identifier: **`sconnect`** (repository folder, image and Compose project names).
-> Display name: **SConnect**.
+> Display name: **SConnect**（融合 LF Energy PowSyBl `7.5.0` + OpenLoadFlow `3.0.2` 电力系统仿真平台，发布链 `4.4.1 → 4.4.2 → 4.4.3 → 4.4.4`）。
+
+## SConnect 4.4.4 GA 快速构建与 Docker 启动指南
+
+> **文档分工说明**：
+> - 本文档（`readme.md`）介绍如何**拉取本仓库源码、自动拉取公开依赖/基础镜像、构建并运行已完成的 `4.4.4` GA 系统**；
+> - 若需**喂入最初的课程作业与 `4.4.1` 起始代码、从零复现多 Agent 自动化开发流水线**，请阅读 [REPRODUCE.md](REPRODUCE.md)。
+
+### 1. 环境与上游依赖说明（无需手动准备第三方源码）
+- **宿主机要求**：Docker（含 Compose v2，内存建议 ≥ 16 GB；Windows WSL2 建议 `.wslconfig` ≥ 20 GB）、JDK 25、Maven 3.9+、Node 20+ / pnpm 11.16.0、Git Bash（Windows）。
+- **Java / 电力仿真依赖**：PowSyBl `7.5.0`、OpenLoadFlow `3.0.2`、Micrometer Prometheus 等均已在 `pom.xml` 中精确锁死版本，执行 Maven 构建时自动从中央仓库拉取。
+- **Docker 基础与基础设施镜像**：`eclipse-temurin:25-jre`、`nginx:1.27-alpine`、`postgres:16-alpine`、`cassandra:4.1`、`apache/kafka:3.9.0`、`redis:7-alpine`、`zookeeper:3.9`、`axllent/mailpit:v1.20` 均为 Docker Hub 公开官方镜像，启动/构建时自动拉取。
+
+### 2. 一键克隆、构建并启动 `4.4.4` 双副本全栈
+
+```bash
+# 1) 克隆仓库（含 4.4.1 ~ 4.4.4 完整版本标签）
+git clone https://github.com/LeoHugh/SET_final_lab.git sconnect
+cd sconnect
+
+# 2) 初始化账号配置文件（不要把含真实口令的 xaccount 提交到 Git）
+cp script/xaccount.example script/xaccount
+# 按需编辑 script/xaccount，确认 SC_ADMIN_EMAIL / SC_ADMIN_PASSWORD / INFRA_PG_PASSWORD 已填写
+
+# 3) 编译全部模块（SConnect 平台 + PowSyBl 仿真引擎 + Webconsole 前端）
+bash script/build-source.sh
+mvn -f deliverable/productservices/src/pom.xml -DskipTests package
+
+# 4) 构建 3 枚 4.4.4 业务镜像（禁用 :latest）
+docker build -f script/deploy/image/app.Dockerfile -t sconnect/app:4.4.4 .
+docker build -f deliverable/productservices/src/Dockerfile -t sconnect/simulation:4.4.4 deliverable/productservices/src
+docker build -f script/deploy/image/webconsole.Dockerfile -t sconnect/webconsole:4.4.4 .
+
+# 5) 启动基础设施层 + 4.4.4 应用与双副本仿真服务（首次启动加 --seed 自动建库并灌入 Demo 数据）
+bash script/xinfra.sh up
+APP_IMAGE=sconnect/app:4.4.4 \
+WEBCONSOLE_IMAGE=sconnect/webconsole:4.4.4 \
+SIMULATION_IMAGE=sconnect/simulation:4.4.4 \
+bash script/xcontainers.sh up --seed
+```
+> 后续日常重启（数据卷已保留）无需再加 `--seed`，直接运行 `bash script/xinfra.sh up` 与 `APP_IMAGE=... bash script/xcontainers.sh up` 即可；关闭时运行 `bash script/xcontainers.sh down && bash script/xinfra.sh down`。
+
+### 3. 访问入口、测试账号与自动化验收
+- **Web 前端控制台**：`http://localhost:28200`（Swagger API 文档：`http://localhost:28288`，核心后端：`http://localhost:28280`）
+  - 仿真工程师（`SIMULATION_ENGINEER`，`/simulation` 完整建模/潮流/N-1/图形/告警体验）：`sim@sconnect.org` / `simulation`
+  - 租户管理员（`TENANT_ADMIN`，`/simulation/ops` 双副本监控与角色治理 + 原有 IoT 功能）：`tenant@sconnect.org` / `tenant`
+  - 系统管理员（`SYS_ADMIN`）：`admin@sconnect.org` / 见 `script/xaccount` 中的 `SC_ADMIN_PASSWORD`
+  - 普通客户（`CUSTOMER_USER`，可用于测试越权拦截与在线角色授予/撤销）：`customer@sconnect.org` / `customer`
+- **一键运行 4.4.4 EC1 全链路冒烟门禁（`E-1 ~ E-14`，73 项断言）**：
+  ```bash
+  bash tests/qa-suite/ec1/smoke.sh
+  ```
+
+---
 
 ## Project definition
 
