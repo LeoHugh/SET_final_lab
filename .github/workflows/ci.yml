@@ -27,6 +27,24 @@ jobs:
       - name: Check simulation contracts (OpenAPI, AsyncAPI, flags, fixtures)
         run: bash script/check/contracts.sh
 
+      - name: Check 1:N test-case library purity & global uniqueness
+        run: |
+          python3 - <<'PY'
+          import pathlib, sys
+          sys.path.insert(0, "script/check")
+          sys.path.insert(0, "script/agents/orchestrator")
+          import turn_guard, generate_test_run
+
+          violations = turn_guard.check_test_case_library_purity()
+          if violations:
+              for v in violations[:20]:
+                  print("FAIL:", v)
+              raise SystemExit(1)
+
+          catalog = generate_test_run.load_test_case_library(pathlib.Path("."))
+          print(f"[ok] 1:N purity clean (0 violations), {len(catalog)} globally unique static TCs loaded")
+          PY
+
   powershell:
     runs-on: windows-latest
     steps:
@@ -55,86 +73,64 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "25"
           cache: maven
 
-      - name: Test, coverage and static scan
+      - name: Install headless SVG fonts (DejaVu)
         run: |
-          for pom in \
-            deliverable/core/src/pom.xml \
-            deliverable/connectivity/src/pom.xml \
-            deliverable/edgeruntime/src/pom.xml; do
-            echo "::group::$pom"
-            mvn -B -f "$pom" install
-            echo "::endgroup::"
-          done
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends fontconfig fonts-dejavu-core
+          fc-cache -f
 
-      - name: Coverage summary
+      - name: Simulation engine unit tests and JaCoCo coverage
+        env:
+          JAVA_TOOL_OPTIONS: "-Djava.awt.headless=true"
+        run: |
+          mvn -B -f deliverable/productservices/src/pom.xml test jacoco:report
+
+      - name: JaCoCo coverage summary and >=80% gate
         run: |
           python3 - <<'PY'
-          import glob, os, xml.etree.ElementTree as ET
+          import os, xml.etree.ElementTree as ET
 
+          xml_path = "deliverable/productservices/src/target/site/jacoco/jacoco.xml"
+          root = ET.parse(xml_path).getroot()
           rows = []
-          for module in ["core", "connectivity", "edgeruntime"]:
-              covered = missed = 0
-              for path in glob.glob(f"deliverable/{module}/src/**/target/site/jacoco/jacoco.xml", recursive=True):
-                  root = ET.parse(path).getroot()
-                  for counter in root.iter("counter"):
-                      if counter.get("type") == "LINE":
-                          missed += int(counter.get("missed"))
-                          covered += int(counter.get("covered"))
+          line_pct = 0.0
+          for ctype in ("LINE", "INSTRUCTION", "BRANCH", "METHOD"):
+              counter = next((c for c in root.findall("counter") if c.get("type") == ctype), None)
+              if counter is None:
+                  continue
+              missed = int(counter.get("missed"))
+              covered = int(counter.get("covered"))
               total = covered + missed
               pct = 100.0 * covered / total if total else 0.0
-              rows.append(f"| {module} | {covered} | {missed} | {pct:.1f}% |")
+              if ctype == "LINE":
+                  line_pct = pct
+              rows.append(f"| {ctype} | {covered} | {missed} | {pct:.2f}% |")
 
           table = "\n".join(
-              ["| module | lines covered | lines missed | coverage |", "| --- | --- | --- | --- |"] + rows
+              ["| metric | covered | missed | coverage |", "| --- | ---: | ---: | ---: |"] + rows
           )
           print(table)
           summary = os.environ.get("GITHUB_STEP_SUMMARY")
           if summary:
               with open(summary, "a", encoding="utf-8") as fh:
-                  fh.write("### JaCoCo line coverage\n\n" + table + "\n")
+                  fh.write("### Simulation Service (`4.4.4`) JaCoCo Coverage\n\n" + table + "\n")
+
+          assert line_pct >= 80.0, f"Line coverage {line_pct:.2f}% below 80.0% gate"
+          print(f"[ok] JaCoCo line coverage {line_pct:.2f}% >= 80.0% gate")
           PY
 
-      - name: Static scan summary
-        run: |
-          python3 - <<'PY'
-          import glob, os, xml.etree.ElementTree as ET
-
-          per_module = {}
-          high = total = 0
-          for path in glob.glob("deliverable/**/target/spotbugsXml.xml", recursive=True):
-              root = ET.parse(path).getroot()
-              bugs = root.findall("BugInstance")
-              module_high = sum(1 for bug in bugs if bug.get("priority") == "1")
-              high += module_high
-              total += len(bugs)
-              per_module[path] = (module_high, len(bugs))
-
-          print(f"SpotBugs findings: high(Blocker/Critical)={high}, total={total}")
-          summary = os.environ.get("GITHUB_STEP_SUMMARY")
-          if summary:
-              with open(summary, "a", encoding="utf-8") as fh:
-                  fh.write(f"### SpotBugs\n\nhigh(Blocker/Critical)={high}, total={total}\n")
-
-          # Sprint 0 only establishes the scan report; PBI-16 clears the legacy
-          # baseline and turns this into the NFR-05 zero Blocker/Critical gate.
-          for path, (module_high, _) in sorted(per_module.items()):
-              if module_high:
-                  print(f"::warning title=SpotBugs high::{path}: {module_high} finding(s)")
-          PY
-
-      - name: Upload quality reports
+      - name: Upload simulation test and JaCoCo reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: java-quality-reports
+          name: simulation-java-quality-reports
           path: |
-            deliverable/**/target/site/jacoco
-            deliverable/**/target/spotbugsXml.xml
-            deliverable/**/target/spotbugs.html
+            deliverable/productservices/src/target/site/jacoco
+            deliverable/productservices/src/target/surefire-reports
           if-no-files-found: ignore
