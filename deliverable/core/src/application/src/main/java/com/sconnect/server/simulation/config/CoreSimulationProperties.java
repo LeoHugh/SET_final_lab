@@ -41,6 +41,11 @@ public class CoreSimulationProperties {
     private String internalUrls = "";
     private String internalToken = "";
     private String storageDir = "/var/lib/sconnect/simulation";
+    // --- Sprint 4 shared-state cluster / Redis settings (SC_SIM_CLUSTER_ENABLED) ---
+    private boolean clusterEnabled = false;
+    private String redisHost = "sim-redis";
+    private int redisPort = 6379;
+    private int redisTimeoutMs = 400;
     private Kafka kafka = new Kafka();
 
     /**
@@ -256,6 +261,38 @@ public class CoreSimulationProperties {
 
     public void setStorageDir(String storageDir) {
         this.storageDir = storageDir;
+    }
+
+    public boolean isClusterEnabled() {
+        return clusterEnabled;
+    }
+
+    public void setClusterEnabled(boolean clusterEnabled) {
+        this.clusterEnabled = clusterEnabled;
+    }
+
+    public String getRedisHost() {
+        return redisHost;
+    }
+
+    public void setRedisHost(String redisHost) {
+        this.redisHost = redisHost;
+    }
+
+    public int getRedisPort() {
+        return redisPort;
+    }
+
+    public void setRedisPort(int redisPort) {
+        this.redisPort = redisPort;
+    }
+
+    public int getRedisTimeoutMs() {
+        return redisTimeoutMs;
+    }
+
+    public void setRedisTimeoutMs(int redisTimeoutMs) {
+        this.redisTimeoutMs = redisTimeoutMs;
     }
 
     public Kafka getKafka() {

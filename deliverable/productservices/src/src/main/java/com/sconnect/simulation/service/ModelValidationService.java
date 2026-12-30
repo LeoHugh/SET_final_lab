@@ -12,17 +12,16 @@ import com.sconnect.simulation.model.SimulationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.StreamSupport;
 
 /**
- * Validates an uploaded custom model stored in the shared storage:
- * presence, size window 1..20971520 bytes, mandatory SHA-256 recomputation and IIDM load.
+ * Validates an uploaded custom model stored in the shared storage (Redis AOF in cluster mode,
+ * local directory in single-node mode): presence, size window 1..20971520 bytes, mandatory
+ * SHA-256 recomputation and IIDM load.
  */
 @Service
 public class ModelValidationService {
@@ -49,25 +48,19 @@ public class ModelValidationService {
         if (request.sha256() == null || request.sha256().isBlank()) {
             throw invalid("sha256 is required");
         }
-        Path path = storage.resolve(request.objectKey());
-        if (!Files.isRegularFile(path)) {
+        Optional<byte[]> loaded;
+        try {
+            loaded = storage.readOptional(request.objectKey());
+        } catch (SimulationException e) {
+            if ("SIM-400-003".equals(e.getCode()) || "SIM-404-003".equals(e.getCode())) {
+                throw invalid("Model file is not present in shared storage");
+            }
+            throw e;
+        }
+        if (loaded.isEmpty()) {
             throw invalid("Model file is not present in shared storage");
         }
-        long size;
-        try {
-            size = Files.size(path);
-        } catch (IOException e) {
-            throw invalid("Model file could not be read from shared storage");
-        }
-        if (size < 1 || size > MAX_MODEL_BYTES) {
-            throw invalid("Model file size is outside the allowed range 1.." + MAX_MODEL_BYTES + " bytes");
-        }
-        byte[] bytes;
-        try {
-            bytes = Files.readAllBytes(path);
-        } catch (IOException e) {
-            throw invalid("Model file could not be read from shared storage");
-        }
+        byte[] bytes = loaded.get();
         if (bytes.length < 1 || bytes.length > MAX_MODEL_BYTES) {
             throw invalid("Model file size is outside the allowed range 1.." + MAX_MODEL_BYTES + " bytes");
         }

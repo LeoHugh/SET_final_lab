@@ -10,6 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -156,5 +157,29 @@ class ModelValidationServiceTest {
         storage.write(xxeKey, xxe);
         assertInvalid(() -> service.validate(
                 new ModelValidationRequest("XIIDM", xxeKey, SharedStorageService.sha256Hex(xxe))));
+    }
+
+    @Test
+    void validatesCustomModelStoredInClusterRedisObjectStore() throws Exception {
+        byte[] bytes = new BuiltInCaseService().findCase("IEEE_14").orElseThrow().xiidmBytes();
+        try (FakeRedisServer redis = new FakeRedisServer();
+             SimulationRedisClient client = new SimulationRedisClient(Map.of(
+                     SimulationRedisClient.ENV_REDIS_HOST, "127.0.0.1",
+                     SimulationRedisClient.ENV_REDIS_PORT, Integer.toString(redis.port())))) {
+            SharedStorageService clusterStorage = new SharedStorageService(
+                    storageRoot.resolve("disabled"), client, true);
+            clusterStorage.write(OBJECT_KEY, bytes);
+            ModelValidationService clusterService = new ModelValidationService(clusterStorage, new NetworkModelLoader());
+
+            ModelValidationResponse response = clusterService.validate(
+                    new ModelValidationRequest("XIIDM", OBJECT_KEY, SharedStorageService.sha256Hex(bytes)));
+
+            assertThat(response.busCount()).isEqualTo(14);
+            assertThat(redis.raw(OBJECT_KEY)).isEqualTo(bytes);
+
+            clusterStorage.delete(OBJECT_KEY);
+            assertInvalid(() -> clusterService.validate(
+                    new ModelValidationRequest("XIIDM", OBJECT_KEY, SharedStorageService.sha256Hex(bytes))));
+        }
     }
 }

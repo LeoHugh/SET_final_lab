@@ -6,6 +6,7 @@ import com.sconnect.server.simulation.config.CoreSimulationProperties;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.DiagramType;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationErrorCode;
 import com.sconnect.server.simulation.model.CoreSimulationException;
+import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -17,6 +18,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Map;
@@ -25,10 +27,15 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * File-system view of the shared storage volume. Model objects live under
- * {@code simulation/models/{tenantId}/{modelId}/model.xiidm} and results are read from
- * {@code simulation/results/{taskId}/result.json}. Every key is validated against {@code ..},
- * absolute paths, backslashes and URL-encoded bypasses before it is resolved under the root.
+ * Shared simulation object storage.
+ *
+ * <p>In cluster mode ({@code SC_SIM_CLUSTER_ENABLED=true}) model, result, diagram and custom-model
+ * objects live in Redis AOF under their frozen {@code objectKey} strings with raw binary values,
+ * identical to {@code simulation-service} {@code SharedStorageService}; the shared directory is
+ * disabled and Redis failures fail closed ({@code SIM-503-001}) without local fallback. In
+ * single-node mode the legacy file-system layout under {@code simulation/models/...} and
+ * {@code simulation/results/...} is preserved. Every key is validated against {@code ..},
+ * absolute paths, backslashes and URL-encoded bypasses before use.</p>
  */
 @Service
 public class CoreSharedStorageService {
@@ -36,23 +43,102 @@ public class CoreSharedStorageService {
     private static final Pattern SAFE_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9-]{0,63}");
 
     private final Path root;
+    private final SimulationSharedRedisClient redis;
+    private final boolean clusterEnabled;
 
     @Autowired
     public CoreSharedStorageService(CoreSimulationProperties properties) {
-        this(Path.of(properties.getStorageDir()));
+        this(properties, System.getenv());
     }
 
-    public CoreSharedStorageService(Path root) {
-        this.root = root.toAbsolutePath().normalize();
-        try {
-            Files.createDirectories(this.root);
-        } catch (IOException e) {
-            throw new UncheckedIOException("Unable to create simulation storage root " + this.root, e);
+    public CoreSharedStorageService(CoreSimulationProperties properties, Map<String, String> env) {
+        Map<String, String> environment = env == null ? Map.of() : env;
+        String flag = environment.get(SimulationSharedRedisClient.ENV_CLUSTER_ENABLED);
+        if (isBlank(flag)) {
+            flag = System.getenv(SimulationSharedRedisClient.ENV_CLUSTER_ENABLED);
+        }
+        if (isBlank(flag)) {
+            flag = System.getProperty(SimulationSharedRedisClient.ENV_CLUSTER_ENABLED);
+        }
+        boolean cluster = SimulationSharedRedisClient.isTruthy(flag)
+                || (properties != null && properties.isClusterEnabled());
+        this.clusterEnabled = cluster;
+        if (cluster) {
+            this.root = null;
+            this.redis = new SimulationSharedRedisClient(clusterEnv(properties, environment));
+        } else {
+            this.root = initRoot(Path.of(properties.getStorageDir()));
+            this.redis = null;
         }
     }
 
+    public CoreSharedStorageService(Path root) {
+        this.clusterEnabled = false;
+        this.redis = null;
+        this.root = initRoot(root);
+    }
+
+    public CoreSharedStorageService(Path root, SimulationSharedRedisClient redis, boolean clusterEnabled) {
+        this.clusterEnabled = clusterEnabled;
+        this.redis = redis;
+        this.root = clusterEnabled ? null : initRoot(root);
+    }
+
+    private static Map<String, String> clusterEnv(CoreSimulationProperties properties, Map<String, String> env) {
+        Map<String, String> effective = new HashMap<>(env);
+        String host = env.get(SimulationSharedRedisClient.ENV_REDIS_HOST);
+        if (isBlank(host)) {
+            host = System.getProperty(SimulationSharedRedisClient.ENV_REDIS_HOST);
+        }
+        if (isBlank(host) && properties != null) {
+            host = properties.getRedisHost();
+        }
+        if (isBlank(host)) {
+            host = SimulationSharedRedisClient.DEFAULT_REDIS_HOST;
+        }
+        effective.put(SimulationSharedRedisClient.ENV_REDIS_HOST, host.trim());
+        String port = env.get(SimulationSharedRedisClient.ENV_REDIS_PORT);
+        if (isBlank(port)) {
+            port = System.getProperty(SimulationSharedRedisClient.ENV_REDIS_PORT);
+        }
+        if (isBlank(port) && properties != null && properties.getRedisPort() > 0) {
+            port = Integer.toString(properties.getRedisPort());
+        }
+        if (!isBlank(port)) {
+            effective.put(SimulationSharedRedisClient.ENV_REDIS_PORT, port.trim());
+        }
+        String timeout = env.get(SimulationSharedRedisClient.ENV_REDIS_TIMEOUT_MS);
+        if (isBlank(timeout)) {
+            timeout = System.getProperty(SimulationSharedRedisClient.ENV_REDIS_TIMEOUT_MS);
+        }
+        if (isBlank(timeout) && properties != null && properties.getRedisTimeoutMs() > 0) {
+            timeout = Integer.toString(properties.getRedisTimeoutMs());
+        }
+        if (!isBlank(timeout)) {
+            effective.put(SimulationSharedRedisClient.ENV_REDIS_TIMEOUT_MS, timeout.trim());
+        }
+        return effective;
+    }
+
+    private static Path initRoot(Path root) {
+        Path normalized = root.toAbsolutePath().normalize();
+        try {
+            Files.createDirectories(normalized);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Unable to create simulation storage root " + normalized, e);
+        }
+        return normalized;
+    }
+
     public Path root() {
+        if (clusterEnabled) {
+            throw CoreSimulationException.internalError("Shared directory is disabled in cluster mode");
+        }
         return root;
+    }
+
+    public boolean isClusterMode() {
+        return clusterEnabled;
     }
 
     public static String modelObjectKey(UUID tenantId, UUID modelId) {
@@ -116,6 +202,9 @@ public class CoreSharedStorageService {
     }
 
     public Path resolve(String objectKey) {
+        if (clusterEnabled) {
+            throw CoreSimulationException.internalError("Shared directory is disabled in cluster mode");
+        }
         validateObjectKey(objectKey);
         Path resolved = root.resolve(objectKey).normalize();
         if (!resolved.startsWith(root)) {
@@ -138,15 +227,39 @@ public class CoreSharedStorageService {
     }
 
     public void deleteObject(String objectKey) {
+        delete(objectKey);
+    }
+
+    public boolean delete(String objectKey) {
+        validateObjectKey(objectKey);
+        if (clusterEnabled) {
+            try {
+                return requireRedis().delete(objectKey);
+            } catch (RuntimeException e) {
+                throw failClosed(objectKey);
+            }
+        }
         Path target = resolve(objectKey);
         try {
-            Files.deleteIfExists(target);
+            return Files.deleteIfExists(target);
         } catch (IOException e) {
             throw CoreSimulationException.internalError("Failed to delete simulation object " + objectKey);
         }
     }
 
     public void write(String objectKey, byte[] content) {
+        validateObjectKey(objectKey);
+        if (content == null) {
+            throw CoreSimulationException.internalError("Simulation object content is missing");
+        }
+        if (clusterEnabled) {
+            try {
+                requireRedis().setBytes(objectKey, content);
+            } catch (RuntimeException e) {
+                throw failClosed(objectKey);
+            }
+            return;
+        }
         Path target = resolve(objectKey);
         Path parent = target.getParent();
         try {
@@ -169,6 +282,13 @@ public class CoreSharedStorageService {
 
     public byte[] readResult(String taskId) {
         String objectKey = resultObjectKey(taskId);
+        if (clusterEnabled) {
+            Optional<byte[]> bytes = readBytes(objectKey);
+            if (bytes.isEmpty()) {
+                throw CoreSimulationException.resultNotFound(taskId);
+            }
+            return bytes.get();
+        }
         Path path = resolve(objectKey);
         if (!Files.isRegularFile(path)) {
             throw CoreSimulationException.resultNotFound(taskId);
@@ -186,10 +306,18 @@ public class CoreSharedStorageService {
 
     /**
      * Reads an optional shared-storage object (e.g. a generated SVG diagram). The key is validated
-     * by {@link #resolve(String)} (no {@code ..}, no leading {@code /}, no root escape); a missing
-     * file yields {@link Optional#empty()} so the caller decides between 404 and other outcomes.
+     * by {@link #validateObjectKey(String)}; a missing object yields {@link Optional#empty()} so the
+     * caller decides between 404 and other outcomes, while Redis failures fail closed.
      */
     public Optional<byte[]> readBytes(String objectKey) {
+        validateObjectKey(objectKey);
+        if (clusterEnabled) {
+            try {
+                return Optional.ofNullable(requireRedis().getBytes(objectKey));
+            } catch (RuntimeException e) {
+                throw failClosed(objectKey);
+            }
+        }
         Path path = resolve(objectKey);
         if (!Files.isRegularFile(path)) {
             return Optional.empty();
@@ -205,6 +333,18 @@ public class CoreSharedStorageService {
         return readBytes(objectKey);
     }
 
+    public boolean exists(String objectKey) {
+        validateObjectKey(objectKey);
+        if (clusterEnabled) {
+            try {
+                return requireRedis().exists(objectKey);
+            } catch (RuntimeException e) {
+                throw failClosed(objectKey);
+            }
+        }
+        return Files.isRegularFile(resolve(objectKey));
+    }
+
     public static String sha256Hex(byte[] data) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -214,8 +354,33 @@ public class CoreSharedStorageService {
         }
     }
 
+    private SimulationSharedRedisClient requireRedis() {
+        if (redis == null || !redis.isEnabled()) {
+            throw new IllegalStateException("sim-redis is not configured");
+        }
+        return redis;
+    }
+
+    private static CoreSimulationException failClosed(String objectKey) {
+        return new CoreSimulationException(SimulationErrorCode.SERVICE_UNAVAILABLE,
+                "Shared object storage unavailable",
+                true,
+                Map.of("objectKey", String.valueOf(objectKey)));
+    }
+
     private static CoreSimulationException invalidKey(String message) {
         return CoreSimulationException.badRequest(message, "objectKey", null, "safe relative object key");
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
+    }
+
+    @PreDestroy
+    public void close() {
+        if (redis != null) {
+            redis.close();
+        }
     }
 
     public record StoredModel(String objectKey, String sha256, long sizeBytes) {

@@ -4,6 +4,7 @@ package com.sconnect.server.simulation.service;
 
 import com.sconnect.server.common.data.id.CustomerId;
 import com.sconnect.server.common.data.security.Authority;
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +41,13 @@ public class SimulationSharedAuthorityStore {
 
     public boolean isSharedEnabled() {
         return redis != null && redis.isEnabled();
+    }
+
+    @PreDestroy
+    public void close() {
+        if (redis != null) {
+            redis.close();
+        }
     }
 
     public void recordAuthority(UUID userId, Authority authority) {

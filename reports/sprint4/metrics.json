@@ -646,6 +646,52 @@
         "first_seen": 1798644661.5257213,
         "last_seen": 1798644697.812121
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-30T15:45:31Z",
+      "role": "dev",
+      "label": "s4-state",
+      "branch": "feature/s4-state",
+      "changed_files": [
+        "deliverable/core/test/java/com/sconnect/server/simulation/service/SimulationReplicaDiscoveryTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-997a87532eaaa2752c1cbd788bb8bd45e22ac328a1c8f07436e5a93ec1dcad43",
+        "model": "deepseek-flash",
+        "api_call_count": 16,
+        "input_tokens": 54668,
+        "output_tokens": 41168,
+        "cache_read_tokens": 1005568,
+        "reasoning_tokens": 18690,
+        "estimated_cost_usd": 0.035917703999999995,
+        "cost_status": "estimated",
+        "first_seen": 1798644755.1978903,
+        "last_seen": 1798645411.2833962
+      }
     }
   ]
 }
