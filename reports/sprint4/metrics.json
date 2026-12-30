@@ -985,6 +985,193 @@
         "first_seen": 1798647346.0742235,
         "last_seen": 1798647375.2689378
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-30T16:23:06Z",
+      "role": "scrum-master",
+      "label": "s4-mapping",
+      "branch": "feature/s4-verification",
+      "changed_files": [
+        "reports/sprint4/mapping.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-d77a69de9654b7e9476d7a135bfa2e7b623728a2ede01e4b0e26ac4b0fe7a0ec",
+        "model": "deepseek-flash",
+        "api_call_count": 14,
+        "input_tokens": 51715,
+        "output_tokens": 15044,
+        "cache_read_tokens": 670080,
+        "reasoning_tokens": 5011,
+        "estimated_cost_usd": 0.01879389,
+        "cost_status": "estimated",
+        "first_seen": 1798647681.1642954,
+        "last_seen": 1798647755.0393438
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-30T16:26:09Z",
+      "role": "tester-int",
+      "label": "s4-qa-tester-int",
+      "branch": "feature/s4-verification",
+      "changed_files": [
+        "tests/qa-suite/integration/sprint4_checks.py",
+        "tests/qa-suite/integration/test-cases-sprint4.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-0acc730640f9f761a9e5d4cdf734e3f5250a4464f53d6ae45ec14832cad1e0d2",
+        "model": "deepseek-flash",
+        "api_call_count": 12,
+        "input_tokens": 55351,
+        "output_tokens": 11157,
+        "cache_read_tokens": 523392,
+        "reasoning_tokens": 5831,
+        "estimated_cost_usd": 0.016567026000000002,
+        "cost_status": "estimated",
+        "first_seen": 1798647882.0471044,
+        "last_seen": 1798647948.5842614
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-30T16:28:10Z",
+      "role": "tester-reg-a",
+      "label": "s4-qa-tester-reg-a",
+      "branch": "feature/s4-verification",
+      "changed_files": [
+        "tests/qa-suite/regression-sconnect/run-sprint4.sh",
+        "tests/qa-suite/regression-sconnect/run_sprint4.py",
+        "tests/qa-suite/regression-sconnect/test-cases-sprint4.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-dbc79b976be491a60693fe204f489d081fbd48741e482b9a02f7a7f6193e4394",
+        "model": "deepseek-flash",
+        "api_call_count": 5,
+        "input_tokens": 30804,
+        "output_tokens": 3891,
+        "cache_read_tokens": 128896,
+        "reasoning_tokens": 2815,
+        "estimated_cost_usd": 0.007341888,
+        "cost_status": "estimated",
+        "first_seen": 1798648001.2573824,
+        "last_seen": 1798648020.4632993
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-30T16:29:27Z",
+      "role": "tester-reg-b",
+      "label": "s4-qa-regb",
+      "branch": "feature/s4-verification",
+      "changed_files": [
+        "tests/qa-suite/regression-powsybl/test-cases-sprint4.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-b2db1b8841a495e7c81d679812fca69f78df7f21f89f8e0b950e674ab54ad306",
+        "model": "deepseek-flash",
+        "api_call_count": 5,
+        "input_tokens": 18928,
+        "output_tokens": 1856,
+        "cache_read_tokens": 114560,
+        "reasoning_tokens": 1146,
+        "estimated_cost_usd": 0.00429648,
+        "cost_status": "estimated",
+        "first_seen": 1798648123.29762,
+        "last_seen": 1798648138.8352346
+      }
     }
   ]
 }

@@ -41,6 +41,19 @@ def out(msg: str = "") -> None:
     print(msg, flush=True)
 
 
+def parse_sim_replicas(default: int = 2):
+    """Read SIM_REPLICAS scale target: default strictly 2, explicit must be a positive integer."""
+    for name in ("SIM_REPLICAS", "SC_SIM_REPLICAS"):
+        raw = os.environ.get(name)
+        if raw is None:
+            continue
+        val = raw.strip()
+        if not re.fullmatch(r"[1-9][0-9]*", val):
+            return None, "%s 必须为正整数，当前值=%r" % (name, raw)
+        return int(val), None
+    return default, None
+
+
 class Checker:
     def __init__(self) -> None:
         self.items = []  # (tc_id, name, verdict, detail)
@@ -138,8 +151,13 @@ def _has_aof(redis_svc: dict) -> bool:
     return False
 
 
-def validate_topology(path: str) -> int:
+def validate_topology(path: str, sim_replicas=None) -> int:
     chk = Checker()
+    if sim_replicas is None:
+        sim_replicas, rep_err = parse_sim_replicas()
+        if rep_err:
+            out("[FAIL] 参数错误: %s" % rep_err)
+            return 2
     try:
         with open(path, encoding="utf-8") as fh:
             raw = json.load(fh)
@@ -198,7 +216,7 @@ def validate_topology(path: str) -> int:
     chk.record("TC-CLINT-0001", "gateway environment 无 simulation 旁路线索",
                not gateway_routes_sim, "gateway env scanned")
 
-    # TC-CLINT-0002: core/webconsole 2 replicas.
+    # TC-CLINT-0002: core/webconsole remain strictly 2 replicas.
     def replicas(name):
         dep = svc[name].get("deploy") or {}
         return dep.get("replicas") if isinstance(dep, dict) else None
@@ -208,10 +226,11 @@ def validate_topology(path: str) -> int:
     chk.record("TC-CLINT-0002", "webconsole deploy.replicas == 2", replicas("webconsole") == 2,
                "webconsole.replicas=%s" % replicas("webconsole"))
 
-    # TC-CLINT-0003: single simulation-service with replicas=2, sim-redis AOF, no bind mounts, pinned images.
-    chk.record("TC-CLINT-0003", "simulation-service 单服务名且 deploy.replicas == 2",
-               replicas("simulation-service") == 2 and not legacy_sim,
-               "simulation-service.replicas=%s legacy=%s" % (replicas("simulation-service"), legacy_sim))
+    # TC-CLINT-0003: single simulation-service with replicas == SIM_REPLICAS target, sim-redis AOF, no bind mounts, pinned images.
+    sim_rep = replicas("simulation-service")
+    chk.record("TC-CLINT-0003", "simulation-service 单服务名且 deploy.replicas == %d（SIM_REPLICAS 目标）" % sim_replicas,
+               sim_rep == sim_replicas and not legacy_sim,
+               "expected=%d simulation-service.replicas=%s legacy=%s" % (sim_replicas, sim_rep, legacy_sim))
     redis = svc["sim-redis"]
     chk.record("TC-CLINT-0003", "sim-redis AOF appendonly yes", _has_aof(redis),
                "command=%r env_appendonly=%s" % (redis.get("command"), bool(re.search("appendonly", str(redis.get("environment")), re.I))))
@@ -348,11 +367,11 @@ def fixtures_only() -> int:
     import contextlib
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
-        rc_target = validate_topology(target_path)
+        rc_target = validate_topology(target_path, 2)
     chk.record("TC-CLINT-0001", "4.4.5 目标拓扑夹具通过拓扑契约", rc_target == 0, "validate_topology rc=%d" % rc_target)
     buf2 = io.StringIO()
     with contextlib.redirect_stdout(buf2):
-        rc_base = validate_topology(base_path)
+        rc_base = validate_topology(base_path, 2)
     base_out = buf2.getvalue()
     ok_base = rc_base == 1 and "gateway" in base_out and "sim-redis" in base_out and "TC-CLINT-" in base_out
     chk.record("TC-CLINT-0001", "4.4.4 基线拓扑夹具明确输出预期缺失与 TC ID", ok_base, "rc=%d missing_reported" % rc_base)
@@ -529,14 +548,18 @@ class Live:
         if not topo:
             self.chk.blocked(tc, "required env missing", "SC_TOPOLOGY")
             return
+        expected_rep, rep_err = parse_sim_replicas()
+        if rep_err:
+            self.chk.record(tc, "SIM_REPLICAS 参数校验", False, rep_err)
+            return
         import io
         import contextlib
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            rc = validate_topology(topo)
+            rc = validate_topology(topo, expected_rep)
         detail = buf.getvalue()
         self.save("tc-0003-topology.log", detail)
-        self.chk.record(tc, "--topology 校验通过（replicas=2、sim-redis AOF、无 bind、镜像 4.4.5）",
+        self.chk.record(tc, "--topology 校验通过（simulation-service replicas=%d（SIM_REPLICAS 目标）、sim-redis AOF、无 bind、镜像 4.4.5）" % expected_rep,
                        rc == 0, "rc=%d log=%s" % (rc, os.path.join(self.evidence, "tc-0003-topology.log")))
 
     def tc_0004(self):
@@ -617,8 +640,10 @@ class Live:
             return
         total = int(os.environ.get("SC_RATE_LIMIT_PROBE_REQUESTS",
                                    str(self.probes["concurrency"]["rateLimitProbeRequests"])))
-        replicas = int(os.environ.get("SC_SIM_REPLICAS",
-                                      str(self.probes["concurrency"]["defaultSimulationReplicas"])))
+        replicas, rep_err = parse_sim_replicas(self.probes["concurrency"]["defaultSimulationReplicas"])
+        if rep_err:
+            self.chk.record(tc, "SIM_REPLICAS 参数合法", False, rep_err)
+            return
         capacity = int(os.environ.get("SC_EXPECTED_CAPACITY",
                                       str(replicas * self.probes["concurrency"]["expectedCapacityPerReplica"])))
 
@@ -675,7 +700,7 @@ class Live:
         self.save("tc-0006-ratelimit.json", json.dumps({
             "total": total, "accepted": len(accepted), "rateLimited": len(limited),
             "degraded": len(degraded), "other": sorted(set(other)),
-            "capacity": capacity, "recoveryStatus": st, "listStatus": st_l,
+            "capacity": capacity, "simReplicas": replicas, "recoveryStatus": st, "listStatus": st_l,
         }))
 
     def tc_0007(self):
@@ -749,7 +774,7 @@ class Live:
         out("== Sprint 4 Track A live 模式（基线 %s）==" % self.base)
         out("依赖环境变量: SC_BASE_URL, SC_TOKEN, SC_ADMIN_TOKEN, SC_CUSTOMER_TOKEN, SC_TENANT_B_TOKEN,")
         out("  SC_MODEL_ID, SC_ENG_USER_ID, SC_CROSS_TENANT_TASK_ID, SC_TOPOLOGY, SC_FAULT_ALL_CORES_DOWN")
-        out("可选: SC_EXPECTED_CORES=2, SC_SIM_REPLICAS=2, SC_EXPECTED_CAPACITY, SC_RATE_LIMIT_PROBE_REQUESTS=100,")
+        out("可选: SC_EXPECTED_CORES=2, SIM_REPLICAS=2（默认 2；兼容 SC_SIM_REPLICAS）, SC_EXPECTED_CAPACITY, SC_RATE_LIMIT_PROBE_REQUESTS=100,")
         out("  SC_REVOKE_PATH, SC_GRANT_PATH, SC_EVIDENCE_DIR, SC_HTTP_TIMEOUT, SC_CONNECT_TIMEOUT")
         for fn in (self.tc_0001, self.tc_0002, self.tc_0003, self.tc_0004, self.tc_0005, self.tc_0006, self.tc_0007):
             out("")

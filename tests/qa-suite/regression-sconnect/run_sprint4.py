@@ -18,6 +18,9 @@ Live environment dependencies (never printed/logged):
   SC_SIM1_STOP_CMD / SC_SIM1_START_CMD     UC-12 AF2 fault injection
   SC_SIM_STOP_CMD / SC_SIM_START_CMD       UC-14 AF2 fault injection
   SC_SIM_SCALE_CMD                         contains {replicas} placeholder (UC-12 AF1)
+  SIM_REPLICAS                             expected simulation-service replicas for topology/initial ops check
+                                           (unset/blank = strictly 2; explicit value must be a positive integer
+                                           and is checked strictly; core/webconsole remain strictly 2)
   SC_OPS_URL                               default ${SC_BASE_URL}/api/admin/simulation/ops
   SC_GOV_TARGET_USER / SC_GOV_TARGET_PASSWORD / SC_GOV_TARGET_USER_ID
   SC_GOV_GRANT_URL / SC_GOV_REVOKE_URL / SC_GOV_GRANT_METHOD / SC_GOV_REVOKE_METHOD
@@ -43,7 +46,8 @@ FIXTURE_DIR = SCRIPT_DIR / "fixtures"
 EC1_FIXTURE_DIR = SCRIPT_DIR.parent / "ec1" / "fixtures"
 
 REQUIRED_SERVICES = ["gateway", "core", "webconsole", "simulation-service", "sim-redis"]
-REPLICATED_SERVICES = {"core": 2, "webconsole": 2, "simulation-service": 2}
+FIXED_REPLICATED_SERVICES = {"core": 2, "webconsole": 2}
+DEFAULT_SIM_REPLICAS = 2
 EXPECTED_VERSION = "4.4.5"
 UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 JWT_RE = re.compile(r"eyJ[A-Za-z0-9._-]+")
@@ -142,10 +146,35 @@ def _env_dict(svc):
     return {}
 
 
+def expected_sim_replicas():
+    """Resolve expected simulation-service replicas from host SIM_REPLICAS.
+
+    Unset or blank defaults strictly to 2. An explicit value must be a positive
+    integer and is compared strictly against deploy.replicas / observed count;
+    the expected value is never inferred from the topology under test.
+    """
+    raw = os.environ.get("SIM_REPLICAS")
+    if raw is None or raw.strip() == "":
+        return DEFAULT_SIM_REPLICAS
+    value = raw.strip()
+    if not re.fullmatch(r"[1-9][0-9]*", value):
+        raise ValueError(
+            "invalid SIM_REPLICAS=%r: must be a positive integer (default %d when unset)"
+            % (raw, DEFAULT_SIM_REPLICAS)
+        )
+    return int(value)
+
+
 def validate_topology(doc):
     failures = []
     if not isinstance(doc, dict) or not isinstance(doc.get("services"), dict):
         return ["invalid compose JSON: missing top-level services object"]
+    try:
+        sim_replicas = expected_sim_replicas()
+    except ValueError as exc:
+        return [str(exc)]
+    replicated_services = dict(FIXED_REPLICATED_SERVICES)
+    replicated_services["simulation-service"] = sim_replicas
     services = doc["services"]
     names = sorted(services.keys())
 
@@ -179,12 +208,13 @@ def validate_topology(doc):
 
         deploy = svc.get("deploy") if isinstance(svc.get("deploy"), dict) else {}
         replicas = deploy.get("replicas")
-        if name in REPLICATED_SERVICES:
-            want = REPLICATED_SERVICES[name]
+        if name in replicated_services:
+            want = replicated_services[name]
             if replicas != want:
-                failures.append(
-                    "service %s deploy.replicas expected %d, got %r" % (name, want, replicas)
-                )
+                detail = "service %s deploy.replicas expected %d, got %r" % (name, want, replicas)
+                if name == "simulation-service":
+                    detail += " (expected from SIM_REPLICAS/default=%d)" % DEFAULT_SIM_REPLICAS
+                failures.append(detail)
             if svc.get("container_name"):
                 failures.append("service %s must not set fixed container_name when replicated" % name)
         elif name in ("gateway", "sim-redis"):
@@ -273,7 +303,8 @@ def run_topology(path):
         print("[TC-CLREG-0001] VERDICT = FAIL (failures=%d)" % len(failures))
         return 1
     print("[TC-CLREG-0001] PASS services=%s" % ",".join(REQUIRED_SERVICES))
-    print("[TC-CLREG-0001] PASS replicas core=2 webconsole=2 simulation-service=2; gateway only host port 28200")
+    print("[TC-CLREG-0001] PASS replicas core=2 webconsole=2 simulation-service=%d; gateway only host port 28200"
+          % expected_sim_replicas())
     print("[TC-CLREG-0001] PASS images sconnect/*:%s, no :latest; sim-redis AOF appendonly yes; no bind/shared volumes" % EXPECTED_VERSION)
     print("[TC-CLREG-0001] VERDICT = PASS")
     return 0
@@ -1222,10 +1253,15 @@ class Live:
             walk(obj)
             return len(found), "replicas=%s" % ",".join(sorted(found))
 
+        try:
+            base_replicas = expected_sim_replicas()
+        except ValueError as exc:
+            b.add_check(tc, "scale_environment", "FAIL", str(exc))
+            return b.verdict(tc)
         c0, d0 = ops_count()
-        b.add_check(tc, "initial_replicas", "PASS" if c0 == 2 else "FAIL",
-                    "initial ops observation expected 2, got %s (%s)" % (c0, d0))
-        if c0 != 2:
+        b.add_check(tc, "initial_replicas", "PASS" if c0 == base_replicas else "FAIL",
+                    "initial ops observation expected %d, got %s (%s)" % (base_replicas, c0, d0))
+        if c0 != base_replicas:
             return b.verdict(tc)
 
         for want, phase in ((3, "scale_up_3"), (2, "scale_down_2")):
