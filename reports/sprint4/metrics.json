@@ -1172,6 +1172,193 @@
         "first_seen": 1798648123.29762,
         "last_seen": 1798648138.8352346
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-30T16:37:06Z",
+      "role": "scrum-master",
+      "label": "s4-testrun",
+      "branch": "feature/s4-closeout",
+      "changed_files": [
+        "reports/sprint4/test-runs/run-4.4.5-topology.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-e3c9b66799dbddad64677e863a700000e809b1ab7559e0264d211bec68466abd",
+        "model": "deepseek-flash",
+        "api_call_count": 15,
+        "input_tokens": 64321,
+        "output_tokens": 45861,
+        "cache_read_tokens": 782848,
+        "reasoning_tokens": 21639,
+        "estimated_cost_usd": 0.039513294,
+        "cost_status": "estimated",
+        "first_seen": 1798648422.3976264,
+        "last_seen": 1798648583.6755328
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-30T16:39:25Z",
+      "role": "scrum-master",
+      "label": "s4-bugs",
+      "branch": "feature/s4-closeout",
+      "changed_files": [
+        "reports/sprint4/defects-sprint4.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-e7bd2c0e102f39128e034debddb2110595c88542bec1b5683dfba7160ffc5592",
+        "model": "deepseek-flash",
+        "api_call_count": 6,
+        "input_tokens": 8320,
+        "output_tokens": 7628,
+        "cache_read_tokens": 119424,
+        "reasoning_tokens": 5176,
+        "estimated_cost_usd": 0.006183072,
+        "cost_status": "estimated",
+        "first_seen": 1798648700.9434142,
+        "last_seen": 1798648736.7461274
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-30T16:41:14Z",
+      "role": "scrum-master",
+      "label": "s4-closeout",
+      "branch": "feature/s4-closeout",
+      "changed_files": [
+        "docs/04-baseline/Sprint4_基线与封板报告.md",
+        "reports/sprint4/Sprint4_阶段报告.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-ceeab4dadda291545c8240bc984460b4144d0a2560268fff45007f14cec5e34a",
+        "model": "deepseek-flash",
+        "api_call_count": 6,
+        "input_tokens": 28624,
+        "output_tokens": 9660,
+        "cache_read_tokens": 175104,
+        "reasoning_tokens": 5449,
+        "estimated_cost_usd": 0.010614912,
+        "cost_status": "estimated",
+        "first_seen": 1798648800.4496825,
+        "last_seen": 1798648846.259445
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-30T16:43:34Z",
+      "role": "scrum-master",
+      "label": "s4-verified-summary",
+      "branch": "feature/s4-closeout",
+      "changed_files": [
+        "docs/04-baseline/Sprint4_基线与封板报告.md",
+        "reports/sprint4/Sprint4_阶段报告.md",
+        "reports/sprint4/defects-sprint4.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-64d74d14445898c4f1c26809061fc1cfdaaa123af2142f0e22af491da8c373cb",
+        "model": "deepseek-flash",
+        "api_call_count": 5,
+        "input_tokens": 16433,
+        "output_tokens": 8179,
+        "cache_read_tokens": 101376,
+        "reasoning_tokens": 5222,
+        "estimated_cost_usd": 0.007676478,
+        "cost_status": "estimated",
+        "first_seen": 1798648937.2598603,
+        "last_seen": 1798648961.6488724
+      }
     }
   ]
 }
