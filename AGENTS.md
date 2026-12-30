@@ -1,7 +1,7 @@
 # AGENTS.md — SConnect × PowSyBl 团队硬规则
 
 > 适用于全部人类与 Agent。与任何长篇文档冲突时，以本文件 + 各 Profile 的 `SOUL.md` 为准。
-> 基线：Sprint 0 封板（2026-12-23），交付路径 `sconnect-4.4.1-SNAPSHOT → 4.4.4`。
+> 基线：Sprint 0 封板（2026-12-23），原交付路径 `sconnect-4.4.1-SNAPSHOT → 4.4.4`。Sprint 4 目标为 `4.4.5`，只有通过 EC1/EC2 才能打发布标签。
 
 ## 1. 构建与代码基线（硬约束）
 
@@ -11,6 +11,8 @@
 - **禁止修改 `deliverable/connectivity/`**；不得改变 `deliverable/edgeruntime/` 既有行为。
 - 主库仅允许 `core/dao` 写入；`simulation-service` 不得直连 PostgreSQL / Cassandra；禁止启用 PowSyBl Groovy 脚本。
 - 版本只读：`4.4.1-SNAPSHOT`（基线）→ `4.4.2`（Sprint 1）→ `4.4.3`（Sprint 2）→ `4.4.4`（Sprint 3 / GA）。
+
+- Sprint 4 集群配置放在 `deliverable/productservices/config/cluster/`。宿主编排器负责注入环境、构建、运行和证据归档。开发角色仍然不能写 `script/` 或读取 QA 文件，测试角色看不到 `deliverable/`。密钥由仓库外配置经标准输入注入角色卷，不进入命令行或交付包。
 
 ## 2. 角色写入边界
 
