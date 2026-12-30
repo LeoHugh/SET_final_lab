@@ -1,0 +1,38 @@
+{
+  "audit": "python3 /workspace/reports/sprint4/audit/stage2-tdd-audit.py (read-only isolated docker)",
+  "exit_code": 0,
+  "gate": "GO",
+  "counts": {
+    "critical": 0,
+    "major": 0,
+    "duplicates": 0,
+    "bad_width_rows": 0
+  },
+  "findings": [
+    {
+      "severity": "INFO",
+      "code": "REDLIGHT_ROUND1_KNOWN",
+      "detail": "regression-sconnect-red-1-fixtures-only.txt rc=1：第1轮宿主遗漏 ec1 夹具挂载，已保留原失败记录并在 red-2 修正（以 red-2 为准）"
+    }
+  ],
+  "BUG-QA-0004": {
+    "integration": {
+      "mapping_commit": "60882bb",
+      "mapping_sha256": "b82bed25c2f22bb6b700efd68b690c42ef721c54fe492bb921d4437c93aad906",
+      "review_change": "a65859d",
+      "run_sha256": "4abef1658e6148cdebf45fea65fb1308161b649ebe29495f47130d61cd0d9601"
+    },
+    "regression-sconnect": {
+      "mapping_commit": "60882bb",
+      "mapping_sha256": "a11b1a8a2ead2fcfd943bc7bfbe3cbd4767771bf3fd86bdce531db7885e1d605",
+      "review_change": "71e99bd",
+      "run_sha256": "21185e6fd497dae9147b441623627848c563f26c3ac99db0f6a025728e93e77e"
+    },
+    "regression-powsybl": {
+      "mapping_commit": "60882bb",
+      "mapping_sha256": "c02d41d7034ea62437a6f551e4da51063a70b72e330c89610c0f5e08266f3260",
+      "review_change": "c14bdd7",
+      "run_sha256": "b590b9d8003e13df8b3425a6129cad0c732f370c2d9376f7d6ad31decbb8e1ac"
+    }
+  }
+}

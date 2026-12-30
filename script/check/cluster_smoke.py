@@ -6,6 +6,7 @@ from pathlib import Path
 import secrets
 import subprocess
 import time
+import tempfile
 import urllib.request
 import urllib.error
 import json
@@ -15,7 +16,12 @@ parser.add_argument("--file", type=Path, default=Path("deliverable/productservic
 parser.add_argument("--keep", action="store_true")
 args = parser.parse_args()
 project = "sc445-probe-" + secrets.token_hex(3)
-compose = ["docker", "compose", "-p", project, "-f", str(args.file.resolve())]
+scratch = tempfile.TemporaryDirectory()
+# Override the external network only in this probe. No traffic reaches an existing Core.
+override = Path(scratch.name) / "isolated.json"
+override.write_text(json.dumps({"networks": {"sconnect_net": {"name": project + "-private",
+                                                             "external": False}}}), encoding="utf-8")
+compose = ["docker", "compose", "-p", project, "-f", str(args.file.resolve()), "-f", str(override)]
 
 
 def run(*cmd):
@@ -110,5 +116,6 @@ if __name__ == "__main__":
         raise
     finally:
         if not args.keep:
-            # No -v: never remove user volumes.
-            dc("down")
+            # Only the random probe project owns these disposable volumes.
+            dc("down", "--volumes")
+        scratch.cleanup()
