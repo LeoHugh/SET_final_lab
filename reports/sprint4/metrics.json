@@ -796,6 +796,52 @@
         "first_seen": 1798646309.8850195,
         "last_seen": 1798646507.2178454
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-30T16:07:04Z",
+      "role": "dev",
+      "label": "fix-s4-events-test",
+      "branch": "fix/fix-s4-events-test",
+      "changed_files": [
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskOrchestratorClusterStateTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-6105a7d1249233b377b13ff9aad261ecb21506fd28c883b3da54fe99a7cfc615",
+        "model": "deepseek-flash",
+        "api_call_count": 2,
+        "input_tokens": 979,
+        "output_tokens": 1009,
+        "cache_read_tokens": 28800,
+        "reasoning_tokens": 230,
+        "estimated_cost_usd": 0.00083865,
+        "cost_status": "estimated",
+        "first_seen": 1798646651.8131359,
+        "last_seen": 1798646655.4730039
+      }
     }
   ]
 }

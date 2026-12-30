@@ -15,14 +15,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class SimTaskOrchestratorClusterStateTest {
@@ -67,7 +65,7 @@ class SimTaskOrchestratorClusterStateTest {
         assertThat(replay.messageId()).isEqualTo(first.messageId());
         assertThat(replay.status()).isEqualTo(SimulationTaskStatus.FAILED);
         assertThat(published).filteredOn(m -> m.status() == SimulationTaskStatus.FAILED).hasSize(2);
-        verify(solver, never()).solve(any(), anyString(), anyString(), anyString(), any());
+        verifyNoInteractions(solver);
         assertThat(store.getView(TASK_ID)).isNotNull();
         assertThat(store.getView(TASK_ID).status()).isEqualTo(SimulationTaskStatus.FAILED);
         orchestrator.shutdown();
@@ -91,7 +89,7 @@ class SimTaskOrchestratorClusterStateTest {
 
         SimTaskResponseMessage replay = orchestrator.handleRequest(request);
         assertThat(replay.messageId()).isEqualTo(cancelled.messageId());
-        verify(solver, never()).solve(any(), anyString(), anyString(), anyString(), any());
+        verifyNoInteractions(solver);
         orchestrator.shutdown();
     }
 
@@ -209,7 +207,7 @@ class SimTaskOrchestratorClusterStateTest {
         SimTaskResponseMessage cancelled = orchestrator.handleRequest(request(OTHER_TASK_ID));
         assertThat(cancelled.status()).isEqualTo(SimulationTaskStatus.CANCELLED);
         assertThat(backing).doesNotContainKey(SimTaskStateStore.cancelKey(OTHER_TASK_ID));
-        verify(solver, never()).solve(any(), anyString(), anyString(), anyString(), any());
+        verifyNoInteractions(solver);
         orchestrator.shutdown();
     }
 }
