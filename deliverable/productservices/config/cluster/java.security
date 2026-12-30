@@ -1,0 +1,4 @@
+# JVM security override for cluster mode: DNS cache TTL = 1s (positive and negative).
+# Mounted read-only and loaded via -Djava.security.properties=/app/config/java.security
+networkaddress.cache.ttl=1
+networkaddress.cache.negative.ttl=1
