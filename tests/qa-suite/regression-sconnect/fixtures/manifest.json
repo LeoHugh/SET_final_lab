@@ -1,0 +1,55 @@
+{
+  "schema": "sc-regression-fixtures-v1",
+  "sprint": "4.4.5",
+  "description": "Deterministic fixtures for Sprint 4 Track B regression/topology/EC1 contract checks",
+  "files": [
+    {
+      "path": "topology-4.4.5.sample.json",
+      "role": "topology-contract-positive",
+      "sha256": "2d250d5273a5cd18dc24a73a9751314283a6e977a4f353ab4f1e768a0e5f1042",
+      "size": 1545
+    },
+    {
+      "path": "topology-4.4.4.sample.json",
+      "role": "topology-contract-legacy-gaps",
+      "sha256": "5198f3270346876ba717912283ad2074bb55527c9001606317abc47265afbbf0",
+      "size": 837
+    },
+    {
+      "path": "builtin-models.json",
+      "role": "builtin-model-enum-reference",
+      "sha256": "1f0e7e6952a1253b40e716dd8f8a194cc1f48871c5d5bb972f210acd385f9588",
+      "size": 191
+    },
+    {
+      "path": "ieee14-ac-result.json",
+      "role": "ieee14-ac-baseline-reference",
+      "sha256": "5777d8c21d9453d781077443b929f83f66132ddb45d52a42408fb0a1a812baea",
+      "size": 166
+    },
+    {
+      "path": "error-401-sim.json",
+      "role": "error-contract-reference",
+      "sha256": "c02a488951ed758df91ca8ba48f15a361a15f42471fb26a8510504c659d088ab",
+      "size": 134
+    },
+    {
+      "path": "error-403-sim.json",
+      "role": "error-contract-reference",
+      "sha256": "7225b3cf306f37f0fd6a327bf8df5dfd76628d5561491a9a00aacef8924ce9df",
+      "size": 120
+    },
+    {
+      "path": "login-response.sample.json",
+      "role": "login-contract-reference",
+      "sha256": "4dd66a932dc6cf2cdf4228af1cdecb89277305b0e271802cc067b9b001c259bc",
+      "size": 96
+    },
+    {
+      "path": "telemetry-response.sample.json",
+      "role": "telemetry-contract-reference",
+      "sha256": "426454b4d160f13f714fc98468c8df6833b84bf42e10b99727fb00c695b24a57",
+      "size": 68
+    }
+  ]
+}

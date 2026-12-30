@@ -1,0 +1,38 @@
+regression-sconnect bash run-sprint4.sh --topology  rc=1
+== Topology contract check (TC-CLREG-0001)
+[TC-CLREG-0001] source=/topology.json (read-only JSON only)
+[TC-CLREG-0001] expected missing services (4.4.5 contract): gateway, simulation-service, sim-redis
+[TC-CLREG-0001] expected single service 'simulation-service' with deploy.replicas, found fixed suffix services
+[TC-CLREG-0001] FAIL expected service missing: gateway
+[TC-CLREG-0001] FAIL expected service missing: simulation-service
+[TC-CLREG-0001] FAIL expected service missing: sim-redis
+[TC-CLREG-0001] FAIL fixed replica service 'simulation-service-1' found; expected single service 'simulation-service' with deploy.replicas
+[TC-CLREG-0001] FAIL fixed replica service 'simulation-service-2' found; expected single service 'simulation-service' with deploy.replicas
+[TC-CLREG-0001] FAIL service core image expected sconnect/*:4.4.5, got sconnect/app:local
+[TC-CLREG-0001] FAIL service core deploy.replicas expected 2, got None
+[TC-CLREG-0001] FAIL service core must not publish host ports (single entry/no bypass), got ['28080']
+[TC-CLREG-0001] FAIL service edge image expected sconnect/*:4.4.5, got sconnect/app:local
+[TC-CLREG-0001] FAIL service edge must not publish host ports (single entry/no bypass), got ['28090', '21885']
+[TC-CLREG-0001] FAIL service integration-executor image expected sconnect/*:4.4.5, got sconnect/app:local
+[TC-CLREG-0001] FAIL service integration-executor must not publish host ports (single entry/no bypass), got ['28091']
+[TC-CLREG-0001] FAIL service report image expected sconnect/*:4.4.5, got sconnect/app:local
+[TC-CLREG-0001] FAIL service report must not publish host ports (single entry/no bypass), got ['28092']
+[TC-CLREG-0001] FAIL service simulation-service-1 image expected sconnect/*:4.4.5, got sconnect/simulation:4.4.4
+[TC-CLREG-0001] FAIL service simulation-service-2 image expected sconnect/*:4.4.5, got sconnect/simulation:4.4.4
+[TC-CLREG-0001] FAIL service swagger-ui must not publish host ports (single entry/no bypass), got ['28088']
+[TC-CLREG-0001] FAIL service transport-coap image expected sconnect/*:4.4.5, got sconnect/app:local
+[TC-CLREG-0001] FAIL service transport-coap must not publish host ports (single entry/no bypass), got ['28084', '5683']
+[TC-CLREG-0001] FAIL service transport-http image expected sconnect/*:4.4.5, got sconnect/app:local
+[TC-CLREG-0001] FAIL service transport-http must not publish host ports (single entry/no bypass), got ['28081']
+[TC-CLREG-0001] FAIL service transport-lwm2m image expected sconnect/*:4.4.5, got sconnect/app:local
+[TC-CLREG-0001] FAIL service transport-lwm2m must not publish host ports (single entry/no bypass), got ['28085', '5685', '5686']
+[TC-CLREG-0001] FAIL service transport-mqtt-1 image expected sconnect/*:4.4.5, got sconnect/app:local
+[TC-CLREG-0001] FAIL service transport-mqtt-1 must not publish host ports (single entry/no bypass), got ['28082', '21883']
+[TC-CLREG-0001] FAIL service transport-mqtt-2 image expected sconnect/*:4.4.5, got sconnect/app:local
+[TC-CLREG-0001] FAIL service transport-mqtt-2 must not publish host ports (single entry/no bypass), got ['28087', '21884']
+[TC-CLREG-0001] FAIL service transport-snmp image expected sconnect/*:4.4.5, got sconnect/app:local
+[TC-CLREG-0001] FAIL service transport-snmp must not publish host ports (single entry/no bypass), got ['28086', '1161']
+[TC-CLREG-0001] FAIL service webconsole image expected sconnect/*:4.4.5, got sconnect/webconsole:local
+[TC-CLREG-0001] FAIL service webconsole deploy.replicas expected 2, got None
+[TC-CLREG-0001] FAIL service webconsole must not publish host ports (single entry/no bypass), got ['28000']
+[TC-CLREG-0001] VERDICT = FAIL (failures=32)

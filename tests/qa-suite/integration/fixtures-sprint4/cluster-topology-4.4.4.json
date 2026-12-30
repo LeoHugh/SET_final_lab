@@ -1,0 +1,77 @@
+{
+  "name": "sconnect-4.4.4-single-instance-baseline",
+  "services": {
+    "postgres": {
+      "image": "postgres:16.4",
+      "container_name": "sconnect-postgres",
+      "ports": [],
+      "environment": ["POSTGRES_DB=sconnect"],
+      "volumes": ["pgdata:/var/lib/postgresql/data"],
+      "command": ["postgres"],
+      "deploy": {}
+    },
+    "kafka": {
+      "image": "bitnami/kafka:3.7.0",
+      "container_name": "sconnect-kafka",
+      "ports": [],
+      "environment": ["KAFKA_NUM_PARTITIONS=3"],
+      "volumes": ["kafkadata:/bitnami/kafka"],
+      "command": [],
+      "deploy": {}
+    },
+    "core": {
+      "image": "sconnect/app:4.4.4",
+      "container_name": "sconnect-core",
+      "ports": [{"mode": "ingress", "target": 28280, "published": "28280", "protocol": "tcp"}],
+      "environment": ["SPRING_PROFILES_ACTIVE=prod"],
+      "volumes": ["simstorage:/data/simulation"],
+      "command": [],
+      "deploy": {}
+    },
+    "webconsole": {
+      "image": "sconnect/webconsole:4.4.4",
+      "container_name": "sconnect-webconsole",
+      "ports": [{"mode": "ingress", "target": 80, "published": "28200", "protocol": "tcp"}],
+      "environment": [],
+      "volumes": [],
+      "command": ["nginx", "-g", "daemon off;"],
+      "deploy": {}
+    },
+    "simulation-service-1": {
+      "image": "sconnect/simulation:4.4.4",
+      "container_name": "simulation-service-1",
+      "ports": [],
+      "environment": ["SC_SIM_RATE_LIMIT_ENABLED=true", "SC_SIM_MAX_CONCURRENT=2"],
+      "volumes": ["simstorage:/data/simulation"],
+      "command": [],
+      "deploy": {}
+    },
+    "simulation-service-2": {
+      "image": "sconnect/simulation:4.4.4",
+      "container_name": "simulation-service-2",
+      "ports": [],
+      "environment": ["SC_SIM_RATE_LIMIT_ENABLED=true", "SC_SIM_MAX_CONCURRENT=2"],
+      "volumes": ["simstorage:/data/simulation"],
+      "command": [],
+      "deploy": {}
+    },
+    "connectivity-service": {
+      "image": "sconnect/connectivity:4.4.1",
+      "container_name": "sconnect-connectivity",
+      "ports": [],
+      "environment": [],
+      "volumes": [],
+      "command": [],
+      "deploy": {}
+    },
+    "edgeruntime": {
+      "image": "sconnect/edgeruntime:4.4.1",
+      "container_name": "sconnect-edgeruntime",
+      "ports": [],
+      "environment": [],
+      "volumes": [],
+      "command": [],
+      "deploy": {}
+    }
+  }
+}

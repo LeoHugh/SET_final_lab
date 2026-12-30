@@ -1,0 +1,37 @@
+{
+  "services": {
+    "gateway": {
+      "image": "sconnect/gateway:4.4.5",
+      "ports": ["28200:28200"],
+      "environment": {},
+      "volumes": []
+    },
+    "core": {
+      "image": "sconnect/core:4.4.5",
+      "deploy": {"replicas": 2},
+      "ports": [],
+      "environment": {},
+      "volumes": []
+    },
+    "webconsole": {
+      "image": "sconnect/webconsole:4.4.5",
+      "deploy": {"replicas": 2},
+      "ports": [],
+      "environment": {},
+      "volumes": []
+    },
+    "simulation-service": {
+      "image": "sconnect/simulation:4.4.5",
+      "deploy": {"replicas": 2},
+      "ports": [],
+      "environment": {},
+      "volumes": []
+    },
+    "sim-redis": {
+      "image": "redis:7.4.5",
+      "command": ["redis-server", "--appendonly", "yes"],
+      "environment": {},
+      "volumes": ["sim-redis-data:/data"]
+    }
+  }
+}

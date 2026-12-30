@@ -1,0 +1,17 @@
+{
+  "fixtureSet": "regb-sprint4-topology",
+  "version": "1.0",
+  "origin": "Offline fixtures derived from sprint4-backlog.md frozen topology contract (hand-authored deterministic JSON, no secrets)",
+  "files": {
+    "topology-4.4.4.json": {
+      "sha256": "d1e3eb44fdf16f782ce1869e14cfe70b0d567ced15c8818f2bf443efeb9183df",
+      "bytes": 808,
+      "canonical_sha256": "329d27320b5cd8fb897e6970ba15876fead8bdf735a9e3489c4bdf06d476cabd"
+    },
+    "topology-4.4.5.json": {
+      "sha256": "171e5cb13bfd4c1b516984a95e7ffdc249d49ed9f8bc9436632b0fbbb621cdd3",
+      "bytes": 846,
+      "canonical_sha256": "d1afc565080e2496b931a6f2ddf1fd18714c1f0a4df5478c700349ffd704da85"
+    }
+  }
+}

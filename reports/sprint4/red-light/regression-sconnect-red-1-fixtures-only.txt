@@ -1,0 +1,10 @@
+regression-sconnect bash run-sprint4.sh --fixtures-only  rc=1
+== Sprint 4 Track B fixtures self-check (offline)
+[TC-CLREG-0001] PASS fixture topology-4.4.5.sample.json satisfies contract
+[TC-CLREG-0001] PASS fixture topology-4.4.4.sample.json rejected with 16 failure(s)
+[fixtures] PASS LF line endings: run-sprint4.sh
+[fixtures] PASS LF line endings: run_sprint4.py
+[fixtures] PASS LF line endings: test-cases-sprint4.md
+[fixtures] FAIL ec1 manifest missing: /ec1/fixtures/manifest.json
+[fixtures] FAIL ec1-sample.xiidm missing
+fixtures-only: 2 check(s) failed

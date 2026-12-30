@@ -222,4 +222,4 @@
 | PBI-13 | E-13 Ops 指标 | `E-13` 运维聚合 `TENANT_ADMIN` 200（两副本 5 项指标）、角色拒绝 `403`、未登录 `401`、Prometheus 指标族 | TC-EC1-058, TC-EC1-059, TC-EC1-060, TC-EC1-061 | Covered | `smoke.sh` 完整模式 |
 | PBI-13 | E-14 角色治理与安全基线 | `E-14` 临时授予 `SIMULATION_ENGINEER` `<= 5 s`、撤销后 `403` + `SIM-403-001`、审计 `>= 2`、总时长与退出码 | TC-EC1-062, TC-EC1-063, TC-EC1-064 | Covered | `smoke.sh` 完整模式 |
 
-**本轨 Sprint 3 覆盖统计**：第 1 节 7 列用例共 **80 条**（`TC-REGA-058 ~ TC-REGA-121` 共 64 条 + `TC-EC1-049 ~ TC-EC1-064` 共 16 条）；矩阵覆盖 37 条 UC MF/AF 路径全部 `Covered`，`Gap = 0`、`Blocked = 0`；回归组 `B-S3-1 ~ B-S3-12` 与 EC1 `E-11 ~ E-14` 全部 `Covered`；全部 TC 编号与第 1 节逐条对应，无漏链。执行状态：**Stage 2 测试先行 — 待红灯 / 待执行**（真实命令、退出码与日志以 `run-sprint3.sh` 运行记录为准）。
+**本轨 Sprint 3 覆盖统计**：第 1 节 7 列用例共 **80 条**（`TC-REGA-058 ~ TC-REGA-121` 共 64 条 + `TC-EC1-049 ~ TC-EC1-064` 共 16 条）；矩阵覆盖 37 条 UC MF/AF 路径全部 `Covered`，`Gap = 0`、`Blocked = 0`；回归组 `B-S3-1 ~ B-S3-12` 与 EC1 `E-11 ~ E-14` 全部 `Covered`；全部 TC 编号与第 1 节逐条对应，无漏链。逐条执行结果见分轮 Test Run 报告（`reports/<sprint>/test-runs/run-<version>-<round>.md`，模板见 `templates/交付与度量模板集.md` 第 2.5 节）；真实命令、退出码与日志以运行记录为准。

@@ -78,7 +78,7 @@
 
 ## 第 2 节 UC (MF/AF) × TC 覆盖追溯矩阵（本轨：tester-reg-a）
 
-> 说明：本轨 Sprint 2 覆盖范围 = 累积零退化回归（B-S2-1 ~ B-S2-6）+ EC1 冒烟扩展（E-1 ~ E-10）。本轨范围内 **Gap = 0、Blocked = 0**，全部用例状态 **待红灯 / 待执行**。
+> 说明：本轨 Sprint 2 覆盖范围 = 累积零退化回归（B-S2-1 ~ B-S2-6）+ EC1 冒烟扩展（E-1 ~ E-10）。本轨范围内 **Gap = 0、Blocked = 0**；逐条执行结果按分轮 Test Run 报告记录（`reports/<sprint>/test-runs/run-<version>-<round>.md`，模板见 `templates/交付与度量模板集.md` 第 2.5 节）。
 > 范围外说明：`UC-03 AF1/AF2/AF3`、`UC-04 AF1/AF2/AF3`、`UC-05 AF1/AF2/AF3`、`UC-06 MF/AF1/AF2/AF3`、`UC-07 AF1/AF3`、`UC-09`、`UC-10` 的完整契约与集成断言分别归属 `tester-int`（`tests/qa-suite/integration/`）与 `tester-reg-b`（`tests/qa-suite/regression-powsybl/`）；本轨只承载登录与入口（`UC-01 MF/AF1/AF2/AF3`）、EC1 冒烟闭环（`UC-02 MF`）、角色治理回归（`UC-08 MF/AF2`）与 `4.4.1`/`4.4.2` 既有能力，不构成 Gap；`TC-EC1-032~048` 为 Sprint 2 门禁冒烟对上传/N-1/SVG/取消/告警的最小可观测点。
 
 | UC | 路径 | 验收要点摘要 | 覆盖 TC ID | 覆盖状态 | 备注 / 缺陷 |

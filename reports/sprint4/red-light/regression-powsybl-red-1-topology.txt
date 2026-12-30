@@ -1,0 +1,24 @@
+regression-powsybl bash run-sprint4.sh --topology  rc=1
+[INFO] TC-CLSIM-0001 topology source=/topology.json services=['core', 'edge', 'integration-executor', 'report', 'simulation-service-1', 'simulation-service-2', 'swagger-ui', 'transport-coap', 'transport-http', 'transport-lwm2m', 'transport-mqtt-1', 'transport-mqtt-2', 'transport-snmp', 'webconsole']
+[FAIL] TC-CLSIM-0001 拓扑契约检查失败，EXPECTED-MISSING 共 20 项：
+  - EXPECTED-MISSING TC-CLSIM-0001 #1: 缺少必需服务 `gateway`
+  - EXPECTED-MISSING TC-CLSIM-0001 #2: 缺少必需服务 `simulation-service`
+  - EXPECTED-MISSING TC-CLSIM-0001 #3: 缺少必需服务 `sim-redis`
+  - EXPECTED-MISSING TC-CLSIM-0001 #4: 存在固定实例名服务（应为单一可扩容服务名 `simulation-service`）: ['simulation-service-1', 'simulation-service-2']
+  - EXPECTED-MISSING TC-CLSIM-0001 #5: 服务 `core` 未通过 deploy.replicas 声明 ≥2 副本（实得 None）
+  - EXPECTED-MISSING TC-CLSIM-0001 #6: 服务 `webconsole` 未通过 deploy.replicas 声明 ≥2 副本（实得 None）
+  - EXPECTED-MISSING TC-CLSIM-0001 #7: 节点服务 `core` 挂载卷 ``（跨节点业务状态须仅来自 Redis/DB）
+  - EXPECTED-MISSING TC-CLSIM-0001 #8: 服务 `core` 镜像未固定 4.4.5（实得 sconnect/app:local）
+  - EXPECTED-MISSING TC-CLSIM-0001 #9: 服务 `edge` 镜像未固定 4.4.5（实得 sconnect/app:local）
+  - EXPECTED-MISSING TC-CLSIM-0001 #10: 服务 `integration-executor` 镜像未固定 4.4.5（实得 sconnect/app:local）
+  - EXPECTED-MISSING TC-CLSIM-0001 #11: 服务 `report` 镜像未固定 4.4.5（实得 sconnect/app:local）
+  - EXPECTED-MISSING TC-CLSIM-0001 #12: 服务 `simulation-service-1` 镜像未固定 4.4.5（实得 sconnect/simulation:4.4.4）
+  - EXPECTED-MISSING TC-CLSIM-0001 #13: 服务 `simulation-service-2` 镜像未固定 4.4.5（实得 sconnect/simulation:4.4.4）
+  - EXPECTED-MISSING TC-CLSIM-0001 #14: 服务 `transport-coap` 镜像未固定 4.4.5（实得 sconnect/app:local）
+  - EXPECTED-MISSING TC-CLSIM-0001 #15: 服务 `transport-http` 镜像未固定 4.4.5（实得 sconnect/app:local）
+  - EXPECTED-MISSING TC-CLSIM-0001 #16: 服务 `transport-lwm2m` 镜像未固定 4.4.5（实得 sconnect/app:local）
+  - EXPECTED-MISSING TC-CLSIM-0001 #17: 服务 `transport-mqtt-1` 镜像未固定 4.4.5（实得 sconnect/app:local）
+  - EXPECTED-MISSING TC-CLSIM-0001 #18: 服务 `transport-mqtt-2` 镜像未固定 4.4.5（实得 sconnect/app:local）
+  - EXPECTED-MISSING TC-CLSIM-0001 #19: 服务 `transport-snmp` 镜像未固定 4.4.5（实得 sconnect/app:local）
+  - EXPECTED-MISSING TC-CLSIM-0001 #20: 服务 `webconsole` 镜像未固定 4.4.5（实得 sconnect/webconsole:local）
+[SUMMARY] TC-CLSIM-0001 FAIL (20 violation(s)) topology=/topology.json

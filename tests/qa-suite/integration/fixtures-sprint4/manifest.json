@@ -1,0 +1,25 @@
+{
+  "fixtureSet": "sprint4-4.4.5",
+  "generatedBy": "tester-int deterministic fixtures (python3 stdlib)",
+  "note": "manifest.json 自身不列入 files；files 覆盖 3 个 Sprint 4 拓扑与跨节点探针夹具，sha256/sizeBytes 精确匹配。",
+  "files": [
+    {
+      "file": "cluster-topology-4.4.4.json",
+      "role": "4.4.4 单实例基线拓扑形状（无 gateway/sim-redis，无 deploy.replicas，simulation-service-1/-2 分服务）",
+      "sizeBytes": 2376,
+      "sha256": "54a157bb4e31e369ec469ef2ec68519c5f8224ad9941150bf6fc9e96e990b147"
+    },
+    {
+      "file": "cluster-topology-4.4.5.json",
+      "role": "4.4.5 目标拓扑形状（gateway 28200、core/webconsole/simulation-service replicas=2、sim-redis AOF）",
+      "sizeBytes": 2381,
+      "sha256": "e66aa0d1859375bebffb99fd838e796dd563ff0708a5dbf5bf97edc7f6d8a56e"
+    },
+    {
+      "file": "cross-core-probes.json",
+      "role": "跨 core 并发、幂等、伪造头与错误码期望模板（无凭据）",
+      "sizeBytes": 1603,
+      "sha256": "b77cad701176dfab02a23298e63cc840ef50519d854747cf2a088622fc345c13"
+    }
+  ]
+}

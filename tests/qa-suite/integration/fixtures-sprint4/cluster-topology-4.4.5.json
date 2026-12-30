@@ -1,0 +1,84 @@
+{
+  "name": "sconnect-4.4.5-cluster-target",
+  "services": {
+    "gateway": {
+      "image": "sconnect/gateway:4.4.5",
+      "container_name": "sconnect-gateway",
+      "ports": [{"mode": "ingress", "target": 28200, "published": "28200", "protocol": "tcp"}],
+      "environment": ["SC_GATEWAY_UPSTREAM_HEADER=X-SC-Upstream"],
+      "volumes": [],
+      "command": ["nginx", "-g", "daemon off;"],
+      "deploy": {"replicas": 1}
+    },
+    "core": {
+      "image": "sconnect/app:4.4.5",
+      "ports": [],
+      "environment": ["SPRING_PROFILES_ACTIVE=cluster", "SC_REDIS_HOST=sim-redis"],
+      "volumes": [],
+      "command": [],
+      "deploy": {"replicas": 2}
+    },
+    "webconsole": {
+      "image": "sconnect/webconsole:4.4.5",
+      "ports": [],
+      "environment": [],
+      "volumes": [],
+      "command": ["nginx", "-g", "daemon off;"],
+      "deploy": {"replicas": 2}
+    },
+    "simulation-service": {
+      "image": "sconnect/simulation:4.4.5",
+      "ports": [],
+      "environment": [
+        "SC_SIM_RATE_LIMIT_ENABLED=true",
+        "SC_SIM_MAX_CONCURRENT=2",
+        "SC_SIM_QUEUE_CAPACITY=10",
+        "KAFKA_GROUP_ID=simulation-service"
+      ],
+      "volumes": [],
+      "command": [],
+      "deploy": {"replicas": 2}
+    },
+    "sim-redis": {
+      "image": "redis:7.4.2",
+      "container_name": "sim-redis",
+      "ports": [],
+      "environment": [],
+      "volumes": ["simredisdata:/data"],
+      "command": ["redis-server", "--appendonly", "yes"],
+      "deploy": {"replicas": 1}
+    },
+    "postgres": {
+      "image": "postgres:16.4",
+      "ports": [],
+      "environment": ["POSTGRES_DB=sconnect"],
+      "volumes": ["pgdata:/var/lib/postgresql/data"],
+      "command": ["postgres"],
+      "deploy": {"replicas": 1}
+    },
+    "kafka": {
+      "image": "bitnami/kafka:3.7.0",
+      "ports": [],
+      "environment": ["KAFKA_NUM_PARTITIONS=3"],
+      "volumes": ["kafkadata:/bitnami/kafka"],
+      "command": [],
+      "deploy": {"replicas": 1}
+    },
+    "connectivity-service": {
+      "image": "sconnect/connectivity:4.4.1",
+      "ports": [],
+      "environment": [],
+      "volumes": [],
+      "command": [],
+      "deploy": {"replicas": 1}
+    },
+    "edgeruntime": {
+      "image": "sconnect/edgeruntime:4.4.1",
+      "ports": [],
+      "environment": [],
+      "volumes": [],
+      "command": [],
+      "deploy": {"replicas": 1}
+    }
+  }
+}
