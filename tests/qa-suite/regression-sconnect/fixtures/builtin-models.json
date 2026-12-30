@@ -1,0 +1,5 @@
+[
+  {"caseCode": "IEEE_14", "busCount": 14, "format": "XIIDM"},
+  {"caseCode": "IEEE_30", "busCount": 30, "format": "XIIDM"},
+  {"caseCode": "IEEE_118", "busCount": 118, "format": "XIIDM"}
+]

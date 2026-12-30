@@ -1,0 +1,6 @@
+{
+  "status": 401,
+  "message": "authentication required",
+  "simulationErrorCode": "SIM-401-001",
+  "traceId": "fixture-trace-401"
+}

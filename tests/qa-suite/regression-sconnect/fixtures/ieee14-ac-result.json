@@ -1,0 +1,11 @@
+{
+  "loadFlow": {
+    "mode": "AC",
+    "converged": true,
+    "summary": {
+      "totalLossMw": 13.393272,
+      "busCount": 14,
+      "branchCount": 20
+    }
+  }
+}

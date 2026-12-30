@@ -1,0 +1,6 @@
+{
+  "status": 403,
+  "message": "forbidden",
+  "simulationErrorCode": "SIM-403-001",
+  "traceId": "fixture-trace-403"
+}

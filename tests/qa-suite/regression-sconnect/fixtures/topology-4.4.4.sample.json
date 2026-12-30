@@ -1,0 +1,33 @@
+{
+  "name": "sconnect-4.4.4-single-fixture",
+  "services": {
+    "core": {
+      "image": "sconnect/app:4.4.4",
+      "container_name": "sconnect-core-1",
+      "ports": ["28280:28280"],
+      "environment": {},
+      "volumes": []
+    },
+    "webconsole": {
+      "image": "sconnect/webconsole:4.4.4",
+      "container_name": "sconnect-webconsole-1",
+      "ports": ["28200:80"],
+      "environment": {},
+      "volumes": []
+    },
+    "simulation-service-1": {
+      "image": "sconnect/simulation:4.4.4",
+      "container_name": "simulation-service-1",
+      "ports": ["28193:28193"],
+      "environment": {},
+      "volumes": []
+    },
+    "simulation-service-2": {
+      "image": "sconnect/simulation:4.4.4",
+      "container_name": "simulation-service-2",
+      "ports": [],
+      "environment": {},
+      "volumes": []
+    }
+  }
+}

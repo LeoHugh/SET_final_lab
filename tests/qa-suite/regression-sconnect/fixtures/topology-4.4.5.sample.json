@@ -1,0 +1,56 @@
+{
+  "name": "sconnect-4.4.5-cluster-fixture",
+  "services": {
+    "gateway": {
+      "image": "sconnect/gateway:4.4.5",
+      "container_name": "sconnect-gateway",
+      "deploy": {"replicas": 1},
+      "ports": ["28200:80"],
+      "environment": {
+        "SC_GATEWAY_LISTEN_PORT": "28200",
+        "SC_GATEWAY_UPSTREAM_WEBCONSOLE": "webconsole:80",
+        "SC_GATEWAY_UPSTREAM_CORE": "core:28280"
+      },
+      "volumes": [],
+      "command": ["nginx", "-g", "daemon off;"]
+    },
+    "core": {
+      "image": "sconnect/app:4.4.5",
+      "deploy": {"replicas": 2},
+      "ports": [],
+      "environment": {
+        "SPRING_PROFILES_ACTIVE": "cluster",
+        "SC_SIM_MAX_CONCURRENT": "2"
+      },
+      "volumes": []
+    },
+    "webconsole": {
+      "image": "sconnect/webconsole:4.4.5",
+      "deploy": {"replicas": 2},
+      "ports": [],
+      "environment": {"SC_WEB_BASE_PATH": "/"},
+      "volumes": []
+    },
+    "simulation-service": {
+      "image": "sconnect/simulation:4.4.5",
+      "deploy": {"replicas": 2},
+      "ports": [],
+      "environment": {
+        "SC_SIM_RATE_LIMIT_ENABLED": "true",
+        "SC_SIM_ALERT_STUB": "false",
+        "SC_SIM_MAX_CONCURRENT": "2",
+        "SC_SIM_QUEUE_CAPACITY": "10",
+        "SC_SIM_TASK_TIMEOUT_SECONDS": "60"
+      },
+      "volumes": []
+    },
+    "sim-redis": {
+      "image": "redis:7.4.5",
+      "deploy": {"replicas": 1},
+      "ports": [],
+      "environment": {},
+      "volumes": ["sim-redis-data:/data"],
+      "command": ["redis-server", "--appendonly", "yes"]
+    }
+  }
+}

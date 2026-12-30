@@ -98,6 +98,64 @@
         "first_seen": 1798641067.2733781,
         "last_seen": 1798641119.716931
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-30T14:39:04Z",
+      "role": "tester-reg-a",
+      "label": "stage2-tester-reg-a",
+      "branch": "feature/sprint4-tdd-red",
+      "changed_files": [
+        "tests/qa-suite/ec1/fixtures/manifest.json",
+        "tests/qa-suite/regression-sconnect/fixtures/builtin-models.json",
+        "tests/qa-suite/regression-sconnect/fixtures/error-401-sim.json",
+        "tests/qa-suite/regression-sconnect/fixtures/error-403-sim.json",
+        "tests/qa-suite/regression-sconnect/fixtures/ieee14-ac-result.json",
+        "tests/qa-suite/regression-sconnect/fixtures/login-response.sample.json",
+        "tests/qa-suite/regression-sconnect/fixtures/manifest.json",
+        "tests/qa-suite/regression-sconnect/fixtures/telemetry-response.sample.json",
+        "tests/qa-suite/regression-sconnect/fixtures/topology-4.4.4.sample.json",
+        "tests/qa-suite/regression-sconnect/fixtures/topology-4.4.5.sample.json",
+        "tests/qa-suite/regression-sconnect/run-sprint4.sh",
+        "tests/qa-suite/regression-sconnect/run_sprint4.py",
+        "tests/qa-suite/regression-sconnect/test-cases-sprint4.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-f433fbadf2922964d411bf576229b6b9e77079d0849e1ea446985c476a891ded",
+        "model": "deepseek-flash",
+        "api_call_count": 10,
+        "input_tokens": 121401,
+        "output_tokens": 51930,
+        "cache_read_tokens": 850176,
+        "reasoning_tokens": 24189,
+        "estimated_cost_usd": 0.05191867799999999,
+        "cost_status": "estimated",
+        "first_seen": 1798641286.1645162,
+        "last_seen": 1798641463.2720997
+      }
     }
   ]
 }
