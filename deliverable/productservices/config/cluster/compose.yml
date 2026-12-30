@@ -1,21 +1,31 @@
 services:
   gateway:
-    image: nginx:1.27-alpine
+    build:
+      context: .
+      dockerfile: gateway.Dockerfile
+    image: sconnect/gateway:4.4.5
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          memory: 256M
     ports:
       - "127.0.0.1:28200:80"
-    volumes:
-      - ./nginx.conf:/etc/nginx/nginx.conf:ro
     depends_on:
       - core
       - webconsole
     networks:
       - sconnect_net
     restart: unless-stopped
+    stop_grace_period: 10s
 
   webconsole:
     image: sconnect/webconsole:4.4.5
     deploy:
       replicas: 2
+      resources:
+        limits:
+          memory: 256M
     environment:
       CORE_HTTP_HOST: core
       CORE_HTTP_PORT: "28280"
@@ -24,11 +34,15 @@ services:
     networks:
       - sconnect_net
     restart: unless-stopped
+    stop_grace_period: 20s
 
   core:
     image: sconnect/app:4.4.5
     deploy:
       replicas: 2
+      resources:
+        limits:
+          memory: 1024M
     env_file:
       - path: ../../../../script/deploy/.generated/env/core.env
         required: false
@@ -46,9 +60,10 @@ services:
       SC_SIM_DISCOVERY_PORT: "28193"
       SC_SIM_INTERNAL_URLS: ""
       SC_SIM_INTERNAL_URL: ""
-      JAVA_TOOL_OPTIONS: "-Djava.security.properties=/app/config/java.security"
-    volumes:
-      - ./java.security:/app/config/java.security:ro
+      JAVA_TOOL_OPTIONS: "-XX:ActiveProcessorCount=2 -XX:MaxRAMPercentage=65 -Djava.security.properties=/app/config/java.security"
+    configs:
+      - source: java-security
+        target: /app/config/java.security
     entrypoint:
       - /bin/sh
       - -ec
@@ -59,7 +74,10 @@ services:
     expose:
       - "28280"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:28280/actuator/health >/dev/null 2>&1 || curl -fsS http://127.0.0.1:28280/actuator/health >/dev/null 2>&1"]
+      test:
+        - CMD-SHELL
+        - |-
+          bash -ec 'exec 3<>/dev/tcp/127.0.0.1/28280; printf "GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; IFS= read -r line <&3; case "$$line" in *" 200 "*) exit 0;; *) exit 1;; esac'
       interval: 10s
       timeout: 3s
       retries: 5
@@ -68,11 +86,15 @@ services:
       - sconnect_net
       - sim-redis
     restart: unless-stopped
+    stop_grace_period: 30s
 
   simulation-service:
     image: sconnect/simulation:4.4.5
     deploy:
       replicas: ${SIM_REPLICAS:-2}
+      resources:
+        limits:
+          memory: 1024M
     env_file:
       - path: ../../../../script/deploy/.generated/env/simulation-service.env
         required: false
@@ -82,13 +104,17 @@ services:
       SC_SIM_REDIS_PORT: "6379"
       SC_SIM_KAFKA_ENABLED: "true"
       SC_SIM_SERVICE_VERSION: "4.4.5"
-      JAVA_TOOL_OPTIONS: "-Djava.awt.headless=true -Djava.security.properties=/app/config/java.security"
-    volumes:
-      - ./java.security:/app/config/java.security:ro
+      JAVA_TOOL_OPTIONS: "-XX:ActiveProcessorCount=2 -XX:MaxRAMPercentage=65 -Djava.awt.headless=true -Djava.security.properties=/app/config/java.security"
+    configs:
+      - source: java-security
+        target: /app/config/java.security
     expose:
       - "28193"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:28193/actuator/health >/dev/null 2>&1 || curl -fsS http://127.0.0.1:28193/actuator/health >/dev/null 2>&1"]
+      test:
+        - CMD-SHELL
+        - |-
+          bash -ec 'exec 3<>/dev/tcp/127.0.0.1/28193; printf "GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; IFS= read -r line <&3; case "$$line" in *" 200 "*) exit 0;; *) exit 1;; esac'
       interval: 10s
       timeout: 3s
       retries: 5
@@ -97,9 +123,15 @@ services:
       - sconnect_net
       - sim-redis
     restart: unless-stopped
+    stop_grace_period: 30s
 
   sim-redis:
     image: redis:7-alpine
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          memory: 512M
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - sim-redis-data:/data
@@ -112,6 +144,11 @@ services:
     networks:
       - sim-redis
     restart: unless-stopped
+    stop_grace_period: 20s
+
+configs:
+  java-security:
+    file: ./java.security
 
 networks:
   sconnect_net:
@@ -119,7 +156,6 @@ networks:
   sim-redis:
     driver: bridge
     internal: true
-    name: sconnect_sim_redis
 
 volumes:
   sim-redis-data:
