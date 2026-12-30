@@ -2125,7 +2125,7 @@ class SimulationOrchestrationServiceTest {
         SimulationTaskResponse response = clusterService(admissionService).submitTask(
                 TENANT_ID, USER_ID, validBody(), "trace-replay", "idem-replay");
 
-        assertThat(response.taskId()).isEqualTo(TASK_ID.toString());
+        assertThat(response.id()).isEqualTo(TASK_ID.toString());
         assertThat(response.status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
         assertThat(response.traceId()).isEqualTo("trace-orig");
         assertThat(response.createdBy()).isEqualTo(USER_ID.toString());
