@@ -3,7 +3,7 @@
 > 版本：`v1.0`（Stage 2 测试先行，2026-12-23 冻结落盘，先于 `dev` 实现）
 > 依据：`AGENTS.md`、`docs/02-requirements/sprint1-backlog.md`（§0、§2、§3.2、§4.1、§4.4、§4.6、§5）、`templates/交付与度量模板集.md`（第 1、2 节）
 > 资产目录：`tests/qa-suite/regression-powsybl/`（只读冻结基准位于 `ieee/`，10 个文件，禁止修改）
-> 状态声明：本文件只冻结用例与追溯；**未对运行中 4.4.2 服务执行的断言一律标“待红灯/待执行”**，门禁结论以 `run.sh` 的真实命令、退出码与 `${TMPDIR:-/tmp}/regb-logs/` 日志为准。
+> **静态测试用例库声明（1:N 复用规范）**：本文件为可跨 Sprint 与多轮回归复用的静态测试用例库，**不承载任何瞬时执行状态或测试结果**；各版本、各轮次的执行结果与缺陷追溯请统一查阅 `reports/sprint{1,2,3}/test-runs/`。
 > 容差口径：浮点断言使用 **绝对容差 `1e-4` 或相对容差 `1e-4`**（`|actual-expected| <= 1e-4` 或 `|actual-expected|/|expected| <= 1e-4`，满足其一即通过）；整数字段精确相等；禁止字符串化精确比对、禁止 round/floor 后比较。
 > 范围边界：**N-1 安全分析（`C-001..C-040` 故障集、`VariantManager` 复用行为）与 SLD/NAD SVG 导出零 XSS 回归属 Sprint 2（PBI-09/PBI-10，`SC_SIM_N1_ENABLED=false`、`SC_SIM_DIAGRAM_ENABLED=false`），非 Sprint 1 门禁**；Sprint 1 仅覆盖 `LOAD_FLOW` AC/DC 数值基线、`engine` 元数据、内置算例统计/哈希与 KLU/依赖隔离。
 
@@ -58,7 +58,6 @@
 | TC-REGB-045 | UC-04 MF；PBI-05；§4.4 C-6 | 回归 / 偏差可定位 | 同 TC-REGB-044（在线失败时取自 C-5 的 `MISMATCH` 输出） | 1) 读取 `MISMATCH` 行的 `path=` 字段；2) 核对路径可映射到具体母线/支路/汇总字段 | `path` 精确到字段（如 `buses[VL1_0].voltagePu`、`branches[L1-2-1].pFromMw`、`loadFlow.summary.totalLossMw`），并附 `actual`/`expected`/`diff`/`traceId`/`resultPath` 可直接粘贴 BUG 单作为证据 | P1 |
 
 **用例统计**：共 45 条（P0 = 34，P1 = 11，P2 = 0）；按组：C-1 = 7（TC-REGB-001..007）、C-2 = 3（008..010）、C-3 = 4（011..014）、C-4 = 4（015..018）、C-5 = 25（019..043）、C-6 = 2（044..045）。
-**红灯基线说明**：Stage 2 在 `4.4.1` 基线（无 `simulation-service`、`/api/simulation/**` 未交付）上，`run.sh --group C-1..C-6` 的在线断言应真实失败（`exit 1`），离线 `--group fixtures` 与 C-6 自检应真实 `exit 0`；当前尚未对运行中 `4.4.2` 服务执行任何断言，状态均为“待红灯/待执行”。
 
 ## 第 2 节 UC (MF/AF) × TC 覆盖追溯矩阵（本轨 Sprint 1）
 

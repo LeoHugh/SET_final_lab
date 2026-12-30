@@ -38,6 +38,42 @@ ROLE_FORBIDDEN_PREFIXES = {
 }
 
 SRC_TEST_RE = re.compile(r"^deliverable/[^/]+/src/(.*/)?src/test/")
+TC_ROW_RE = re.compile(r"^\|\s*(TC-[A-Z0-9]+-\d+)\s*\|")
+TC_ROW_STATUS_POLLUTION_RE = re.compile(r"(待红灯|待执行|已通过|未通过|已执行)")
+TC_HEADER_STATUS_POLLUTION_RE = re.compile(
+    r"(执行状态统一为|状态一律为.{0,12}(待红灯|待执行)|全部为.{0,8}(待红灯|待执行)|一律标.{0,8}(待红灯|待执行)|尚未.{0,10}运行中.{0,12}执行)"
+)
+
+
+def check_test_case_library_purity() -> list[str]:
+    """Enforce 1:N separation: static test-case libraries MUST NOT carry transient execution statuses."""
+    violations: list[str] = []
+    qa_root = os.path.join(ROOT, "tests", "qa-suite")
+    if not os.path.isdir(qa_root):
+        return violations
+    for dirpath, _, filenames in os.walk(qa_root):
+        for fn in sorted(filenames):
+            if not (fn.startswith("test-cases-") and fn.endswith(".md")):
+                continue
+            full = os.path.join(dirpath, fn)
+            rel = os.path.relpath(full, ROOT).replace("\\", "/")
+            try:
+                with open(full, encoding="utf-8", errors="replace") as fh:
+                    lines = fh.read().splitlines()
+            except OSError:
+                continue
+            for idx, line in enumerate(lines, 1):
+                if TC_ROW_RE.match(line):
+                    cols = [c.strip() for c in line.strip().strip("|").split("|")]
+                    if len(cols) >= 3 and TC_ROW_STATUS_POLLUTION_RE.search(cols[2]):
+                        violations.append(
+                            f"1:N violation in {rel}:{idx} ({cols[0]}): execution status found in static TC library col 3 -> {cols[2]!r}"
+                        )
+                elif TC_HEADER_STATUS_POLLUTION_RE.search(line):
+                    violations.append(
+                        f"1:N violation in {rel}:{idx}: transient execution-status declaration found in static TC library"
+                    )
+    return violations
 
 
 def find_bash() -> str:
@@ -209,6 +245,16 @@ def main() -> int:
         failures += len(violations)
     else:
         print(f"  [ok]   write boundary clean ({len(changed)} changed/untracked file(s) checked)")
+
+    purity_violations = check_test_case_library_purity()
+    if purity_violations:
+        for pv in purity_violations[:20]:
+            print(f"  [FAIL] {pv}")
+        if len(purity_violations) > 20:
+            print(f"  [FAIL] ... and {len(purity_violations) - 20} more 1:N violation(s)")
+        failures += len(purity_violations)
+    else:
+        print("  [ok]   1:N test-case library purity clean (0 execution statuses in static TC files)")
 
     ci_ok = True
     ci_results: list[dict] = []

@@ -63,6 +63,9 @@ docker run --rm --name hermes-dev `
   7. `scrum-master` 核对 EC1 / EC2 并出报告。
 - 上游产物未齐不得启动下游；第 2 步用例与红灯脚本必须先于第 3 步落盘；测试失败退回 `dev`；`scrum-master` 只按 `docs/03-process/流程与配置管理手册.md` 表 2 核对 EC1 / EC2，不代替测试执行。
 - 阶段门禁点：需求/架构基线 → EC1 准入 → Sprint 评审 / EC2 准出 → 发布封板；所有门禁以真实执行命令、退出码与归档日志为放行依据（不设人工签表环节）。
+- **测试资产 1:N 分离硬规则（用例库与执行结果彻底解耦）**：
+  - **静态测试用例库**（`tests/qa-suite/**/test-cases-*.md`）是跨 Sprint/多轮回归复用的长期资产，**严禁在用例表或文件头写入任何瞬时执行状态或测试结果**（如 `待红灯`、`待执行`、`已通过`、`PASS`/`FAIL` 状态标签）；由 `script/check/turn_guard.py` 在回合门禁自动拦截。
+  - **动态测试执行结果（Test Run）** 必须按「版本 + 执行轮次」独立落盘至 `reports/<sprint>/test-runs/run-<version>-<round>.md`（模板见 `templates/交付与度量模板集.md` 第 2.5 节），且**每条执行记录必须显式携带对应的 `TC ID`、来源用例文件、预期断言、本轮实测结果、判定（`PASS/FAIL/SKIP/BLOCKED/NOT_EXECUTED`）、证据日志路径与关联 `BUG ID`**，形成清晰的 `1 条用例 : N 轮执行结果` 追溯关系。
 
 ## 5. 诚实红线
 

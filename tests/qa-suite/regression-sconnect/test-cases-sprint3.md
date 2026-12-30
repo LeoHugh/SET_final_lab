@@ -3,7 +3,7 @@
 > 归属：`tester-reg-a`；落盘目录：`tests/qa-suite/regression-sconnect/` 与 `tests/qa-suite/ec1/`。
 > 输入依据：`docs/02-requirements/sprint3-backlog.md` §2、§3、§4、§5.1、§5.3；`templates/交付与度量模板集.md` 第 1/2 节；`docs/03-process/流程与配置管理手册.md` 表 2、表 5。
 > 版本基线：`sconnect-4.4.3` → `sconnect-4.4.4`（最终生产级交付，零 Stub / 零 Mock）；契约基线 `v1.0`（只读，未修改任何冻结契约与夹具）。
-> **执行状态声明**：本文件为 Sprint 3 Stage 2 测试先行资产，所有用例均**尚未对运行中的 4.4.4 服务执行**；真实命令、退出码、日志与基线哈希以 `tests/qa-suite/regression-sconnect/run-sprint3.sh` 的运行记录与 `${TMPDIR:-/tmp}/rega-s3-logs/` 为准。不得以本文件代替执行结论。
+> **静态测试用例库声明（1:N 复用规范）**：本文件为可跨 Sprint 与多轮回归复用的静态测试用例库，**不承载任何瞬时执行状态或测试结果**；各版本、各轮次的执行结果与缺陷追溯请统一查阅 `reports/sprint{1,2,3}/test-runs/`。
 > 编号承接：Sprint 2 末位为 `TC-REGA-057` 与 `TC-EC1-048`，本文件从 `TC-REGA-058` 与 `TC-EC1-049` 起连续编号（`TC-REGA-058 ~ TC-REGA-121` 共 64 条；`TC-EC1-049 ~ TC-EC1-064` 共 16 条；合计 80 条），与既有编号无重号。
 > 断言口径：状态码精确；枚举闭合；错误码使用冻结 `SIM-xxx-xxx` 串；浮点容差 `1e-4`（绝对或相对）；整数精确相等；禁止对 JSON 做字符串化精确比对；`429`/`503` 必须同时校验无侧效应（任务表新增行 = 0、无 Kafka 消息、无共享存储对象）。
 > 路径口径：运维聚合数据面默认引用 `/api/admin/simulation/ops`（`EC1_OPS_URL` / `REGA_S3_OPS_URL` 可覆盖；最终登记路径以 `reports/sprint3/` 中 `dev` 登记为准）；治理授予/撤销默认引用 `/api/admin/users/{userId}/roles/SIMULATION_ENGINEER`（`EC1_GOV_*` / `REGA_S3_GOV_*` 可覆盖）。

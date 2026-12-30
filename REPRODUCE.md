@@ -14,8 +14,8 @@
 | 标准化交付模板 | `templates/交付与度量模板集.md` | 7 列用例、UC×TC 追溯矩阵、全属性缺陷单、三级阶段报告、McCall 11 因子评分表 |
 | 6 个隔离角色定义 | `profiles/{ba,dev,tester-int,tester-reg-a,tester-reg-b,scrum-master}/` | 每个角色独立的 `SOUL.md` 与 `skills/` |
 | 容器隔离运行时 | `script/xagent.{ps1,sh}`、`script/agents/dev.Dockerfile` | 精确 Bind Mount + `HERMES_WRITE_SAFE_ROOT`：测试角色完全不挂载 `deliverable/`（物理黑盒），`dev` 挂载 `connectivity/` 为只读 |
-| 回合质检门禁 | `script/xcheck-turn.{ps1,sh}`、`script/check/turn_guard.py`、`script/check/*` | 每轮 Agent 完成后自动审计写边界、静态契约、脚本配对、命名规范与 Token 成本 |
-| **端到端总编排器** | `script/agents/orchestrator/{run_pipeline.py,hermes_runner.py,prompts.py}` | 接收 `--assignment-dir`（初始作业目录）与 `--repo`（初始 `4.4.1` 仓库），自动推进 4 个 Sprint 的全部 5 个 Stage，并在 Stage 4 自动循环联调与修复直至 EC1 三连全绿 |
+| 回合质检门禁 | `script/xcheck-turn.{ps1,sh}`、`script/check/turn_guard.py`、`script/check/*` | 每轮 Agent 完成后自动审计写边界、**静态用例库 1:N 纯净度（禁止混入执行状态）**、静态契约、脚本配对、命名规范与 Token 成本 |
+| **端到端总编排器** | `script/agents/orchestrator/{run_pipeline.py,hermes_runner.py,prompts.py,generate_test_run.py}` | 接收 `--assignment-dir`（初始作业目录）与 `--repo`（初始 `4.4.1` 仓库），自动推进 4 个 Sprint 的全部 5 个 Stage，并在 Stage 4 自动循环联调、输出 1:N 带 `TC ID` 的 Test Run 执行结果表直至 EC1 三连全绿 |
 | 脱敏模型配置模板 | `script/agents/.env.example` | 支持全角色统一模型，或为 `dev` 单独路由更强的编码模型 |
 | 一键打包导出脚本 | `script/agents/export-submission.py` | 一键导出不含任何 API Key / 数据库口令的干净提交包与 SHA-256 清单 |
 
