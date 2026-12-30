@@ -1,0 +1,30 @@
+{
+  "services": {
+    "core": {
+      "image": "sconnect/core:4.4.4",
+      "ports": ["28280:28280"],
+      "environment": {"SPRING_PROFILES_ACTIVE": "prod"},
+      "volumes": []
+    },
+    "webconsole": {
+      "image": "sconnect/webconsole:4.4.4",
+      "ports": ["28080:80"],
+      "environment": {},
+      "volumes": []
+    },
+    "simulation-service-1": {
+      "image": "sconnect/simulation:4.4.4",
+      "container_name": "sconnect-simulation-1",
+      "ports": ["28193:28193"],
+      "environment": {},
+      "volumes": ["sim-shared:/data/simulation"]
+    },
+    "simulation-service-2": {
+      "image": "sconnect/simulation:4.4.4",
+      "container_name": "sconnect-simulation-2",
+      "ports": ["28194:28193"],
+      "environment": {},
+      "volumes": ["sim-shared:/data/simulation"]
+    }
+  }
+}

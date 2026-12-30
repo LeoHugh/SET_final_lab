@@ -156,6 +156,57 @@
         "first_seen": 1798641286.1645162,
         "last_seen": 1798641463.2720997
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-30T14:43:54Z",
+      "role": "tester-reg-b",
+      "label": "stage2-tester-reg-b",
+      "branch": "feature/sprint4-tdd-red",
+      "changed_files": [
+        "tests/qa-suite/regression-powsybl/fixtures/manifest.json",
+        "tests/qa-suite/regression-powsybl/fixtures/topology-4.4.4.json",
+        "tests/qa-suite/regression-powsybl/fixtures/topology-4.4.5.json",
+        "tests/qa-suite/regression-powsybl/run-sprint4.sh",
+        "tests/qa-suite/regression-powsybl/sprint4/check_sprint4.py",
+        "tests/qa-suite/regression-powsybl/test-cases-sprint4.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-b56bb4c1fb90414ef1e1c34917c3d768e3f784e01ef63476afbd20ba1a5e40b5",
+        "model": "deepseek-flash",
+        "api_call_count": 13,
+        "input_tokens": 62512,
+        "output_tokens": 28206,
+        "cache_read_tokens": 583040,
+        "reasoning_tokens": 8974,
+        "estimated_cost_usd": 0.028049519999999998,
+        "cost_status": "estimated",
+        "first_seen": 1798641640.6611898,
+        "last_seen": 1798641763.246578
+      }
     }
   ]
 }
