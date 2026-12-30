@@ -1,0 +1,13 @@
+{
+  "schema": "sc-ec1-fixtures-v1",
+  "sprint": "4.4.5",
+  "description": "EC1 sample fixture manifest for Sprint 4 regression/EC1 gate",
+  "files": [
+    {
+      "path": "ec1-sample.xiidm",
+      "role": "upload-sample",
+      "sha256": "dd16702844c179cb15be1d4f3c480f007f9910e90080972cf75743df238d055b",
+      "size": 1276
+    }
+  ]
+}
