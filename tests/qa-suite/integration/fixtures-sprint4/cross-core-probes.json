@@ -1,0 +1,44 @@
+{
+  "fixtureSet": "sprint4-cross-core-probes",
+  "notes": "仅含公开契约测试载荷模板；SC_MODEL_ID 由运行时注入，不包含任何令牌或口令。",
+  "loadFlowParameters": {
+    "mode": "AC",
+    "tolerance": 1e-6,
+    "maxIterations": 30,
+    "loadScale": 1.0,
+    "generateDiagram": false
+  },
+  "loadFlowParametersInvalid": {
+    "mode": "AC",
+    "tolerance": 1e-6,
+    "maxIterations": 0,
+    "loadScale": 1.0,
+    "generateDiagram": false
+  },
+  "fakeHeaders": {
+    "X-SC-Upstream": "forged-node",
+    "X-Tenant-Id": "00000000-0000-4000-8000-000000000000",
+    "X-Roles": "SYS_ADMIN"
+  },
+  "forgedUpstreamSentinel": "forged-node",
+  "idempotencyKeyPrefix": "sprint4-int-idem",
+  "concurrency": {
+    "rateLimitProbeRequests": 100,
+    "idempotentSameKeyRequests": 5,
+    "noKeySamePayloadRequests": 10,
+    "crossCorePollRequests": 20,
+    "expectedCapacityPerReplica": 12,
+    "defaultSimulationReplicas": 2,
+    "threeReplicaCapacity": 36
+  },
+  "errorExpectations": {
+    "unauthorized": {"status": 401, "simulationErrorCode": "SIM-401-001"},
+    "forbiddenRole": {"status": 403, "simulationErrorCode": "SIM-403-001"},
+    "forbiddenTenant": {"status": 403, "simulationErrorCode": "SIM-403-002"},
+    "notFound": {"status": 404, "simulationErrorCode": "SIM-404-001"},
+    "validation": {"status": 400, "simulationErrorCode": "SIM-400-001"},
+    "idempotencyConflict": {"status": 409, "simulationErrorCode": "SIM-409-001"},
+    "rateLimited": {"status": 429, "simulationErrorCode": "SIM-429-001"},
+    "degraded": {"status": 503, "simulationErrorCode": "SIM-503-001"}
+  }
+}
