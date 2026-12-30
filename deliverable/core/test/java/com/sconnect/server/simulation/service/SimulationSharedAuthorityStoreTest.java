@@ -48,20 +48,36 @@ class SimulationSharedAuthorityStoreTest {
 
         private void loop() {
             while (!serverSocket.isClosed()) {
-                try (Socket socket = serverSocket.accept()) {
-                    InputStream in = new BufferedInputStream(socket.getInputStream());
-                    OutputStream out = socket.getOutputStream();
+                try {
+                    Socket socket = serverSocket.accept();
+                    Thread handler = new Thread(() -> serve(socket), "fake-sim-redis-conn");
+                    handler.setDaemon(true);
+                    handler.start();
+                } catch (IOException e) {
+                    if (serverSocket.isClosed()) {
+                        return;
+                    }
+                }
+            }
+        }
+
+        private void serve(Socket socket) {
+            try (Socket s = socket) {
+                InputStream in = new BufferedInputStream(s.getInputStream());
+                OutputStream out = s.getOutputStream();
+                while (true) {
                     String[] args = readCommand(in);
-                    if (args == null || args.length == 0) {
+                    if (args == null) {
+                        return;
+                    }
+                    if (args.length == 0) {
                         continue;
                     }
                     out.write(handle(args).getBytes(StandardCharsets.UTF_8));
                     out.flush();
-                } catch (IOException e) {
-                    if (!serverSocket.isClosed()) {
-                        // ignore malformed client
-                    }
                 }
+            } catch (IOException ignored) {
+                // connection closed
             }
         }
 
@@ -69,6 +85,9 @@ class SimulationSharedAuthorityStoreTest {
             String cmd = args[0].toUpperCase();
             switch (cmd) {
                 case "AUTH":
+                case "PING":
+                case "CLIENT":
+                case "SELECT":
                     return "+OK\r\n";
                 case "SET":
                     if (args.length >= 3) {

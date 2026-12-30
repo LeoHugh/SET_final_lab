@@ -7,6 +7,8 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -138,5 +140,83 @@ class SharedStorageServiceTest {
         assertThatThrownBy(() -> storage.writeDiagram(null, "SLD", new byte[]{1}))
                 .isInstanceOf(SimulationException.class)
                 .satisfies(e -> assertThat(((SimulationException) e).getCode()).isEqualTo("SIM-400-003"));
+    }
+
+    @Test
+    void clusterModeStoresBinaryObjectsInRedisAndDisablesSharedDirectory() throws Exception {
+        Path disabledDir = storageRoot.resolve("cluster-disabled");
+        try (FakeRedisServer redis = new FakeRedisServer();
+             SimulationRedisClient client = new SimulationRedisClient(Map.of(
+                     SimulationRedisClient.ENV_REDIS_HOST, "127.0.0.1",
+                     SimulationRedisClient.ENV_REDIS_PORT, Integer.toString(redis.port())))) {
+            SharedStorageService storage = new SharedStorageService(disabledDir, client, true);
+            assertThat(storage.isClusterMode()).isTrue();
+            assertThat(Files.exists(disabledDir)).isFalse();
+
+            byte[] model = "<?xml version=\"1.0\"?><network/>".getBytes(StandardCharsets.UTF_8);
+            String modelKey = "simulation/models/t1/m1/model.xiidm";
+            storage.write(modelKey, model);
+            assertThat(redis.raw(modelKey)).isEqualTo(model);
+            assertThat(storage.read(modelKey, SharedStorageService.sha256Hex(model))).isEqualTo(model);
+            assertThat(storage.readOptional(modelKey)).contains(model);
+            assertThat(storage.exists(modelKey)).isTrue();
+
+            assertThatThrownBy(() -> storage.read(modelKey, "0".repeat(64)))
+                    .isInstanceOf(SimulationException.class)
+                    .satisfies(e -> assertThat(((SimulationException) e).getCode()).isEqualTo("SIM-400-003"));
+
+            byte[] result = "{\"status\":\"COMPLETED\"}".getBytes(StandardCharsets.UTF_8);
+            String taskId = "2b9c9c33-0d4e-4f7f-9d8e-9c0a1b2c3d4e";
+            SharedStorageService.ResultWrite write = storage.writeResult(taskId, result);
+            assertThat(redis.raw(write.objectKey())).isEqualTo(result);
+
+            byte[] svg = "<svg><text>Bus 1</text></svg>".getBytes(StandardCharsets.UTF_8);
+            UUID uuid = UUID.fromString(taskId);
+            var diagram = storage.writeDiagram(uuid, "NAD", svg);
+            assertThat(redis.raw(diagram.objectKey())).isEqualTo(svg);
+            assertThat(storage.readOptional("simulation/results/" + taskId + "/diagram-nad.svg")).contains(svg);
+
+            assertThat(storage.delete(modelKey)).isTrue();
+            assertThat(storage.delete(modelKey)).isFalse();
+            assertThat(storage.readOptional(modelKey)).isEmpty();
+            assertThatThrownBy(() -> storage.read("simulation/results/" + taskId + "/missing", null))
+                    .isInstanceOf(SimulationException.class)
+                    .satisfies(e -> assertThat(((SimulationException) e).getCode()).isEqualTo("SIM-404-003"));
+
+            assertThatThrownBy(storage::root)
+                    .isInstanceOf(SimulationException.class)
+                    .satisfies(e -> assertThat(((SimulationException) e).getCode()).isEqualTo("SIM-500-001"));
+            assertThatThrownBy(() -> storage.resolve(modelKey))
+                    .isInstanceOf(SimulationException.class)
+                    .satisfies(e -> assertThat(((SimulationException) e).getCode()).isEqualTo("SIM-500-001"));
+        }
+    }
+
+    @Test
+    void clusterModeFailsClosedWithoutLocalFallbackWhenRedisIsUnreachable() {
+        Path disabledDir = storageRoot.resolve("cluster-fail-closed");
+        try (SimulationRedisClient client = new SimulationRedisClient(Map.of(
+                SimulationRedisClient.ENV_REDIS_HOST, "127.0.0.1",
+                SimulationRedisClient.ENV_REDIS_PORT, "1",
+                SimulationRedisClient.ENV_REDIS_TIMEOUT_MS, "100"))) {
+            SharedStorageService storage = new SharedStorageService(disabledDir, client, true);
+            byte[] content = "data".getBytes(StandardCharsets.UTF_8);
+            String key = "simulation/models/t1/m1/model.xiidm";
+
+            assertThatThrownBy(() -> storage.write(key, content))
+                    .isInstanceOf(SimulationException.class)
+                    .satisfies(e -> {
+                        SimulationException se = (SimulationException) e;
+                        assertThat(se.getCode()).isEqualTo("SIM-503-001");
+                        assertThat(se.httpStatus()).isEqualTo(503);
+                    });
+            assertThat(Files.exists(disabledDir)).isFalse();
+            assertThatThrownBy(() -> storage.readOptional(key))
+                    .isInstanceOf(SimulationException.class)
+                    .satisfies(e -> assertThat(((SimulationException) e).getCode()).isEqualTo("SIM-503-001"));
+            assertThatThrownBy(() -> storage.delete(key))
+                    .isInstanceOf(SimulationException.class)
+                    .satisfies(e -> assertThat(((SimulationException) e).getCode()).isEqualTo("SIM-503-001"));
+        }
     }
 }
