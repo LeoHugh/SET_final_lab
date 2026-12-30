@@ -447,6 +447,50 @@
         "first_seen": 1798642541.218393,
         "last_seen": 1798642566.1705678
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-30T15:23:42Z",
+      "role": "dev",
+      "label": "s4-gateway",
+      "branch": "feature/s4-gateway",
+      "changed_files": [],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-df0e3ab0af7e8c806a7700b93f883e3bc03c194d973b3a097d748065e4953ad1",
+        "model": "deepseek-flash",
+        "api_call_count": 10,
+        "input_tokens": 40949,
+        "output_tokens": 2779,
+        "cache_read_tokens": 291968,
+        "reasoning_tokens": 905,
+        "estimated_cost_usd": 0.008685654000000001,
+        "cost_status": "estimated",
+        "first_seen": 1798642728.3460817,
+        "last_seen": 1798643077.1032944
+      }
     }
   ]
 }
