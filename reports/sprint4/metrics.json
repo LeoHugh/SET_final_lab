@@ -491,6 +491,57 @@
         "first_seen": 1798642728.3460817,
         "last_seen": 1798643077.1032944
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-30T15:25:51Z",
+      "role": "dev",
+      "label": "s4-gateway",
+      "branch": "feature/s4-gateway",
+      "changed_files": [
+        "deliverable/productservices/src/Dockerfile",
+        "deliverable/productservices/src/pom.xml",
+        "deliverable/productservices/config/cluster/README.md",
+        "deliverable/productservices/config/cluster/compose.yml",
+        "deliverable/productservices/config/cluster/java.security",
+        "deliverable/productservices/config/cluster/nginx.conf"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-0e9bfdc3ebbefb828158d0898692c6254ea5ad1d197c8eac0034e9e71e15f97e",
+        "model": "deepseek-flash",
+        "api_call_count": 6,
+        "input_tokens": 9414,
+        "output_tokens": 11439,
+        "cache_read_tokens": 159744,
+        "reasoning_tokens": 5819,
+        "estimated_cost_usd": 0.008754732,
+        "cost_status": "estimated",
+        "first_seen": 1798644284.0469844,
+        "last_seen": 1798644326.32363
+      }
     }
   ]
 }
