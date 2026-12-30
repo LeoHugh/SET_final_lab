@@ -54,6 +54,7 @@ public class SimulationController {
     private static final String READ_ROLES =
             "hasAnyAuthority('SIMULATION_ENGINEER', 'TENANT_ADMIN', 'SYS_ADMIN')";
     private static final String WRITE_ROLE = "hasAuthority('SIMULATION_ENGINEER')";
+    private static final String IDEMPOTENCY_HEADER = "Idempotency-Key";
     private static final String TRACE_HEADER = "X-Trace-Id";
     private static final String SVG_CONTENT_TYPE = "image/svg+xml; charset=UTF-8";
 
@@ -151,7 +152,8 @@ public class SimulationController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public SimulationTaskResponse submitTask(@RequestBody(required = false) JsonNode body, HttpServletRequest request) {
         SecurityUser user = requireWriteUser();
-        return orchestrationService.submitTask(tenantId(user), userId(user), body, traceId(request));
+        String idempotencyKey = request == null ? null : request.getHeader(IDEMPOTENCY_HEADER);
+        return orchestrationService.submitTask(tenantId(user), userId(user), body, traceId(request), idempotencyKey);
     }
 
     @PreAuthorize(READ_ROLES)
