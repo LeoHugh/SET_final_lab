@@ -33,8 +33,8 @@ class SimulationReplicaDiscoveryTest {
                 });
 
         assertThat(discovery.isClusterEnabled()).isTrue();
-        assertThat(seenHost.get()).isEqualTo("simulation-service");
         List<String> urls = discovery.resolveUrls(new CoreSimulationProperties());
+        assertThat(seenHost.get()).isEqualTo("simulation-service");
         assertThat(urls).containsExactly(
                 "http://127.0.0.1:" + DEFAULT_PORT,
                 "http://172.18.0.5:" + DEFAULT_PORT);
