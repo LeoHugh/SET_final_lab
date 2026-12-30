@@ -352,6 +352,52 @@
         "first_seen": 1798641286.1645162,
         "last_seen": 1798641481.8240447
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-30T14:55:05Z",
+      "role": "tester-int",
+      "label": "s4-clarify-regression-assertion",
+      "branch": "feature/sprint4-tdd-red",
+      "changed_files": [
+        "tests/qa-suite/integration/test-cases-sprint2.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-863072c1012c76d91e7793b86d968af791cc24532a80464cb3d0cd7f9b0d8d53",
+        "model": "deepseek-flash",
+        "api_call_count": 11,
+        "input_tokens": 79673,
+        "output_tokens": 30477,
+        "cache_read_tokens": 589184,
+        "reasoning_tokens": 7756,
+        "estimated_cost_usd": 0.032004701999999996,
+        "cost_status": "estimated",
+        "first_seen": 1798641067.2733781,
+        "last_seen": 1798641169.7318325
+      }
     }
   ]
 }

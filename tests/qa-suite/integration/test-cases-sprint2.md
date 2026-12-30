@@ -295,7 +295,7 @@
 | TC ID | 关联 UC / AC | 测试类型与方法 | 前置条件 | 测试步骤 / 输入 | 预期结果（可观测断言） | 优先级 |
 | --- | --- | --- | --- | --- | --- | --- |
 | TC-SIMINT-373 | UC-01 AF3、UC-03 AF3；PBI-04 | 回归 / Sprint 1 未执行项复跑 | Sprint 1 挂账的轨道 A 30 项清单可读；`4.4.3` 环境与四角色账号可用；`run.sh` 与 `run-sprint2.sh` 可执行 | 1) 逐项复跑 Sprint 1 未执行 30 项对应命令；2) 记录每项命令、退出码与日志路径；3) 对确实不可执行项登记 `NOT_EXECUTED` 原因与复测命令 | 30 项全部有明确结果（执行结论或 `NOT_EXECUTED` 清单）；无静默省略；每项附可复查日志路径与复测命令 | P0 |
-| TC-SIMINT-374 | UC-02 MF、UC-06 MF；PBI-09 | 功能 / 未执行项显式落盘 | `run-sprint2.sh --group all` 可执行；`$LOG_DIR` 可写 | 1) 执行完整模式；2) 检查汇总失败清单与 `NOT_EXECUTED` 清单；3) 确认无"待手工准备"占位 | 任何未执行/环境缺失断言均以 `[FAIL]` + 待执行原因 + 复测命令落盘；不存在静默跳过；第二租户跨租户用例不得以"待手工准备"为由跳过 | P0 |
+| TC-SIMINT-374 | UC-02 MF、UC-06 MF；PBI-09 | 功能 / 未执行项显式落盘 | `run-sprint2.sh --group all` 可执行；`$LOG_DIR` 可写 | 1) 执行完整模式；2) 检查汇总失败清单与 `NOT_EXECUTED` 清单；3) 确认无"待手工准备"占位 | 任何未执行/环境缺失断言均以 `[FAIL]` + 尚未运行的原因 + 复测命令落盘；不存在静默跳过；第二租户跨租户用例不得以"待手工准备"为由跳过 | P0 |
 | TC-SIMINT-375 | UC-02 MF；PBI-07 | 功能 / 夹具与脚本自检 | `fixtures-sprint2/` 与 `run-sprint2.sh` 已落盘；`python3` 可用 | 1) 执行 `bash -n tests/qa-suite/integration/run-sprint2.sh`；2) 执行 `bash tests/qa-suite/integration/run-sprint2.sh --fixtures-only`；3) 检查仓库内无临时日志残留 | `bash -n` 退出码 `0`；`--fixtures-only` 退出码 `0` 且校验全部夹具（含 manifest 哈希、`synthetic-200.xiidm` ≥200 LOAD 与 ≥200 LINE、恶意 SVG 四类、XXE 三类、空/畸形文件、adjustments 正负样例）与用例表 7 列结构；仓库内无运行日志/临时文件 | P0 |
 
 ### BVA S2-A（6N+1 数值域，N=6）
