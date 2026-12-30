@@ -1,0 +1,10 @@
+integration bash run-sprint4.sh --topology  rc=1
+预期缺失（4.4.4 基线拓扑契约缺口）:
+  - missing service 'gateway' : 唯一业务入口 :28200 缺失 -> 预期缺失 TC-CLINT-0001, TC-CLINT-0002, TC-CLINT-0004
+  - missing service 'sim-redis' : Redis AOF 共享状态缺失 -> 预期缺失 TC-CLINT-0003, TC-CLINT-0006, TC-CLINT-0007
+  - missing service 'simulation-service' -> 预期缺失 TC-CLINT-0001..0004
+  - legacy split services simulation-service-1, simulation-service-2 : 未使用单服务名 simulation-service + deploy.replicas -> 预期缺失 TC-CLINT-0003
+[FAIL] TC-CLINT-0001 gateway 唯一业务入口 :28200 -- missing services=['gateway', 'simulation-service', 'sim-redis']
+[FAIL] TC-CLINT-0002 core/webconsole deploy.replicas -- gateway/core replicas 契约不完整
+[FAIL] TC-CLINT-0003 simulation-service 单服务 replicas 与 sim-redis AOF -- missing=['gateway', 'simulation-service', 'sim-redis'] legacy=['simulation-service-1', 'simulation-service-2']
+RESULT: FAIL (exit 1) -- topology contract gap, expected for 4.4.4 baseline
