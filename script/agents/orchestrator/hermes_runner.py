@@ -350,22 +350,22 @@ def _ensure_hot_container(
     if r_up.returncode != 0:
         raise RuntimeError(f"Failed to start hot container {target}: {r_up.stderr}")
 
-    print(f"[hot-container] Booted fresh {target} ({image}), waiting for gateway ready...", flush=True)
-    for _ in range(45):
+    print(f"[hot-container] Booted fresh {target} ({image}), waiting for CLI readiness...", flush=True)
+    for _ in range(30):
         chk = subprocess.run(
             [
                 "docker", "exec", target, "sh", "-c",
-                "test -S /opt/data/gateway.sock && "
-                "(ss -tln 2>/dev/null | grep -q ':8642' || netstat -tln 2>/dev/null | grep -q ':8642' || "
-                "curl -s -o /dev/null --max-time 1 http://127.0.0.1:8642/)",
+                # hermes -z is a local CLI. The optional chat gateway may be disabled.
+                "test -x /opt/hermes/.venv/bin/hermes && "
+                "test -e /run/s6-rc/servicedirs/main-hermes/supervise/status && "
+                "pgrep -x sleep >/dev/null",
             ],
             capture_output=True,
         )
         if chk.returncode == 0:
-            time.sleep(6)
-            break
-        time.sleep(3)
-    return True
+            return True
+        time.sleep(1)
+    raise RuntimeError(f"{target} did not initialize the Hermes CLI")
 
 
 def run_hermes(
