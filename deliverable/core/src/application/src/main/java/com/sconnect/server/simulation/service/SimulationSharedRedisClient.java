@@ -214,6 +214,40 @@ public class SimulationSharedRedisClient implements AutoCloseable {
         return execute(jedis -> jedis.eval(script, safeKeys, safeArgs));
     }
 
+    /**
+     * s4-events: publishes one cross-node broadcast message on a Redis pub/sub channel. Errors
+     * propagate to the caller (best-effort callers swallow them).
+     */
+    public long publish(String channel, String message) {
+        if (!isEnabled() || channel == null || message == null) {
+            return 0L;
+        }
+        Long subscribers = execute(jedis -> jedis.publish(channel, message));
+        return subscribers == null ? 0L : subscribers;
+    }
+
+    /**
+     * s4-events: opens one dedicated blocking subscriber connection on the same shared Redis
+     * host/port/password. Socket timeout is infinite because SUBSCRIBE blocks; the caller owns and
+     * closes the returned {@link Jedis} connection.
+     */
+    public Jedis newSubscriberConnection() {
+        if (!isEnabled()) {
+            throw new IllegalStateException("sim-redis is not configured");
+        }
+        DefaultJedisClientConfig.Builder builder = DefaultJedisClientConfig.builder()
+                .connectionTimeoutMillis(timeoutMs)
+                .socketTimeoutMillis(0)
+                .blockingSocketTimeoutMillis(0)
+                .clientSetInfoConfig(ClientSetInfoConfig.DISABLED);
+        if (!password.isEmpty()) {
+            builder.password(password);
+        }
+        Jedis jedis = new Jedis(new HostAndPort(host, port), builder.build());
+        jedis.connect();
+        return jedis;
+    }
+
     private <T> T execute(Function<Jedis, T> operation) {
         try (Jedis jedis = pool().getResource()) {
             return operation.apply(jedis);

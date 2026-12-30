@@ -9,6 +9,8 @@ import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationTa
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationTaskStatusEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
@@ -16,6 +18,12 @@ import java.util.UUID;
 /**
  * Pushes 8-field {@code SIMULATION_TASK_STATUS} events to every WebSocket session of a tenant.
  * Transport failures are swallowed so task state handling is never rolled back by a push error.
+ *
+ * <p>Sprint 4 (4.4.5) s4-events: in cluster mode ({@code SC_SIM_CLUSTER_ENABLED}) the event is
+ * published exactly once to the shared Redis pub/sub bus ({@link SimulationWsEventBus}); the
+ * originating core delivers it locally and every other core delivers it only to its own local
+ * connections (origin node id is filtered on receipt, so a status transition is never published
+ * or delivered twice). Single-node mode (no bus) behaves exactly as before.</p>
  */
 @Service
 public class SimulationWsNotifier {
@@ -25,9 +33,21 @@ public class SimulationWsNotifier {
     private static final Logger log = LoggerFactory.getLogger(SimulationWsNotifier.class);
 
     private final ScWebSocketHandler webSocketHandler;
+    private final SimulationWsEventBus eventBus;
+
+    @Autowired
+    public SimulationWsNotifier(ScWebSocketHandler webSocketHandler,
+                               ObjectProvider<SimulationWsEventBus> eventBusProvider) {
+        this(webSocketHandler, eventBusProvider == null ? null : eventBusProvider.getIfAvailable());
+    }
 
     public SimulationWsNotifier(ScWebSocketHandler webSocketHandler) {
+        this(webSocketHandler, (SimulationWsEventBus) null);
+    }
+
+    public SimulationWsNotifier(ScWebSocketHandler webSocketHandler, SimulationWsEventBus eventBus) {
         this.webSocketHandler = webSocketHandler;
+        this.eventBus = eventBus;
     }
 
     public void notifyStatus(String tenantId, String taskId, SimulationTaskStatus status, int progressPercent,
@@ -48,5 +68,8 @@ public class SimulationWsNotifier {
         TenantId tenant = TenantId.fromUUID(UUID.fromString(tenantId));
         String json = JacksonUtil.writeValueAsString(event);
         webSocketHandler.sendToTenant(tenant, json);
+        if (eventBus != null) {
+            eventBus.publish(tenantId, json);
+        }
     }
 }

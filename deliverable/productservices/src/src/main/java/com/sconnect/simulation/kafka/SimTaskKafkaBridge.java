@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sconnect.simulation.config.SimulationProperties;
 import com.sconnect.simulation.model.SimulationContracts.SimTaskRequestMessage;
 import com.sconnect.simulation.model.SimulationContracts.SimTaskResponseMessage;
+import com.sconnect.simulation.model.SimulationException;
+import com.sconnect.simulation.service.RetryableTaskException;
 import com.sconnect.simulation.service.SimTaskOrchestrator;
 import com.sconnect.simulation.service.TaskResponsePublisher;
 import org.apache.kafka.clients.producer.ProducerRecord;
@@ -77,8 +79,24 @@ public class SimTaskKafkaBridge implements TaskResponsePublisher {
         } catch (JsonProcessingException e) {
             log.error("Malformed sim.task.req payload: {}", e.getOriginalMessage());
             acknowledgment.acknowledge();
+        } catch (RetryableTaskException e) {
+            // Another replica owns the task or shared state is briefly unavailable: never ack early,
+            // leave the record unacknowledged so Kafka redelivers and the taskId claim keeps it idempotent.
+            log.warn("sim.task.req delivery deferred for redelivery: {}", e.getMessage());
+            throw e;
+        } catch (SimulationException e) {
+            if (e.isRetryable()) {
+                log.warn("Retryable simulation failure, leaving message unacknowledged: {}", e.getMessage());
+                throw e;
+            }
+            // Deterministic contract violation: retrying can never succeed, acknowledge to avoid a poison pill.
+            log.error("Non-retryable simulation failure ({}), acknowledging: {}", e.getCode(), e.getMessage());
+            acknowledgment.acknowledge();
         } catch (RuntimeException e) {
-            log.error("Simulation task handling failed: {}", e.getMessage());
+            // Transient failure (publish / shared Redis / unexpected): do NOT acknowledge. Redelivery is
+            // idempotent by taskId (terminal replay or in-flight claim), so no work is lost or duplicated.
+            log.error("Simulation task handling failed, leaving message unacknowledged: {}", e.getMessage());
+            throw e;
         }
     }
 
