@@ -738,6 +738,64 @@
         "first_seen": 1798645576.3561742,
         "last_seen": 1798645747.5661066
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-30T16:04:36Z",
+      "role": "dev",
+      "label": "s4-events",
+      "branch": "feature/s4-events",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationSharedRedisClient.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationWsNotifier.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/kafka/SimTaskKafkaBridge.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/SimTaskOrchestrator.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/kafka/SimTaskKafkaBridgeTest.java",
+        "reports/sprint4/metrics.json",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationWsEventBus.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/service/SimulationWsEventBusTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/service/SimulationWsNotifierTest.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/RetryableTaskException.java",
+        "deliverable/productservices/src/src/main/java/com/sconnect/simulation/service/SimTaskStateStore.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskOrchestratorClusterStateTest.java",
+        "deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskStateStoreTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-fbacb58f58c97ec3ce4665a7aff069ce29fa4b86cffc7404714ef9921b9bf248",
+        "model": "deepseek-flash",
+        "api_call_count": 16,
+        "input_tokens": 44018,
+        "output_tokens": 47061,
+        "cache_read_tokens": 1053568,
+        "reasoning_tokens": 24725,
+        "estimated_cost_usd": 0.038000004,
+        "cost_status": "estimated",
+        "first_seen": 1798646309.8850195,
+        "last_seen": 1798646507.2178454
+      }
     }
   ]
 }

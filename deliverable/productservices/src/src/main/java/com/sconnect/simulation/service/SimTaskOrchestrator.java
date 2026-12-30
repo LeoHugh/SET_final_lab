@@ -71,8 +71,8 @@ public class SimTaskOrchestrator {
     private final ThreadPoolExecutor workers;
     private final AtomicInteger workerSeq = new AtomicInteger(1);
 
-    private final ConcurrentHashMap<String, SimulationTaskStatusView> views = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, SimTaskResponseMessage> terminalMessages = new ConcurrentHashMap<>();
+    private final SimTaskStateStore stateStore;
+    private final String nodeId = UUID.randomUUID().toString();
     private final ConcurrentHashMap<String, Object> taskLocks = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, RunningTaskHandle> runningTasks = new ConcurrentHashMap<>();
     private final Set<UUID> cancelledTaskIds = ConcurrentHashMap.newKeySet();
@@ -145,6 +145,22 @@ public class SimTaskOrchestrator {
                                PowSyBlSecurityAnalysisSolver securityAnalysisSolver,
                                PowSyBlDiagramGenerator diagramGenerator,
                                MeterRegistry meterRegistry) {
+        this(storage, solver, publisher, objectMapper, properties, modelLoader,
+                securityAnalysisSolver, diagramGenerator, meterRegistry, null);
+    }
+
+    public SimTaskOrchestrator(SharedStorageService storage,
+                               PowSyBlLoadFlowSolver solver,
+                               TaskResponsePublisher publisher,
+                               ObjectMapper objectMapper,
+                               SimulationProperties properties,
+                               NetworkModelLoader modelLoader,
+                               PowSyBlSecurityAnalysisSolver securityAnalysisSolver,
+                               PowSyBlDiagramGenerator diagramGenerator,
+                               MeterRegistry meterRegistry,
+                               SimTaskStateStore stateStore) {
+        this.stateStore = stateStore != null ? stateStore
+                : SimTaskStateStore.fromEnvironment(objectMapper, properties);
         this.storage = storage;
         this.solver = solver;
         this.securityAnalysisSolver = securityAnalysisSolver == null
@@ -192,6 +208,7 @@ public class SimTaskOrchestrator {
     @PreDestroy
     public void shutdown() {
         workers.shutdownNow();
+        stateStore.close();
     }
 
     /**
@@ -204,16 +221,63 @@ public class SimTaskOrchestrator {
         UUID taskKey = taskKey(taskId);
         Object lock = taskLocks.computeIfAbsent(taskId, key -> new Object());
         synchronized (lock) {
-            SimTaskResponseMessage cached = terminalMessages.get(taskId);
+            SimTaskResponseMessage cached = stateStore.getTerminal(taskId);
             if (cached != null) {
                 publisher.publish(cached);
                 return cached;
             }
-            if (cancelledTaskIds.remove(taskKey)) {
+            boolean cancelConsumed = stateStore.consumeCancelled(taskId);
+            boolean localCancel = cancelledTaskIds.remove(taskKey);
+            if (cancelConsumed || localCancel) {
                 return publishCancelledBeforeStart(request);
             }
-            return execute(request, taskKey);
+            String claimToken = nodeId + ":" + UUID.randomUUID();
+            if (!stateStore.tryClaim(taskId, claimToken, claimTtlSeconds())) {
+                SimTaskResponseMessage other = awaitConcurrentTerminal(taskId);
+                if (other != null) {
+                    publisher.publish(other);
+                    return other;
+                }
+                throw new RetryableTaskException(
+                        "Simulation task " + taskId + " is already executing on another instance");
+            }
+            try {
+                SimTaskResponseMessage afterClaim = stateStore.getTerminal(taskId);
+                if (afterClaim != null) {
+                    publisher.publish(afterClaim);
+                    return afterClaim;
+                }
+                return execute(request, taskKey);
+            } finally {
+                stateStore.releaseClaim(taskId, claimToken);
+            }
         }
+    }
+
+    private int claimTtlSeconds() {
+        int base = properties == null ? 60 : properties.getTaskTimeoutSeconds();
+        return Math.max(SimTaskStateStore.MIN_CLAIM_TTL_SECONDS, base + 60);
+    }
+
+    /**
+     * A duplicate delivery racing another replica's in-flight execution waits briefly for the
+     * authoritative terminal message; otherwise the caller gets a retryable failure (no ack).
+     */
+    private SimTaskResponseMessage awaitConcurrentTerminal(String taskId) {
+        long deadline = System.nanoTime() + Duration.ofSeconds(2).toNanos();
+        while (System.nanoTime() < deadline) {
+            SimTaskResponseMessage terminal = stateStore.getTerminal(taskId);
+            if (terminal != null) {
+                return terminal;
+            }
+            try {
+                Thread.sleep(100L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        return stateStore.getTerminal(taskId);
     }
 
     /**
@@ -224,13 +288,19 @@ public class SimTaskOrchestrator {
         if (taskId == null || taskId.isBlank()) {
             return "UNKNOWN";
         }
-        return requestCancel(taskKey(taskId));
+        stateStore.markCancelled(taskId);
+        return cancelWithKey(taskKey(taskId));
     }
 
     public String requestCancel(UUID taskId) {
         if (taskId == null) {
             return "UNKNOWN";
         }
+        stateStore.markCancelled(taskId.toString());
+        return cancelWithKey(taskId);
+    }
+
+    private String cancelWithKey(UUID taskId) {
         cancelledTaskIds.add(taskId);
         RunningTaskHandle handle = runningTasks.get(taskId);
         if (handle == null) {
@@ -264,7 +334,7 @@ public class SimTaskOrchestrator {
     }
 
     public Optional<SimulationTaskStatusView> getStatus(String taskId) {
-        return Optional.ofNullable(views.get(taskId));
+        return Optional.ofNullable(stateStore.getView(taskId));
     }
 
     private void validateRequest(SimTaskRequestMessage request) {
@@ -299,7 +369,7 @@ public class SimTaskOrchestrator {
                 null,
                 null,
                 null);
-        views.put(taskId, new SimulationTaskStatusView(taskId, SimulationTaskStatus.RUNNING, RUNNING_PROGRESS, startedAt, null));
+        stateStore.putView(new SimulationTaskStatusView(taskId, SimulationTaskStatus.RUNNING, RUNNING_PROGRESS, startedAt, null));
         try {
             workers.execute(futureTask);
         } catch (RejectedExecutionException rejected) {
@@ -352,7 +422,8 @@ public class SimTaskOrchestrator {
     }
 
     private SimulationResult computeResult(TaskContext context) {
-        if (Thread.currentThread().isInterrupted() || cancelledTaskIds.contains(context.taskKey)) {
+        if (Thread.currentThread().isInterrupted() || cancelledTaskIds.contains(context.taskKey)
+                || stateStore.isCancelled(context.taskId)) {
             throw new CancellationException("Task was cancelled before execution");
         }
         SimTaskRequestMessage request = context.request;
@@ -412,7 +483,8 @@ public class SimTaskOrchestrator {
         if (shouldGenerateDiagram(parameters)) {
             result = attachDiagram(taskId, parameters, result, outcome.network());
         }
-        if (Thread.currentThread().isInterrupted() || cancelledTaskIds.contains(context.taskKey)) {
+        if (Thread.currentThread().isInterrupted() || cancelledTaskIds.contains(context.taskKey)
+                || stateStore.isCancelled(context.taskId)) {
             throw new CancellationException("Task was cancelled during execution");
         }
         return result;
@@ -763,13 +835,14 @@ public class SimTaskOrchestrator {
     }
 
     private void rememberTerminal(SimTaskResponseMessage message) {
-        terminalMessages.put(message.taskId(), message);
-        views.put(message.taskId(), new SimulationTaskStatusView(
+        stateStore.putTerminal(message);
+        stateStore.putView(new SimulationTaskStatusView(
                 message.taskId(),
                 message.status(),
                 message.progressPercent(),
                 message.finishedAt(),
                 message.error()));
+        stateStore.clearCancelled(message.taskId());
     }
 
     private SimTaskResponseMessage buildMessage(SimTaskRequestMessage request,
