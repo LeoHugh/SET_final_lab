@@ -1,0 +1,5 @@
+Reproduction: python script/build_cluster.py gateway
+Observed rc=0
+Selected output (full source log SHA-256 9f34b0a9de27a9fc46b872813e598673c7c31b4440a658736e2c08369bdc2704)
+#7 writing image sha256:11302c0ac45386001cf5f30bd75f4891b53eb9f9cd4c50ab8d11817dbc69236d done
+#7 naming to docker.io/sconnect/gateway:4.4.5 done

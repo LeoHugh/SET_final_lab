@@ -1,0 +1,5 @@
+Reproduction: python script/check/kafka_smoke.py (initial broker heap before tuning)
+Observed rc=1
+Selected output (full source log SHA-256 b200ba619d67a268a27bf6433a0271dd57a6d38ac6c0fc032e258f8d3e8da25b)
+Exception in thread "main" java.util.concurrent.TimeoutException
+[2026-12-30 16:07:58,878] ERROR Encountered fatal fault: Error starting LogManager (org.apache.kafka.server.fault.ProcessTerminatingFaultHandler)

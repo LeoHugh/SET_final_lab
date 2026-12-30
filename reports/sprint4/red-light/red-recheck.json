@@ -1,0 +1,231 @@
+{
+  "services": {
+    "core": {
+      "image": "sconnect/app:local",
+      "ports": [
+        {
+          "mode": "ingress",
+          "target": 28080,
+          "published": "28080",
+          "protocol": "tcp"
+        }
+      ],
+      "environment": {},
+      "volumes": [
+        {
+          "type": "volume",
+          "target": "/var/sconnect/simulation-storage"
+        }
+      ]
+    },
+    "edge": {
+      "image": "sconnect/app:local",
+      "ports": [
+        {
+          "mode": "ingress",
+          "target": 28090,
+          "published": "28090",
+          "protocol": "tcp"
+        },
+        {
+          "mode": "ingress",
+          "target": 21885,
+          "published": "21885",
+          "protocol": "tcp"
+        }
+      ],
+      "environment": {},
+      "volumes": []
+    },
+    "integration-executor": {
+      "image": "sconnect/app:local",
+      "ports": [
+        {
+          "mode": "ingress",
+          "target": 28091,
+          "published": "28091",
+          "protocol": "tcp"
+        }
+      ],
+      "environment": {},
+      "volumes": []
+    },
+    "report": {
+      "image": "sconnect/app:local",
+      "ports": [
+        {
+          "mode": "ingress",
+          "target": 28092,
+          "published": "28092",
+          "protocol": "tcp"
+        }
+      ],
+      "environment": {},
+      "volumes": []
+    },
+    "simulation-service-1": {
+      "image": "sconnect/simulation:4.4.4",
+      "container_name": "simulation-service-1",
+      "environment": {},
+      "volumes": [
+        {
+          "type": "volume",
+          "target": "/var/sconnect/simulation-storage"
+        }
+      ]
+    },
+    "simulation-service-2": {
+      "image": "sconnect/simulation:4.4.4",
+      "container_name": "simulation-service-2",
+      "environment": {},
+      "volumes": [
+        {
+          "type": "volume",
+          "target": "/var/sconnect/simulation-storage"
+        }
+      ]
+    },
+    "swagger-ui": {
+      "image": "swaggerapi/swagger-ui:v5.17.14",
+      "ports": [
+        {
+          "mode": "ingress",
+          "target": 8080,
+          "published": "28088",
+          "protocol": "tcp"
+        }
+      ],
+      "environment": {},
+      "volumes": []
+    },
+    "transport-coap": {
+      "image": "sconnect/app:local",
+      "ports": [
+        {
+          "mode": "ingress",
+          "target": 28084,
+          "published": "28084",
+          "protocol": "tcp"
+        },
+        {
+          "mode": "ingress",
+          "target": 5683,
+          "published": "5683",
+          "protocol": "udp"
+        }
+      ],
+      "environment": {},
+      "volumes": []
+    },
+    "transport-http": {
+      "image": "sconnect/app:local",
+      "ports": [
+        {
+          "mode": "ingress",
+          "target": 28081,
+          "published": "28081",
+          "protocol": "tcp"
+        }
+      ],
+      "environment": {},
+      "volumes": []
+    },
+    "transport-lwm2m": {
+      "image": "sconnect/app:local",
+      "ports": [
+        {
+          "mode": "ingress",
+          "target": 28085,
+          "published": "28085",
+          "protocol": "tcp"
+        },
+        {
+          "mode": "ingress",
+          "target": 5685,
+          "published": "5685",
+          "protocol": "udp"
+        },
+        {
+          "mode": "ingress",
+          "target": 5686,
+          "published": "5686",
+          "protocol": "udp"
+        }
+      ],
+      "environment": {},
+      "volumes": []
+    },
+    "transport-mqtt-1": {
+      "image": "sconnect/app:local",
+      "ports": [
+        {
+          "mode": "ingress",
+          "target": 28082,
+          "published": "28082",
+          "protocol": "tcp"
+        },
+        {
+          "mode": "ingress",
+          "target": 21883,
+          "published": "21883",
+          "protocol": "tcp"
+        }
+      ],
+      "environment": {},
+      "volumes": []
+    },
+    "transport-mqtt-2": {
+      "image": "sconnect/app:local",
+      "ports": [
+        {
+          "mode": "ingress",
+          "target": 28087,
+          "published": "28087",
+          "protocol": "tcp"
+        },
+        {
+          "mode": "ingress",
+          "target": 21884,
+          "published": "21884",
+          "protocol": "tcp"
+        }
+      ],
+      "environment": {},
+      "volumes": []
+    },
+    "transport-snmp": {
+      "image": "sconnect/app:local",
+      "ports": [
+        {
+          "mode": "ingress",
+          "target": 28086,
+          "published": "28086",
+          "protocol": "tcp"
+        },
+        {
+          "mode": "ingress",
+          "target": 1161,
+          "published": "1161",
+          "protocol": "udp"
+        }
+      ],
+      "environment": {},
+      "volumes": []
+    },
+    "webconsole": {
+      "image": "sconnect/webconsole:local",
+      "ports": [
+        {
+          "mode": "ingress",
+          "target": 80,
+          "published": "28000",
+          "protocol": "tcp"
+        }
+      ],
+      "environment": {
+        "CORE_HTTP_PORT": "28080"
+      },
+      "volumes": []
+    }
+  }
+}

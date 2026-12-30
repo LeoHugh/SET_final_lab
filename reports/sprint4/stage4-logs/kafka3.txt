@@ -1,0 +1,12 @@
+Reproduction: python script/check/kafka_smoke.py (select partitions assigned to distinct worker addresses)
+Observed rc=0
+Selected output (full source log SHA-256 b738bd2e1ae9f916d06ecaba3d832bceea432d61550e02282dcfe67b37749921)
+Kafka topics created with 4 partitions
+Kafka group selected distinct worker partitions [0, 2]
+Kafka group serving partitions from two distinct worker addresses
+round=0 status=RUNNING
+round=0 status=SUCCEEDED
+IEEE_14 AC, verified result bytes=7868 summary={"converged":true,"iterationCount":3,"totalGenerationMw":272.393272,"totalLoadMw":259.0,"totalLossMw":13.393272,"busCount":14,"branchCount":20,"violationCount":9,"contingencyCount":0,"failedContingencyCount":0}
+round=1 status=SUCCEEDED
+IEEE_14 AC, verified result bytes=7868 summary={"converged":true,"iterationCount":3,"totalGenerationMw":272.393272,"totalLoadMw":259.0,"totalLossMw":13.393272,"busCount":14,"branchCount":20,"violationCount":9,"contingencyCount":0,"failedContingencyCount":0}
+Verified identical terminal response on duplicate delivery

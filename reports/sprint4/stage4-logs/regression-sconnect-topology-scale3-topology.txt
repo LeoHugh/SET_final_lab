@@ -1,0 +1,5 @@
+regression-sconnect bash run-sprint4.sh --topology  rc=1
+== Topology contract check (TC-CLREG-0001)
+[TC-CLREG-0001] source=/topology.json (read-only JSON only)
+[TC-CLREG-0001] FAIL service simulation-service deploy.replicas expected 2, got 3
+[TC-CLREG-0001] VERDICT = FAIL (failures=1)

@@ -209,7 +209,7 @@ def record_metrics(sprint: str, entry: dict) -> str:
     turns = [t for t in turns if not (sid and (t.get("usage") or {}).get("session_id") == sid and t.get("label") == entry.get("label"))]
     turns.append(entry)
     data["turns"] = turns
-    with open(full, "w", encoding="utf-8") as fh:
+    with open(full, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(data, fh, indent=2, ensure_ascii=False)
         fh.write("\n")
     return rel

@@ -1,0 +1,9 @@
+Reproduction: python script/check/cluster_smoke.py
+Observed rc=0
+Selected output (full source log SHA-256 b8a977bde76057d975ca2f68c373be508383253e2fddcd6fc51cf9e0d52ff84b)
+Disposable probe project sc445-probe-7943c5
+Redis AOF enabled, key survived container replacement
+No Core: HTTP 503 SIM-503-001, no upstream header
+20 real WebUI requests {'172.20.0.2:80': 10, '172.20.0.3:80': 10}
+20 requests with a single WebUI {'172.20.0.3:80': 20} elapsed 0.612
+WebUI rejoined DNS and load balancer. No Core or solver tested by this probe.

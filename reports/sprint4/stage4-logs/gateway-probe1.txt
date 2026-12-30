@@ -1,0 +1,7 @@
+Reproduction: python script/check/cluster_smoke.py (before connect timeout fix)
+Observed rc=1
+Selected output (full source log SHA-256 580942bdad1c9dcec3ceb19a70b3f8289ead4a80a0888b7df239b38dffd7fa1f)
+Disposable probe project sc445-probe-501d3e
+Redis AOF enabled, key survived container replacement
+20 real WebUI requests {'172.20.0.3:80': 10, '172.20.0.2:80': 10}
+urllib.error.HTTPError: HTTP Error 504: Gateway Time-out

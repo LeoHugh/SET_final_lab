@@ -1,0 +1,9 @@
+regression-sconnect bash run-sprint4.sh --topology  rc=1
+== Topology contract check (TC-CLREG-0001)
+[TC-CLREG-0001] source=/topology.json (read-only JSON only)
+[TC-CLREG-0001] FAIL service core must not use host bind volumes: {"type": "bind", "target": "/app/config/java.security", "read_only": true}
+[TC-CLREG-0001] FAIL service gateway deploy.replicas missing/invalid (None)
+[TC-CLREG-0001] FAIL service gateway must not use host bind volumes: {"type": "bind", "target": "/etc/nginx/nginx.conf", "read_only": true}
+[TC-CLREG-0001] FAIL service sim-redis deploy.replicas missing/invalid (None)
+[TC-CLREG-0001] FAIL service simulation-service must not use host bind volumes: {"type": "bind", "target": "/app/config/java.security", "read_only": true}
+[TC-CLREG-0001] VERDICT = FAIL (failures=5)

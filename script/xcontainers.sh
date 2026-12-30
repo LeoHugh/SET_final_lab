@@ -90,7 +90,13 @@ generate_env() {
       # shellcheck disable=SC1090
       . "$SX_ENV_DIR/$svc.env"
       set +a
-      env | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' | grep -vE '^(PWD|OLDPWD|SHLVL|_|HOME|HOSTNAME|PATH|LS_COLORS|TERM|SHELL|USER|LOGNAME|OS|TEMP|TMP|WINDIR|COMSPEC|ComSpec|SYSTEMROOT|SystemRoot|SYSTEMDRIVE|SystemDrive|JAVA_HOME|MAVEN_HOME|M2_HOME|USERPROFILE|APPDATA|LOCALAPPDATA|PUBLIC|HOMEDRIVE|HOMEPATH|PATHEXT|PSModulePath|ALLUSERSPROFILE|ProgramData|ProgramFiles|CommonProgramFiles|ORIGINAL_PATH|MSYSTEM.*|MINGW.*|PROCESSOR_.*|NUMBER_OF_PROCESSORS|USERDOMAIN.*|USERNAME|COMPUTERNAME|OneDrive.*|WSLENV|HTTP_PROXY|HTTPS_PROXY|http_proxy|https_proxy|NO_PROXY|no_proxy)=' | LC_ALL=C sort
+      if [ "${SC_CLUSTER_RENDER:-0}" = 1 ]; then
+        while IFS= read -r key; do
+          printf '%s=%s\n' "$key" "${!key}"
+        done < <(sed -nE 's/^([A-Z_][A-Z0-9_]*)=.*/\1/p' "$SX_ENV_DIR/$svc.env" | LC_ALL=C sort -u)
+      else
+        env | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' | grep -vE '^(PWD|OLDPWD|SHLVL|_|HOME|HOSTNAME|PATH|LS_COLORS|TERM|SHELL|USER|LOGNAME|OS|TEMP|TMP|WINDIR|COMSPEC|ComSpec|SYSTEMROOT|SystemRoot|SYSTEMDRIVE|SystemDrive|JAVA_HOME|MAVEN_HOME|M2_HOME|USERPROFILE|APPDATA|LOCALAPPDATA|PUBLIC|HOMEDRIVE|HOMEPATH|PATHEXT|PSModulePath|ALLUSERSPROFILE|ProgramData|ProgramFiles|CommonProgramFiles|ORIGINAL_PATH|MSYSTEM.*|MINGW.*|PROCESSOR_.*|NUMBER_OF_PROCESSORS|USERDOMAIN.*|USERNAME|COMPUTERNAME|OneDrive.*|WSLENV|HTTP_PROXY|HTTPS_PROXY|http_proxy|https_proxy|NO_PROXY|no_proxy)=' | LC_ALL=C sort
+      fi
     ) >"$SX_GENERATED/$svc.env"
     log "env rendered: .generated/env/$svc.env"
   done

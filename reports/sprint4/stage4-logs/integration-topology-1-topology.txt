@@ -1,0 +1,13 @@
+integration bash run-sprint4.sh --topology  rc=1
+[PASS] TC-CLINT-0001 gateway 发布宿主端口 28200 -- gateway published=['28200']
+[PASS] TC-CLINT-0001 其他服务无宿主发布端口（无 simulation-service 旁路） -- published_others={}
+[PASS] TC-CLINT-0001 gateway environment 无 simulation 旁路线索 -- gateway env scanned
+[PASS] TC-CLINT-0002 core deploy.replicas == 2 -- core.replicas=2
+[PASS] TC-CLINT-0002 webconsole deploy.replicas == 2 -- webconsole.replicas=2
+[PASS] TC-CLINT-0003 simulation-service 单服务名且 deploy.replicas == 2 -- simulation-service.replicas=2 legacy=[]
+[PASS] TC-CLINT-0003 sim-redis AOF appendonly yes -- command=['redis-server', '--appendonly', 'yes'] env_appendonly=False
+[FAIL] TC-CLINT-0003 core/webconsole/simulation-service/gateway 无共享 bind 挂载 -- bind_mounts={'gateway': [{'type': 'bind', 'target': '/etc/nginx/nginx.conf', 'read_only': True}], 'core': [{'type': 'bind', 'target': '/app/config/java.security', 'read_only': True}], 'simulation-service': [{'type': 'bind', 'target': '/app/config/java.security', 'read_only': True}]}
+[PASS] TC-CLINT-0003 全拓扑镜像固定非 latest -- latest_or_untagged=[]
+[FAIL] TC-CLINT-0003 gateway/core/webconsole/simulation-service 镜像 Tag=4.4.5 -- wrong_tag=['gateway=nginx:1.27-alpine']
+[PASS] TC-CLINT-0003 simulation-service 配置无 PostgreSQL/Cassandra/Groovy 线索 -- env/command scanned
+RESULT: FAIL (exit 1) -- topology assertions failed: 2

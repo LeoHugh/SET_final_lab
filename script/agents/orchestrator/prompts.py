@@ -104,10 +104,11 @@ SPRINT_SPECS: List[SprintSpec] = [
             "保持既有接口、UC-01..10、开关与 400/503/429 顺序。"
         ),
         dev_slices=(
-            ("s4-discovery", "Dynamic discovery, HTTP failover and cluster-wide health/capacity. No static endpoints in cluster mode."),
-            ("s4-state", "Move shared model/result/diagram state into persistent Redis. Core DAO owns SQL, simulation never receives DB credentials."),
-            ("s4-consistency", "Enforce atomic admission, idempotent task transitions, cross-node cancellation, WS notification fanout and tenant boundaries."),
-            ("s4-gateway", "Provide cluster deployment and gateway in deliverable/productservices/config/cluster, keep dev inside deliverable/."),
+            ("s4-gateway", "Compose in deliverable/productservices/config/cluster, Nginx Docker DNS LB, 2 webconsole / 2 core, N simulation-service, private sim-redis AOF. Use SC_SIM_CLUSTER_ENABLED=true, SIM_REPLICAS, port 28200, X-SC-Upstream. Contract UC-11."),
+            ("s4-discovery", "Dynamic Docker DNS discovery, HTTP failover and cluster health/capacity. No static endpoints in cluster mode. UC-12."),
+            ("s4-state", "Redis binary storage for models/results/diagrams and shared authorization. Core DAO owns SQL, simulation never receives DB credentials."),
+            ("s4-consistency", "Global atomic admission and idempotency, DB uniqueness, transactional outbox with retry, concurrent schema initialization."),
+            ("s4-events", "Idempotent execution, cancel/terminal state in Redis, acknowledge after publish, multi-Core WebSocket fanout and tenant isolation."),
         ),
     ),
 ]
@@ -136,6 +137,11 @@ Objective:
 
 
 def build_stage2_tester_prompt(spec: SprintSpec, role: str) -> str:
+    if spec.sprint_id == "sprint4":
+        track, focus = {'tester-int': ['integration', 'TC-CLINT-0001 起。拓扑检查 gateway 唯一业务入口、2 个 Core，动态检查跨 Core 并发同键提交、异租户隔离、权限与全局限流。'], 'tester-reg-a': ['regression-sconnect', 'TC-CLREG-0001 起。拓扑检查 2 WebUI+2 Core 且入口不直连，动态检查统一入口跨节点访问静态资源、登录态、错误 JWT、原业务回归，独立入口承担 Sprint 4 扩展 EC1。'], 'tester-reg-b': ['regression-powsybl', 'TC-CLSIM-0001 起。拓扑检查仿真服务使用可扩容单一服务名、无固定容器名、没有共享文件系统、存在 sim-redis。动态验证异步真实 IEEE 算例结果、查询一致、可扩展性。']}[role]
+        return (f"{role} 仅写 /workspace/tests/qa-suite/{track}/。先读 /workspace/docs/02-requirements/sprint4-backlog.md。{focus}\n"
+                + 'Sprint 4 测试补充约束（优先于通用提示词中的旧版约定）：\n仅改本轨，保留 Sprint 1..3 和原有 EC1 脚本，独立入口统一为所在轨目录下 run-sprint4.sh（set -eu，定位自身目录，调用 Python 3 标准库脚本，不能 pip），配套 test-cases-sprint4.md，表格每行 TC ID 在首列，写你负责的 4 至 7 条高价值自动化 TC 和 MF/AF 映射，必须有真实可执行断言。快速完成，控制在 6 轮 API 调用内，避免长篇解释。必须给入口加以下三个模式：\n1 --fixtures-only 本地夹具自检，确保离线通过。\n2 --topology <json路径> 用宿主导出的真实 Docker Compose config --format json（只保留 services 对象及各服务的 image,deploy,ports,environment 白名单,volumes,container_name,command，敏感字段已删），验证属于本轨的部署契约。只读指定 JSON，不读源文件。4.4.4 只有 core、webconsole 单实例、simulation-service-1 与 -2，应明确输出预期缺失和 TC ID，退出1。4.4.5 约定 gateway,core,webconsole,simulation-service 这四个服务名，使用 deploy.replicas，额外 Redis 服务名 sim-redis，持久化启用 AOF。禁止假造测试结果。\n3 --live 使用环境变量 SC_BASE_URL 默认 http://127.0.0.1:28200、SC_TOKEN（已有仿真工程师 JWT）、SC_ADMIN_TOKEN 和其他可选变量，写明依赖。未配置的场景明确 BLOCKED，非零退出；不能把网络不通当作符合预期的红灯/通过。只看公开契约、通过网关发请求，不打印口令令牌。为每项断言输出带 TC ID 的实测摘要和 PASS/FAIL，支持证据归档。不要运行 live，宿主编排器负责跑。仅写本轨文件，禁止读取任何 .env、密钥或其他角色历史。'
+                + "\n拓扑中仿真副本数默认2，允许通过 SIM_REPLICAS 指定预期正整数。\n" + COMMON_GUARDRAILS)
     track_map = {
         "tester-int": ("Track A (Integration & Security)", "/workspace/tests/qa-suite/integration/"),
         "tester-reg-a": ("Track B (SConnect Regression & EC1 Smoke Gate)", "/workspace/tests/qa-suite/regression-sconnect/ and /workspace/tests/qa-suite/ec1/"),

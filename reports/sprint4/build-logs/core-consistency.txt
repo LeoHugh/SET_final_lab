@@ -1,0 +1,8 @@
+Reproduction: python script/build_cluster.py core-tests
+Observed rc=1
+Selected output (full source log SHA-256 490510e8b38ec34cf3fe54c868983b5c42bc0e52f20d2cf201687578f79a9b22)
+[ERROR]   SimulationRepositoryIdempotencyTest.claimPendingOutboxMarksRowsSendingAndUsesSkipLocked:71
+[ERROR] Tests run: 251, Failures: 1, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE
+[INFO] Total time:  28.570 s
+[INFO] Finished at: 2026-12-30T15:52:09Z

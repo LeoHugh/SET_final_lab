@@ -1,0 +1,12 @@
+Reproduction: python script/build_cluster.py simulation
+Observed rc=1
+Selected output (full source log SHA-256 c5ff78d26bf0f6b9568be44897067498258055af50d4a7a0baeab271424ae061)
+[ERROR] /worker/deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskOrchestratorClusterStateTest.java:[70,32] reference to solve is ambiguous
+[ERROR] /worker/deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskOrchestratorClusterStateTest.java:[94,32] reference to solve is ambiguous
+[ERROR] /worker/deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskOrchestratorClusterStateTest.java:[212,32] reference to solve is ambiguous
+[INFO] BUILD FAILURE
+[INFO] Total time:  6.183 s
+[INFO] Finished at: 2026-12-30T16:04:52Z
+[ERROR] /worker/deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskOrchestratorClusterStateTest.java:[70,32] reference to solve is ambiguous
+[ERROR] /worker/deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskOrchestratorClusterStateTest.java:[94,32] reference to solve is ambiguous
+[ERROR] /worker/deliverable/productservices/test/java/com/sconnect/simulation/service/SimTaskOrchestratorClusterStateTest.java:[212,32] reference to solve is ambiguous

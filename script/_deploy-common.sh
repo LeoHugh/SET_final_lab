@@ -83,7 +83,13 @@ require_docker() {
   docker info >/dev/null 2>&1 || die "docker engine unreachable (is Docker Desktop running?)"
 }
 
-compose_infra() { docker compose --project-directory "$SX_DEPLOY" -f "$SX_DEPLOY/infra.yml" "$@"; }
+compose_infra() {
+  local -a cfg=(-f "$SX_DEPLOY/infra.yml")
+  if [ "${SC_CLUSTER_INFRA:-0}" = 1 ]; then
+    cfg+=(-f "$SX_DEPLOY/sprint4-infra.yml")
+  fi
+  docker compose --project-directory "$SX_DEPLOY" "${cfg[@]}" "$@"
+}
 compose_app()   { docker compose --project-directory "$SX_DEPLOY" -f "$SX_DEPLOY/app.yml" "$@"; }
 
 # --- mode lock -------------------------------------------------------------

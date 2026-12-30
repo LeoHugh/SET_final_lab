@@ -1,0 +1,10 @@
+regression-powsybl bash run-sprint4.sh --topology  rc=1
+[INFO] TC-CLSIM-0001 topology source=/topology.json services=['core', 'gateway', 'sim-redis', 'simulation-service', 'webconsole']
+[INFO] TC-CLSIM-0001 core.deploy.replicas=2
+[INFO] TC-CLSIM-0001 webconsole.deploy.replicas=2
+[INFO] TC-CLSIM-0001 simulation-service.deploy.replicas=2
+[FAIL] TC-CLSIM-0001 拓扑契约检查失败，EXPECTED-MISSING 共 3 项：
+  - EXPECTED-MISSING TC-CLSIM-0001 #1: 服务 `core` 使用宿主 bind 挂载 `BIND:`（禁止共享目录承载业务状态）
+  - EXPECTED-MISSING TC-CLSIM-0001 #2: 服务 `gateway` 使用宿主 bind 挂载 `BIND:`（禁止共享目录承载业务状态）
+  - EXPECTED-MISSING TC-CLSIM-0001 #3: 服务 `simulation-service` 使用宿主 bind 挂载 `BIND:`（禁止共享目录承载业务状态）
+[SUMMARY] TC-CLSIM-0001 FAIL (3 violation(s)) topology=/topology.json
