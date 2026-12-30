@@ -22,7 +22,7 @@
     },
     "integration-s2": {
       "path": "/workspace/tests/qa-suite/integration/test-cases-sprint2.md",
-      "bytes": 224855,
+      "bytes": 224861,
       "cr_bytes": 0,
       "total_lines": 545,
       "header_7col": 25,
@@ -95,7 +95,7 @@
     },
     "regression-sconnect-s2": {
       "path": "/workspace/tests/qa-suite/regression-sconnect/test-cases-sprint2.md",
-      "bytes": 30087,
+      "bytes": 30215,
       "cr_bytes": 0,
       "total_lines": 109,
       "header_7col": 2,
@@ -114,7 +114,7 @@
     },
     "regression-sconnect-s3": {
       "path": "/workspace/tests/qa-suite/regression-sconnect/test-cases-sprint3.md",
-      "bytes": 49078,
+      "bytes": 49158,
       "cr_bytes": 0,
       "total_lines": 226,
       "header_7col": 14,
@@ -397,30 +397,11 @@
   "grand_total": 992,
   "purity_1N": {
     "files_scanned": 12,
-    "hits_total": 3,
-    "hard_violations": 2,
-    "wording_hits": 1,
-    "hits": [
-      {
-        "file": "integration-s2",
-        "line": 298,
-        "kind": "wording",
-        "excerpt": "| TC-SIMINT-374 | UC-02 MF、UC-06 MF；PBI-09 | 功能 / 未执行项显式落盘 | `run-sprint2.sh --group all` 可执行；`$LOG_DIR` 可写 | 1) 执行完整模式；2) 检查汇总失败清单与 `NOT_EXECUTED` 清单；3) 确认无\"待手"
-      },
-      {
-        "file": "regression-sconnect-s2",
-        "line": 81,
-        "kind": "hard",
-        "excerpt": "> 说明：本轨 Sprint 2 覆盖范围 = 累积零退化回归（B-S2-1 ~ B-S2-6）+ EC1 冒烟扩展（E-1 ~ E-10）。本轨范围内 **Gap = 0、Blocked = 0**，全部用例状态 **待红灯 / 待执行**。"
-      },
-      {
-        "file": "regression-sconnect-s3",
-        "line": 225,
-        "kind": "hard",
-        "excerpt": "**本轨 Sprint 3 覆盖统计**：第 1 节 7 列用例共 **80 条**（`TC-REGA-058 ~ TC-REGA-121` 共 64 条 + `TC-EC1-049 ~ TC-EC1-064` 共 16 条）；矩阵覆盖 37 条 UC MF/AF 路径全部 `Covered`，`Gap = 0`、`B"
-      }
-    ],
-    "clean": false
+    "hits_total": 0,
+    "hard_violations": 0,
+    "wording_hits": 0,
+    "hits": [],
+    "clean": true
   },
   "mapping_uc11_14": {
     "expected_paths": 20,
@@ -779,31 +760,16 @@
   },
   "findings": [
     {
-      "severity": "MAJOR",
-      "code": "PURITY_WORDING",
-      "detail": "integration-s2:298 静态用例库含状态字样(语义为脚本输出契约): | TC-SIMINT-374 | UC-02 MF、UC-06 MF；PBI-09 | 功能 / 未执行项显式落盘 | `run-sprint2.sh --group all` 可执行；`$LOG_DIR` 可写 | 1) 执行完整模式；2) 检查汇总失败清单与 `NOT_EXECUTED` 清单；3) 确认无\"待手"
-    },
-    {
-      "severity": "CRITICAL",
-      "code": "PURITY_STATUS",
-      "detail": "regression-sconnect-s2:81 静态用例库含瞬时执行状态声明: > 说明：本轨 Sprint 2 覆盖范围 = 累积零退化回归（B-S2-1 ~ B-S2-6）+ EC1 冒烟扩展（E-1 ~ E-10）。本轨范围内 **Gap = 0、Blocked = 0**，全部用例状态 **待红灯 / 待执行**。"
-    },
-    {
-      "severity": "CRITICAL",
-      "code": "PURITY_STATUS",
-      "detail": "regression-sconnect-s3:225 静态用例库含瞬时执行状态声明: **本轨 Sprint 3 覆盖统计**：第 1 节 7 列用例共 **80 条**（`TC-REGA-058 ~ TC-REGA-121` 共 64 条 + `TC-EC1-049 ~ TC-EC1-064` 共 16 条）；矩阵覆盖 37 条 UC MF/AF 路径全部 `Covered`，`Gap = 0`、`B"
-    },
-    {
       "severity": "INFO",
       "code": "REDLIGHT_ROUND1_KNOWN",
       "detail": "regression-sconnect-red-1-fixtures-only.txt rc=1：第1轮宿主遗漏 ec1 夹具挂载，已保留原失败记录并在 red-2 修正（以 red-2 为准）"
     }
   ],
   "counts": {
-    "critical": 2,
-    "major": 1,
+    "critical": 0,
+    "major": 0,
     "duplicates": 0,
     "bad_width_rows": 0
   },
-  "gate": "NO-GO"
+  "gate": "GO"
 }
