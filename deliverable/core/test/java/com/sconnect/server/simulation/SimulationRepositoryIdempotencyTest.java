@@ -64,14 +64,14 @@ class SimulationRepositoryIdempotencyTest {
         OutboxRow claimed = new OutboxRow(UUID.randomUUID(), TASK, "sim.task.req", TASK.toString(), "{}",
                 "PENDING", 0, 1L, 1L);
         when(jdbcTemplate.query(anyString(), org.mockito.ArgumentMatchers.<RowMapper<OutboxRow>>any(),
-                eq(1000L), eq(9000L), eq(20))).thenReturn(List.of(claimed));
+                eq(9500L), eq(9000L), eq(20))).thenReturn(List.of(claimed));
 
         List<OutboxRow> rows = repository.claimPendingOutbox(20, 10000L, 500L, 1000L);
 
         assertThat(rows).hasSize(1);
         ArgumentCaptor<String> selectSql = ArgumentCaptor.forClass(String.class);
         verify(jdbcTemplate).query(selectSql.capture(), org.mockito.ArgumentMatchers.<RowMapper<OutboxRow>>any(),
-                eq(1000L), eq(9000L), eq(20));
+                eq(9500L), eq(9000L), eq(20));
         assertThat(selectSql.getValue()).contains("FOR UPDATE SKIP LOCKED");
         ArgumentCaptor<Object> updatedTime = ArgumentCaptor.forClass(Object.class);
         verify(jdbcTemplate).update(anyString(), updatedTime.capture(), eq(claimed.id()));
