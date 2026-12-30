@@ -1218,6 +1218,52 @@
         "first_seen": 1798648422.3976264,
         "last_seen": 1798648583.6755328
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-30T16:39:25Z",
+      "role": "scrum-master",
+      "label": "s4-bugs",
+      "branch": "feature/s4-closeout",
+      "changed_files": [
+        "reports/sprint4/defects-sprint4.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-e7bd2c0e102f39128e034debddb2110595c88542bec1b5683dfba7160ffc5592",
+        "model": "deepseek-flash",
+        "api_call_count": 6,
+        "input_tokens": 8320,
+        "output_tokens": 7628,
+        "cache_read_tokens": 119424,
+        "reasoning_tokens": 5176,
+        "estimated_cost_usd": 0.006183072,
+        "cost_status": "estimated",
+        "first_seen": 1798648700.9434142,
+        "last_seen": 1798648736.7461274
+      }
     }
   ]
 }
