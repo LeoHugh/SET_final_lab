@@ -24,6 +24,7 @@ Mandatory global constraints (violating any rule fails `xcheck-turn` immediately
 6. `deliverable/core` must have ZERO `powsybl` dependencies; `deliverable/productservices` must have ZERO PostgreSQL / Cassandra / Groovy dependencies.
 7. NEVER include human sign-off / signature / approval tables in any markdown document.
 8. Honesty redline: NEVER fabricate test passes, coverage numbers, exit codes, or metrics. Every claim must cite real executed commands and outputs.
+9. 1:N Test Case / Test Result separation: static test-case libraries (`tests/qa-suite/**/test-cases-*.md`) MUST remain pure reusable specifications with ZERO transient execution statuses (`待红灯`, `待执行`, `PASS`, `FAIL` status tags); every execution round MUST produce a separate Test Run report under `reports/<sprint>/test-runs/run-<version>-<round>.md` (Template §2.5) referencing each `TC ID` with its expected assertion, actual outcome, verdict, log path, and linked `BUG ID`.
 """.strip()
 
 
@@ -125,7 +126,7 @@ Scope: {track_name}, writing strictly under `{out_dir}`.
 
 Objective:
 1. Read `/workspace/docs/02-requirements/{spec.sprint_id}-backlog.md`, frozen contracts under `/workspace/docs/02-requirements/contracts/`, and prior sprint test cases so every new TC ID is globally unique (zero duplicates).
-2. Author `test-cases-{spec.sprint_id}.md` strictly following the 7-column test-case table and UC x TC traceability matrix in `/workspace/templates/交付与度量模板集.md`.
+2. Author `test-cases-{spec.sprint_id}.md` strictly following the 7-column test-case table and UC x TC traceability matrix in `/workspace/templates/交付与度量模板集.md`. Keep it a PURE reusable static test-case library (ZERO transient execution-status markers like `待红灯` / `待执行` / `PASS` / `FAIL`).
 3. Create deterministic fixtures (with `manifest.json`) and runnable script `run-{spec.sprint_id}.sh` (supporting `--fixtures-only` for exit 0 validation, plus live assertions that FAIL red-light against `{spec.prev_version or 'unimplemented'}` with exit != 0).
 4. If you are `tester-reg-a`, upgrade `/workspace/tests/qa-suite/ec1/smoke.sh` to cover all `{spec.version}` EC1 smoke gates (strictly no `:latest` images, LF line endings).
 
@@ -141,7 +142,7 @@ Objective:
 1. Audit ALL test-case markdown files across `/workspace/tests/qa-suite/` (cumulative Sprint 1..{spec.sprint_id[-1]}) using a reproducible Python audit script saved to `/workspace/reports/{spec.sprint_id}/audit/stage2-tdd-audit.py`.
 2. Verify:
    - Global TC ID uniqueness (`duplicates == 0`),
-   - Strict 7-column format compliance,
+   - Strict 7-column format compliance and 1:N purity (ZERO execution-status markers like `待红灯`/`待执行` inside static `test-cases-*.md` libraries),
    - UC-01..UC-10 MF/AF traceability (`Gap == 0`, `Blocked == 0` for in-scope paths),
    - Red-light & fixture logs archived under `/workspace/reports/{spec.sprint_id}/red-light/`.
 3. Write `/workspace/reports/{spec.sprint_id}/stage2-tdd-gate.md` with an explicit `gate=GO` or `gate=NO-GO` verdict and exact numeric evidence (zero human sign-off tables).
@@ -191,7 +192,8 @@ You are `scrum-master` executing Stage 5 Closeout & Release Baseline for {spec.s
 
 Objective:
 1. Inspect ALL real Stage 2/3/4 logs under `/workspace/reports/{spec.sprint_id}/` (including `stage2-tdd-gate.md`, `build-logs/`, `stage4-logs/`, `metrics.json`) and `/workspace/docs/02-requirements/{spec.sprint_id}-backlog.md`.
-2. Author the 3 required Stage 5 deliverables strictly following `/workspace/templates/交付与度量模板集.md` (with ZERO human sign-off tables and ZERO fabricated numbers):
+2. Author the required Stage 5 deliverables strictly following `/workspace/templates/交付与度量模板集.md` (with ZERO human sign-off tables and ZERO fabricated numbers):
+   - `/workspace/reports/{spec.sprint_id}/test-runs/run-{spec.version}-*.md` (1:N Test Run execution result reports per round — Template §2.5 — carrying each `TC ID`, expected assertion, actual result, verdict, log path, and linked `BUG ID`)
    - `/workspace/reports/{spec.sprint_id}/defects-{spec.sprint_id}.md` (full-attribute defect ledger; verify open Blocker=0, Critical=0)
    - `/workspace/reports/{spec.sprint_id}/{spec.sprint_id.capitalize()}_阶段报告.md` (3-tier report: 4.1 objective data -> 4.2 5-dim analysis -> 4.3 McCall 11-factor weighted score + GO/Conditional GO/NO-GO verdict)
    - `/workspace/docs/04-baseline/{spec.sprint_id.capitalize()}_基线与封板报告.md` (release baseline, 3 pinned `{spec.version}` image SHA-256 digests, 11 frozen feature flags, 5 `features` snapshot, verified gate commands & evidence index)

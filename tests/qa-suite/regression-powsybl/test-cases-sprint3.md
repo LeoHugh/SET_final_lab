@@ -3,7 +3,7 @@
 > 版本：`v1.0`（Stage 2 测试先行，2026-12-24 冻结落盘，先于 `dev` 实现）
 > 依据：`AGENTS.md`、`docs/02-requirements/sprint3-backlog.md`（§0、§2.2、§2.3、§4、§5.4、§6）、`docs/02-requirements/团队共享术语与接口契约基线.md`（§6.3、§6.4、§8.1~§8.4、§9.2）、`templates/交付与度量模板集.md`（第 1、2、3 节）
 > 资产目录：`tests/qa-suite/regression-powsybl/`；冻结基准 `ieee/`（10 个文件，只读，本 Sprint 追加 `tolerance=1e-6` 重建记录而不删除 v1 快照）；复用夹具 `n1-sprint2/`
-> 状态声明：本文件只冻结用例与追溯；**Sprint 3 用例全部为“待红灯 / 待执行”**，门禁结论以 `run-sprint3.sh` 的真实命令、退出码与 `${TMPDIR:-/tmp}/regb-s3-logs` 日志为准。
+> **静态测试用例库声明（1:N 复用规范）**：本文件为可跨 Sprint 与多轮回归复用的静态测试用例库，**不承载任何瞬时执行状态或测试结果**；各版本、各轮次的执行结果与缺陷追溯请统一查阅 `reports/sprint{1,2,3}/test-runs/`。
 > 容差口径：浮点断言使用绝对容差 `1e-4` 或相对容差 `1e-4`（满足其一即通过）；整数字段精确相等；求解器运行 `tolerance=1e-6`（`AC-D3` 冻结口径），禁止字符串化精确比对与 round/floor 后比较。
 > 编号规则：`TC-REGB-094` ~ `TC-REGB-143`（共 50 条，承接 Sprint 2 末位 `TC-REGB-093`）。
 
