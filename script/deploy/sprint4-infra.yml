@@ -1,0 +1,8 @@
+# Compose overlay for the existing SConnect cache. Simulation uses an isolated Redis.
+services:
+  redis:
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes:
+      - sprint4-cache:/data
+volumes:
+  sprint4-cache:

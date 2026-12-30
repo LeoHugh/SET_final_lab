@@ -1,0 +1,9 @@
+Reproduction: python script/build_cluster.py simulation
+Observed rc=0
+Selected output (full source log SHA-256 36b93dd29049e9c475f874a8b82ada45bec2e82d67df357e49bf88631b2eff80)
+[INFO] Tests run: 132, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  22.086 s
+[INFO] Finished at: 2026-12-30T16:07:34Z
+#8 writing image sha256:8306a36f7c34cbd79504ed7ec63dfeca0e013e1453d7a6e34e3c758403851944 done
+#8 naming to docker.io/sconnect/simulation:4.4.5 0.0s done

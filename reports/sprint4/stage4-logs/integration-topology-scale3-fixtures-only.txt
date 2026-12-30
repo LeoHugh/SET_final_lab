@@ -1,0 +1,19 @@
+integration bash run-sprint4.sh --fixtures-only  rc=0
+[PASS] TC-CLINT-0003 夹具清单与目录一致 -- listed=3 actual=3 missing=[] extra=[]
+[PASS] TC-CLINT-0003 夹具哈希/大小 cluster-topology-4.4.4.json -- sha256=54a157bb4e31... size=2376
+[PASS] TC-CLINT-0003 夹具哈希/大小 cluster-topology-4.4.5.json -- sha256=e66aa0d18593... size=2381
+[PASS] TC-CLINT-0003 夹具哈希/大小 cross-core-probes.json -- sha256=b77cad701176... size=1603
+[PASS] TC-CLINT-0001 用例表 7 列标准格式 -- rows=7 bad_cols=[]
+[PASS] TC-CLINT-0001 TC ID 连续 TC-CLINT-0001..0007 -- ids=['TC-CLINT-0001', 'TC-CLINT-0002', 'TC-CLINT-0003', 'TC-CLINT-0004', 'TC-CLINT-0005', 'TC-CLINT-0006', 'TC-CLINT-0007']
+[PASS] TC-CLINT-0001 与 Sprint 1~3 用例编号零重复 -- dups=[]
+[PASS] TC-CLINT-0001 静态用例库无瞬时执行状态标记 -- hit_lines=[]
+[PASS] TC-CLINT-0001 用例表含 UC 追溯矩阵且每 TC 回链 -- matrix section present
+[PASS] TC-CLINT-0001 追溯矩阵覆盖状态枚举合法且 TC 非空 -- rows checked
+[PASS] TC-CLINT-0003 本轨脚本/用例/夹具纯 LF -- cr_files=[]
+[PASS] TC-CLINT-0006 容量基线 2 副本=24、3 副本=36 -- 2replica=24 3replica=36
+[PASS] TC-CLINT-0001 4.4.5 目标拓扑夹具通过拓扑契约 -- validate_topology rc=0
+[PASS] TC-CLINT-0001 4.4.4 基线拓扑夹具明确输出预期缺失与 TC ID -- rc=1 missing_reported
+[PASS] TC-CLINT-0003 夹具拓扑无 :latest 镜像 -- hits=[]
+
+夹具自检汇总: PASS=15 FAIL=0
+RESULT: PASS (exit 0)

@@ -1,0 +1,6 @@
+Reproduction: python script/check/cross_node_probe.py (shared storage slice)
+Observed rc=0
+Selected output (full source log SHA-256 205f4b6a952638e2ac8b3affcb3e6c263a03e0b4e7a1b0d9f7d24b50cdd0ce4f)
+OK writer 4621f363cb74
+OK worker 87f29a708aa2
+OK reader 534614abf745

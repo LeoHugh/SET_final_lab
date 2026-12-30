@@ -1,0 +1,5 @@
+Reproduction: python script/check/postgres_smoke.py
+Observed rc=0
+Selected output (full source log SHA-256 325a6943f33a6c9b1281f57db167299b33bc93fd88ba806aa11e5f8adac8442f)
+OK concurrent PostgreSQL schema DDL, idempotent insert and rollback: 1 binding, 1 task, 1 outbox
+OK FOR UPDATE SKIP LOCKED: 10 + 10 distinct tasks, 0 early reclaims, 20 recovered after lease

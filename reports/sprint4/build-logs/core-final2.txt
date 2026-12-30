@@ -1,0 +1,10 @@
+Reproduction: python script/build_cluster.py core-tests + image packaging
+Observed rc=0
+Selected output (full source log SHA-256 0b722b40025326ee7019a570411daaa53b65eee669c351c78c482dc54e40f22c)
+[INFO] Tests run: 265, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Creating repackaged archive /reactor/deliverable/core/src/application/target/sconnect-4.4.1-SNAPSHOT-boot.jar with classifier boot
+[INFO] BUILD SUCCESS
+[INFO] Total time:  32.702 s
+[INFO] Finished at: 2026-12-30T16:19:45Z
+#10 writing image sha256:19812f3b56ade9b5bcc2945c91ce64644adf45b9e689cebca84dec6b153d60fa done
+#10 naming to docker.io/sconnect/app:4.4.5 0.0s done

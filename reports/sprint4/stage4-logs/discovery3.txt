@@ -1,0 +1,8 @@
+Reproduction: python script/check/discovery_smoke.py (Kafka off, recovery warnings during startup)
+Observed rc=0
+Selected output (full source log SHA-256 b05b345a9cc6626468382c5f5c0e4e7a6f6199aac14336b069b9c7f8580699c0)
+ADMISSION sameKey=true reserved=1 hit=99 full=0 unique=1
+ADMISSION sameKey=false reserved=24 hit=0 full=76 unique=24
+READY expected=2 DNS=2 healthy=2 elapsedMs=1230
+READY expected=3 DNS=3 healthy=3 elapsedMs=5763
+READY expected=2 DNS=2 healthy=2 elapsedMs=8

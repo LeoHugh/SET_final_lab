@@ -1,0 +1,5 @@
+docker image inspect --format "{{.RepoTags}} {{.Id}}" (local image IDs, rc=0)
+[sconnect/gateway:4.4.5] sha256:11302c0ac45386001cf5f30bd75f4891b53eb9f9cd4c50ab8d11817dbc69236d
+[sconnect/app:4.4.5] sha256:19812f3b56ade9b5bcc2945c91ce64644adf45b9e689cebca84dec6b153d60fa
+[sconnect/simulation:4.4.5] sha256:8306a36f7c34cbd79504ed7ec63dfeca0e013e1453d7a6e34e3c758403851944
+[sconnect/webconsole:4.4.5] sha256:8681c602b6e1c6c72ec4ebd91372769a50ef8859ac14a424b6dfe47a0b69e393

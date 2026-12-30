@@ -1,0 +1,110 @@
+{
+  "services": {
+    "core": {
+      "image": "sconnect/app:4.4.5",
+      "deploy": {
+        "replicas": 2,
+        "resources": {
+          "limits": {
+            "memory": "1073741824"
+          }
+        },
+        "placement": {}
+      },
+      "environment": {
+        "HTTP_BIND_PORT": "28280",
+        "SC_SERVICE_TYPE": "sc-core",
+        "SC_SIM_CLUSTER_ENABLED": "true",
+        "SC_SIM_DISCOVERY_HOST": "simulation-service",
+        "SC_SIM_DISCOVERY_PORT": "28193",
+        "SC_SIM_INTERNAL_URLS": "",
+        "SC_SIM_KAFKA_ENABLED": "true",
+        "SC_SIM_REDIS_HOST": "sim-redis",
+        "SC_SIM_SERVICE_VERSION": "4.4.5"
+      },
+      "volumes": []
+    },
+    "gateway": {
+      "image": "sconnect/gateway:4.4.5",
+      "ports": [
+        {
+          "mode": "ingress",
+          "host_ip": "127.0.0.1",
+          "target": 80,
+          "published": "28200",
+          "protocol": "tcp"
+        }
+      ],
+      "deploy": {
+        "replicas": 1,
+        "resources": {
+          "limits": {
+            "memory": "268435456"
+          }
+        },
+        "placement": {}
+      },
+      "environment": {},
+      "volumes": []
+    },
+    "sim-redis": {
+      "image": "redis:7-alpine",
+      "deploy": {
+        "replicas": 1,
+        "resources": {
+          "limits": {
+            "memory": "536870912"
+          }
+        },
+        "placement": {}
+      },
+      "environment": {},
+      "volumes": [
+        {
+          "type": "volume",
+          "target": "/data"
+        }
+      ],
+      "command": [
+        "redis-server",
+        "--appendonly",
+        "yes"
+      ]
+    },
+    "simulation-service": {
+      "image": "sconnect/simulation:4.4.5",
+      "deploy": {
+        "replicas": 2,
+        "resources": {
+          "limits": {
+            "memory": "1073741824"
+          }
+        },
+        "placement": {}
+      },
+      "environment": {
+        "SC_SIM_CLUSTER_ENABLED": "true",
+        "SC_SIM_KAFKA_ENABLED": "true",
+        "SC_SIM_REDIS_HOST": "sim-redis",
+        "SC_SIM_SERVICE_VERSION": "4.4.5"
+      },
+      "volumes": []
+    },
+    "webconsole": {
+      "image": "sconnect/webconsole:4.4.5",
+      "deploy": {
+        "replicas": 2,
+        "resources": {
+          "limits": {
+            "memory": "268435456"
+          }
+        },
+        "placement": {}
+      },
+      "environment": {
+        "CORE_HTTP_PORT": "28280"
+      },
+      "volumes": []
+    }
+  }
+}

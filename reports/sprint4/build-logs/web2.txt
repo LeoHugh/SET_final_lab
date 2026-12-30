@@ -1,0 +1,4 @@
+Reproduction: pnpm -F webconsole build (source unchanged)
+Observed rc=0
+Selected output (full source log SHA-256 f4c1d7d5a40d7080b43b476085133c3b093f8c14da9c5b21ff02ac78cdd3a90b)
+(!) Some chunks are larger than 2000 kB after minification. Consider:

@@ -70,6 +70,11 @@ HARNESS_ASSETS = (
     "AGENTS.md",
     "templates",
     "profiles",
+    "script/cluster.py",
+    "script/build_cluster.py",
+    "script/deploy/sprint4-infra.yml",
+    "script/xcontainers.sh",
+    "script/_deploy-common.sh",
     "script/xagent.ps1",
     "script/xagent.sh",
     "script/xcheck-turn.ps1",
@@ -172,7 +177,7 @@ def preflight_check(
     else:
         print("  [warn] --assignment-dir not set (agents will use existing docs/ only)")
 
-    p_docker = subprocess.run(["docker", "info"], capture_output=True, text=True)
+    p_docker = subprocess.run(["docker", "info"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     if p_docker.returncode == 0:
         print("  [ok]   Docker daemon reachable")
         for img in (base_image, dev_image):
@@ -210,7 +215,10 @@ def preflight_check(
             print("      Stage 2: tester-int + tester-reg-a + tester-reg-b -> red-light -> scrum-master TDD Gate GO")
             for slug, _ in sp.dev_slices:
                 print(f"      Stage 3: dev -> feature/{slug} (1:1 unit tests + build + --no-ff merge)")
-            print(f"      Stage 4: build 3 images (:{sp.version}) -> Docker stack up -> 3x EC1 smoke + regression + bounded fix loop")
+            if sp.sprint_id == "sprint4":
+                print("      Stage 4: mapping audit, build 4 app images, up with existing infra, 3x topology + live")
+            else:
+                print(f"      Stage 4: build 3 images (:{sp.version}) -> Docker stack up -> 3x EC1 smoke + regression + bounded fix loop")
             print(f"      Stage 5: scrum-master -> defects + 3-tier report + baseline -> tag {sp.rc_tag} & {sp.version}")
 
     if issues:
@@ -223,6 +231,13 @@ def preflight_check(
 
 def run_ec1_verification(repo: str, spec: SprintSpec, round_label: str) -> tuple[int, str]:
     """Run EC1 smoke gate (3 consecutive passes required on final green check) and archive log."""
+    if spec.sprint_id == "sprint4":
+        # Do not leak QA implementation or live response bodies to a Dev role.
+        for mode in ("topology", "live"):
+            result = sh([sys.executable, str(SCRIPT_DIR / "verify_cluster.py"), mode, "--round", round_label], repo, check=False)
+            if result.returncode:
+                return result.returncode, f"Sprint 4 {mode} checks failed. See the host audit for triage."
+        return 0, "Sprint 4 three-track checks passed"
     smoke_sh = os.path.join(repo, "tests", "qa-suite", "ec1", "smoke.sh")
     log_dir = os.path.join(repo, "reports", spec.sprint_id, "stage4-logs")
     os.makedirs(log_dir, exist_ok=True)
@@ -307,6 +322,13 @@ def execute_sprint(
     git_checkout_branch(repo, br2)
     for role in ("tester-int", "tester-reg-a", "tester-reg-b"):
         invoke_role(role, f"stage2-{role}", build_stage2_tester_prompt(spec, role), br2)
+        if spec.sprint_id == "sprint4":
+            sh(["git", "add", "--", "tests/qa-suite", "reports/sprint4/metrics.json"], repo)
+            sh(["git", "commit", "-m", f"test(sprint4): freeze {role} scripts"], repo)
+    if spec.sprint_id == "sprint4":
+        sh([sys.executable, str(SCRIPT_DIR / "verify_cluster.py"), "red"], repo)
+        sh(["git", "add", "--", "reports/sprint4/red-light"], repo)
+        sh(["git", "commit", "-m", "test(sprint4): capture 4.4.4 red-light checks"], repo)
     invoke_role("scrum-master", "stage2-sm-tdd-gate", build_stage2_sm_gate_prompt(spec), br2)
     if spec.sprint_id == "sprint4":
         gate = pathlib.Path(repo, "reports", spec.sprint_id, "stage2-tdd-gate.md")
@@ -332,6 +354,20 @@ def execute_sprint(
     stop_all_hermes()
 
     # Stage 4: Live Docker Verification + Bounded Auto-Fix Loop
+    if spec.sprint_id == "sprint4":
+        review = "feature/sprint4-mapping"
+        git_checkout_branch(repo, review)
+        invoke_role("scrum-master", "stage3-mapping",
+                    "按冻结 backlog 及测试用例复核 UC-11..14 映射。仅写 reports/sprint4/mapping.md，"
+                    "全部覆盖才单列 mapping=GO，否则 mapping=NO-GO 。不能宣称实测通过。", review)
+        mapping = pathlib.Path(repo, "reports/sprint4/mapping.md")
+        if not mapping.exists() or "mapping=GO" not in mapping.read_text(encoding="utf-8").splitlines():
+            raise RuntimeError("Sprint 4 mapping audit incomplete")
+        git_commit_and_merge_noff(repo, review, "docs(sprint4): mapping audit", "Merge Sprint 4 mapping")
+        if any(not os.environ.get(key) for key in ("SC_TOKEN", "SC_ADMIN_TOKEN", "SC_MODEL_ID")):
+            raise RuntimeError("Sprint 4 live test credentials or model ID missing. EC1 blocked. No release.")
+        sh([sys.executable, "script/cluster.py", "build"], repo)
+        sh([sys.executable, "script/cluster.py", "up"], repo)
     passed = False
     for fix_round in range(max_fix_rounds + 1):
         rc, out = run_ec1_verification(repo, spec, f"round-{fix_round + 1}")
@@ -342,6 +378,8 @@ def execute_sprint(
             if rc2 == 0 and rc3 == 0:
                 passed = True
                 break
+        if spec.sprint_id == "sprint4":
+            raise RuntimeError("Sprint 4 checks failed or blocked. Review sanitized host evidence before assigning a defect. No release.")
         if fix_round >= max_fix_rounds:
             break
         fix_br = f"fix/{spec.sprint_id}-stage4-round-{fix_round + 1}"
@@ -356,6 +394,9 @@ def execute_sprint(
     if not passed:
         raise RuntimeError(f"{spec.sprint_id} Stage 4 did not achieve 3/3 EC1 green within {max_fix_rounds} fix round(s)")
 
+    if spec.sprint_id == "sprint4":
+        git_checkout_branch(repo, "feature/sprint4-verification")
+        git_commit_and_merge_noff(repo, "feature/sprint4-verification", "test(sprint4): archive verified rounds", "Merge verification")
     # Stage 5: Scrum-Master Closeout Reports & Immutable Release Tagging
     br5 = f"feature/{spec.sprint_id}-stage5-closeout"
     git_checkout_branch(repo, br5)

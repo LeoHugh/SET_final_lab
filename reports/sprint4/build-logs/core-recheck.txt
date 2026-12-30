@@ -1,0 +1,8 @@
+Reproduction: python script/build_cluster.py core-tests
+Observed rc=0
+Selected output (full source log SHA-256 964a799ff2df16c0d51a9daaae19c020f65eda6a67ef1d30ee500a40c8f18817)
+[INFO] Tests run: 251, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Creating repackaged archive /reactor/deliverable/core/src/application/target/sconnect-4.4.1-SNAPSHOT-boot.jar with classifier boot
+[INFO] BUILD SUCCESS
+[INFO] Total time:  30.604 s
+[INFO] Finished at: 2026-12-30T15:58:41Z

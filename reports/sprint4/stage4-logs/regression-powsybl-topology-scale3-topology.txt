@@ -1,0 +1,6 @@
+regression-powsybl bash run-sprint4.sh --topology  rc=0
+[INFO] TC-CLSIM-0001 topology source=/topology.json services=['core', 'gateway', 'sim-redis', 'simulation-service', 'webconsole']
+[INFO] TC-CLSIM-0001 core.deploy.replicas=2
+[INFO] TC-CLSIM-0001 webconsole.deploy.replicas=2
+[INFO] TC-CLSIM-0001 simulation-service.deploy.replicas=3
+[PASS] TC-CLSIM-0001 拓扑契约满足：5 服务齐全、simulation-service 单一可扩容服务名无 container_name、无共享文件系统、sim-redis AOF、镜像 4.4.5 无 :latest

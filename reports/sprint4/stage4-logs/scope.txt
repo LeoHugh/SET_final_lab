@@ -1,0 +1,20 @@
+Sprint 4 host verification scope, 4.4.5 candidate
+No complete two-Core installation. EC1 not met. EC2=NO-GO. No release tags.
+Build excerpts in ../build-logs. Core -Dtest=*Simulation*Test,*Cluster*Test,*Redis*Test,*Admission*Test,*Idempotency*Test (265, rc 0).
+Simulation Maven clean verify (132, rc 0). These are module tests, including unit doubles, not 397 acceptance cases.
+Host ran Linux builds from disposable copies with netty-mqtt reactor and exclusions limited to Windows winsw and unavailable DAO test classifier.
+Four local Docker IDs recorded, no registry push. Toolchain for this run: sconnect/sprint4-toolchain:4.4.5.
+python script/cluster.py check, rc 0. python script/agents/orchestrator/run_pipeline.py --repo . --sprints 4 --dry-run, rc 0.
+Temporary render using xaccount.example with generated test inputs: rc 0. No secret material is in scope.
+Host ran the three QA scripts in dedicated containers via script/agents/orchestrator/verify_cluster.py.
+red --round recheck (tag 4.4.4): fixtures rc 0, three topology rc 1 as expected. Host verification rc 0.
+topology --round default (4.4.5) and SIM_REPLICAS=3 topology --round n3-final: six checks each, all rc 0.
+Earlier scale3 failed on a hardcoded expected count in A and B. Initial n3 had one offline sample receiving SIM_REPLICAS=3. Fixed in host adapter, sample always has 2.
+Only TC-CLINT-0001..0003, TC-CLREG-0001, TC-CLSIM-0001 have topology output. Check the test descriptions before assigning any verdict. Other 15 cases NOT_EXECUTED or BLOCKED.
+Component probes do not substitute for authenticated live tests. All have separate excerpts.
+gateway-probe3: disposable project with no Core. discovery3: Kafka off, two Java service objects in a single JVM for admission. cross-node1: distinct JVMs, binary test object.
+kafka3: two real simulation consumers, selected partitions from two distinct worker addresses, Redis and one ephemeral Kafka broker. No gateway or Core.
+postgres1: Core DAO & SQL + Spring transaction template with real PostgreSQL, not a full application or default-account startup.
+Live suite, cross-Core login/revocation/WS/failover, live resize under Kafka load, UC01..10 and 3 consecutive EC1 rounds NOT_EXECUTED.
+The full containers stack needs initialized SConnect infrastructure, a local xaccount, authenticated accounts and model ID. No configured xaccount. Host resource headroom too low for full stack.
+Run instructions in SPRINT4.md. Do not infer release, coverage, cost, task delivery guarantees or E2E from these results.
