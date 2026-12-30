@@ -79,6 +79,7 @@ def check_test_case_library_purity() -> list[str]:
 def find_bash() -> str:
     for cand in [
         r"C:\Program Files\Git\bin\bash.exe",
+        os.path.join(os.path.dirname(shutil.which("git") or ""), "..", "bin", "bash.exe") if os.name == "nt" else None,
         shutil.which("bash"),
     ]:
         if cand and os.path.isfile(cand):

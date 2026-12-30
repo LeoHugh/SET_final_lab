@@ -88,6 +88,28 @@ SPRINT_SPECS: List[SprintSpec] = [
             ("pbi-15-ha-compose-webconsole", "Implement dual-replica HA script/deploy/app.yml (pinned container_name simulation-service-1/2, restart: always, 1536m/2cpus), flip SC_SIM_RATE_LIMIT_ENABLED=true & 4.4.4 env, idempotent sconnect_edge seed in xinfra.sh, Kafka 4-partition setup in xcontainers.sh, and admin-only webconsole /simulation/ops view (zero v-html)."),
         ),
     ),
+    SprintSpec(
+        sprint_id="sprint4", version="4.4.5", prev_version="4.4.4", rc_tag="rc-4.4.5",
+        pbi_range="PBI-19..PBI-22",
+        theme=(
+            "鲁瑞特，统一原生微服务。保留 SConnect 与 PowSyBl 契约，单机 Docker Compose，"
+            "一个 Nginx 网关/LB 对外 28200，根路径负载均衡至 2 个无状态 webconsole，"
+            "/api 和 WebSocket 经网关到 2 个唯一实例 ID 的 Core 鉴权。"
+            "用 Docker 内置 DNS 服务注册发现，服务名 simulation-service，N 个副本，缺省 2。"
+            "同步调用动态发现健康实例，Kafka 消费组分摊异步任务。"
+            "跨实例可见的业务状态全下沉 Redis/DB，Redis 开 AOF，禁止依赖共享目录。"
+            "任务、租户、权限、全局限流和幂等以数据库事务或 Redis 原子操作为准。"
+            "验收覆盖 2→3→2 动态伸缩、Core 切换、跨节点登录/撤权、故障重试、重复交付、"
+            "全停降级、并发正确性与真实潮流结果。定义 UC-11..14 的 MF/AF 和各轨分工，"
+            "保持既有接口、UC-01..10、开关与 400/503/429 顺序。"
+        ),
+        dev_slices=(
+            ("s4-discovery", "Dynamic discovery, HTTP failover and cluster-wide health/capacity. No static endpoints in cluster mode."),
+            ("s4-state", "Move shared model/result/diagram state into persistent Redis. Core DAO owns SQL, simulation never receives DB credentials."),
+            ("s4-consistency", "Enforce atomic admission, idempotent task transitions, cross-node cancellation, WS notification fanout and tenant boundaries."),
+            ("s4-gateway", "Provide cluster deployment and gateway in deliverable/productservices/config/cluster, keep dev inside deliverable/."),
+        ),
+    ),
 ]
 
 
@@ -106,7 +128,7 @@ Objective:
 - Inspect `/workspace/assignment/` (the raw course assignment & lectures), `/workspace/docs/01-architecture/`, `/workspace/docs/02-requirements/contracts/`, and any prior sprint backlog/baseline reports.
 - Author and freeze `/workspace/docs/02-requirements/{spec.sprint_id}-backlog.md` covering `{spec.pbi_range}`:
   {spec.theme}
-- Define numbered Acceptance Criteria (`AC-*`), exact UC-01..UC-10 MF/AF path ownership, HTTP/error-code precedence, frozen 11 feature flags snapshot, Stage 2 three-track test guidance, and Stage 3 vertical slice plan.
+- Define numbered Acceptance Criteria (`AC-*`), exact MF/AF ownership for existing and new UCs, HTTP/error-code precedence, frozen 11 feature flags snapshot, Stage 2 three-track test guidance, and Stage 3 vertical slice plan.
 - Ensure contracts remain single-source-of-truth and zero human sign-off tables exist.
 
 {COMMON_GUARDRAILS}
@@ -143,9 +165,9 @@ Objective:
 2. Verify:
    - Global TC ID uniqueness (`duplicates == 0`),
    - Strict 7-column format compliance and 1:N purity (ZERO execution-status markers like `待红灯`/`待执行` inside static `test-cases-*.md` libraries),
-   - UC-01..UC-10 MF/AF traceability (`Gap == 0`, `Blocked == 0` for in-scope paths),
+   - MF/AF traceability for all in-scope UCs (`Gap == 0`, `Blocked == 0` for in-scope paths),
    - Red-light & fixture logs archived under `/workspace/reports/{spec.sprint_id}/red-light/`.
-3. Write `/workspace/reports/{spec.sprint_id}/stage2-tdd-gate.md` with an explicit `gate=GO` or `gate=NO-GO` verdict and exact numeric evidence (zero human sign-off tables).
+3. Write `/workspace/reports/{spec.sprint_id}/stage2-tdd-gate.md` with a standalone line gate=GO or gate=NO-GO and exact numeric evidence (zero human sign-off tables).
 
 {COMMON_GUARDRAILS}
 """.strip()
@@ -196,7 +218,7 @@ Objective:
    - `/workspace/reports/{spec.sprint_id}/test-runs/run-{spec.version}-*.md` (1:N Test Run execution result reports per round — Template §2.5 — carrying each `TC ID`, expected assertion, actual result, verdict, log path, and linked `BUG ID`)
    - `/workspace/reports/{spec.sprint_id}/defects-{spec.sprint_id}.md` (full-attribute defect ledger; verify open Blocker=0, Critical=0)
    - `/workspace/reports/{spec.sprint_id}/{spec.sprint_id.capitalize()}_阶段报告.md` (3-tier report: 4.1 objective data -> 4.2 5-dim analysis -> 4.3 McCall 11-factor weighted score + GO/Conditional GO/NO-GO verdict)
-   - `/workspace/docs/04-baseline/{spec.sprint_id.capitalize()}_基线与封板报告.md` (release baseline, 3 pinned `{spec.version}` image SHA-256 digests, 11 frozen feature flags, 5 `features` snapshot, verified gate commands & evidence index)
+   - `/workspace/docs/04-baseline/{spec.sprint_id.capitalize()}_基线与封板报告.md` (include standalone line EC2=GO only after full regression evidence, otherwise EC2=NO-GO. Release baseline, 3 pinned `{spec.version}` image SHA-256 digests, 11 frozen feature flags, 5 `features` snapshot, verified gate commands & evidence index)
 
 {COMMON_GUARDRAILS}
 """.strip()

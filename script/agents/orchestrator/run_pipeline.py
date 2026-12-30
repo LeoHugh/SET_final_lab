@@ -277,9 +277,9 @@ def execute_sprint(
             model_cfg=cfg,
             keep_warm=keep_warm,
         )
+        xc = run_xcheck(repo, role, spec.sprint_id, label)
         if r.returncode != 0:
             raise RuntimeError(f"Role {role} ({label}) exited with code {r.returncode}")
-        xc = run_xcheck(repo, role, spec.sprint_id, label)
         if xc.returncode != 0:
             raise RuntimeError(f"xcheck-turn FAILED for {role}/{label} on branch {branch}")
 
@@ -308,6 +308,10 @@ def execute_sprint(
     for role in ("tester-int", "tester-reg-a", "tester-reg-b"):
         invoke_role(role, f"stage2-{role}", build_stage2_tester_prompt(spec, role), br2)
     invoke_role("scrum-master", "stage2-sm-tdd-gate", build_stage2_sm_gate_prompt(spec), br2)
+    if spec.sprint_id == "sprint4":
+        gate = pathlib.Path(repo, "reports", spec.sprint_id, "stage2-tdd-gate.md")
+        if not gate.is_file() or "gate=GO" not in gate.read_text(encoding="utf-8").splitlines():
+            raise RuntimeError("No standalone gate=GO from the Stage 2 auditor. Do not start implementation.")
     git_commit_and_merge_noff(
         repo, br2,
         f"test({spec.sprint_id}): add 3-track TDD test cases, fixtures, red-light logs & SM TDD Gate GO",
@@ -362,6 +366,10 @@ def execute_sprint(
         f"docs({spec.sprint_id}): complete Stage 5 defects, 3-tier report & {spec.version} baseline",
         f"Merge {br5} into main ({spec.sprint_id} {spec.version} Closeout)",
     )
+    if spec.sprint_id == "sprint4":
+        baseline = pathlib.Path(repo, "docs", "04-baseline", "Sprint4_基线与封板报告.md")
+        if not baseline.is_file() or "EC2=GO" not in baseline.read_text(encoding="utf-8").splitlines():
+            raise RuntimeError("EC2 release evidence missing. No release tags created.")
     if spec.rc_tag:
         git_tag_immutable(repo, spec.rc_tag, f"Release Candidate {spec.version} ({spec.sprint_id})")
     git_tag_immutable(repo, spec.version, f"SConnect {spec.version} Release ({spec.sprint_id})")

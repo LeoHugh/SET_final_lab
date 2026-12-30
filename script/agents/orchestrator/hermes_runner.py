@@ -155,9 +155,14 @@ import glob, json, os, shutil, sys
 
 role = sys.argv[1]
 reset_gs = sys.argv[2] == "1"
-cfg = json.loads(sys.argv[3])
+cfg = json.loads(sys.stdin.readline())
+os.umask(0o077)
+os.chown("/opt/data", 10000, 10000)
+os.chmod("/opt/data", 0o700)
 base = f"/opt/data/profiles/{role}"
 os.makedirs(f"{base}/skills", exist_ok=True)
+os.chown("/opt/data/profiles", 10000, 10000)
+os.chmod("/opt/data/profiles", 0o700)
 os.makedirs(f"{base}/cache", exist_ok=True)
 
 shutil.copyfile("/seed/SOUL.md", f"{base}/SOUL.md")
@@ -218,8 +223,11 @@ if reset_gs:
 
 for root, dirs, files in os.walk(base):
     os.chown(root, 10000, 10000)
+    os.chmod(root, 0o700)
     for fn in files:
         os.chown(os.path.join(root, fn), 10000, 10000)
+        if fn in ("SOUL.md", ".env", "config.yaml"):
+            os.chmod(os.path.join(root, fn), 0o600)
 """
     r_init = subprocess.run(
         [
@@ -227,9 +235,9 @@ for root, dirs, files in os.walk(base):
             "--mount", f"type=volume,source={volume},target=/opt/data",
             "--mount", f"type=bind,source={profile_dir},target=/seed,readonly",
             "--entrypoint", "python3", "python:3.12-slim", "-c", init_py,
-            role, "1" if reset_gateway_state else "0", cfg_payload,
+            role, "1" if reset_gateway_state else "0",
         ],
-        input=task_text,
+        input=cfg_payload + "\n" + task_text,
         text=True,
         encoding="utf-8",
         capture_output=True,
@@ -281,7 +289,11 @@ def _ensure_hot_container(
     if assignment_dir and os.path.isdir(assignment_dir):
         mounts.append(f"type=bind,source={os.path.abspath(assignment_dir)},target=/workspace/assignment,readonly")
 
+    # All profiles use uid 10000. Hide previous roles' conversations and artifacts.
     extra = ["--name", target]
+    for other in ALL_ROLES:
+        if other != role:
+            extra += ["--tmpfs", f"/opt/data/profiles/{other}:ro,noexec,nosuid,size=64k"]
     if role == "ba":
         req_dir = os.path.join(repo, "docs", "02-requirements")
         os.makedirs(req_dir, exist_ok=True)
@@ -407,6 +419,11 @@ def run_hermes(
     )
     elapsed = time.time() - t0
     print(f"=== {role} RC={r.returncode} ({elapsed:.1f}s) ===", flush=True)
+    # Scrub known credentials before sending diagnostics to the host or logs.
+    for key, value in (model_cfg.env_vars if model_cfg and model_cfg.env_vars else {}).items():
+        if value and key.endswith(("_KEY", "_TOKEN")):
+            r.stdout = (r.stdout or "").replace(value, "[redacted]")
+            r.stderr = (r.stderr or "").replace(value, "[redacted]")
     if log_path:
         os.makedirs(os.path.dirname(log_path), exist_ok=True)
         with open(log_path, "w", encoding="utf-8") as lf:
