@@ -842,6 +842,55 @@
         "first_seen": 1798646651.8131359,
         "last_seen": 1798646655.4730039
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-30T16:14:49Z",
+      "role": "dev",
+      "label": "fix-s4-replay",
+      "branch": "fix/fix-s4-replay",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/service/setup/SimulationSchemaMigrationService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationOrchestrationService.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationOrchestrationServiceTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationSchemaMigrationServiceTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-5ca7b41e0e461be3d84336d9f1c06f99aa052e3273a1ad4dd792e7f7f452ad81",
+        "model": "deepseek-flash",
+        "api_call_count": 6,
+        "input_tokens": 28313,
+        "output_tokens": 6307,
+        "cache_read_tokens": 161024,
+        "reasoning_tokens": 4916,
+        "estimated_cost_usd": 0.008514222,
+        "cost_status": "estimated",
+        "first_seen": 1798647132.4727876,
+        "last_seen": 1798647182.4437444
+      }
     }
   ]
 }

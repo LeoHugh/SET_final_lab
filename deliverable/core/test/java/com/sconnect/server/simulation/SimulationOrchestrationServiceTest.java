@@ -44,6 +44,9 @@ import com.sconnect.server.simulation.model.CoreSimulationContracts.TaskResultSu
 import com.sconnect.server.simulation.model.CoreSimulationException;
 import com.sconnect.server.simulation.service.CoreSharedStorageService;
 import com.sconnect.server.simulation.service.CoreSharedStorageService.StoredModel;
+import com.sconnect.server.simulation.service.SimulationClusterAdmissionService;
+import com.sconnect.server.simulation.service.SimulationClusterAdmissionService.AdmissionDecision;
+import com.sconnect.server.simulation.service.SimulationClusterAdmissionService.Outcome;
 import com.sconnect.server.simulation.service.SimulationInternalClient;
 import com.sconnect.server.simulation.service.SimulationOrchestrationService;
 import com.sconnect.server.simulation.service.SimulationParameterValidator;
@@ -161,6 +164,18 @@ class SimulationOrchestrationServiceTest {
                 null, null, null, null, null,
                 null, null, null, null, null,
                 "trace-orig", USER_ID, CREATED_TIME,
+                null, null, null, UPDATED_TIME,
+                ModelSourceType.BUILT_IN, ModelFormat.XIIDM);
+    }
+
+    private static TaskRow taskRowCreatedBy(UUID tenantId, UUID createdBy, SimulationTaskStatus status) {
+        return new TaskRow(
+                TASK_ID, tenantId, MODEL_ID, MODEL_SHA256, "Load flow run",
+                SimulationTaskType.LOAD_FLOW, status, 40,
+                "{\"mode\":\"AC\"}",
+                null, null, null, null, null,
+                null, null, null, null, null,
+                "trace-orig", createdBy, CREATED_TIME,
                 null, null, null, UPDATED_TIME,
                 ModelSourceType.BUILT_IN, ModelFormat.XIIDM);
     }
@@ -2081,5 +2096,99 @@ class SimulationOrchestrationServiceTest {
 
         assertThat(service.sweepTimedOutTasks()).isEqualTo(0);
         verifyNoInteractions(internalClient, wsNotifier);
+    }
+
+    // --- Sprint 4 PBI-21 idempotent replay must observe a committed DB row ---
+
+    private SimulationOrchestrationService clusterService(SimulationClusterAdmissionService admissionService) {
+        return new SimulationOrchestrationService(properties, internalClient, storageService, repository,
+                validator, violationStubService, wsNotifier, kafkaBridge, null, admissionService);
+    }
+
+    private static SimulationClusterAdmissionService hitAdmission(UUID taskId) {
+        SimulationClusterAdmissionService admissionService = mock(SimulationClusterAdmissionService.class);
+        when(admissionService.isActive()).thenReturn(true);
+        when(admissionService.admit(eq(TENANT_ID), eq(USER_ID),
+                eq(SimulationClusterAdmissionService.ROUTE_SUBMIT_TASK), eq("idem-replay"),
+                anyString(), any(UUID.class)))
+                .thenReturn(new AdmissionDecision(Outcome.HIT, taskId, 0L, 4L));
+        return admissionService;
+    }
+
+    @Test
+    void idempotentReplayWaitsForDelayedCommitAndReturnsCommittedDatabaseRow() {
+        SimulationClusterAdmissionService admissionService = hitAdmission(TASK_ID);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(TENANT_ID, false)));
+        when(repository.findTaskById(TASK_ID))
+                .thenReturn(Optional.empty(), Optional.of(taskRow(TENANT_ID, SimulationTaskStatus.SUCCEEDED)));
+
+        SimulationTaskResponse response = clusterService(admissionService).submitTask(
+                TENANT_ID, USER_ID, validBody(), "trace-replay", "idem-replay");
+
+        assertThat(response.taskId()).isEqualTo(TASK_ID.toString());
+        assertThat(response.status()).isEqualTo(SimulationTaskStatus.SUCCEEDED);
+        assertThat(response.traceId()).isEqualTo("trace-orig");
+        assertThat(response.createdBy()).isEqualTo(USER_ID.toString());
+        verify(repository, times(2)).findTaskById(TASK_ID);
+        verify(repository, never()).insertTaskWithOutbox(any(), any());
+        verify(admissionService, never()).release(any());
+    }
+
+    @Test
+    void idempotentReplayTimesOutWith503InsteadOfFabricatingPendingTask() {
+        SimulationClusterAdmissionService admissionService = hitAdmission(TASK_ID);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(TENANT_ID, false)));
+        when(repository.findTaskById(TASK_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> clusterService(admissionService).submitTask(
+                TENANT_ID, USER_ID, validBody(), "trace-replay", "idem-replay"))
+                .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                    assertThat(e.getHttpStatus()).isEqualTo(503);
+                    assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.SERVICE_UNAVAILABLE);
+                });
+        verify(repository, never()).insertTaskWithOutbox(any(), any());
+        verify(admissionService, never()).release(any());
+    }
+
+    @Test
+    void idempotentReplayDatabaseFailureThrows503() {
+        SimulationClusterAdmissionService admissionService = hitAdmission(TASK_ID);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(TENANT_ID, false)));
+        when(repository.findTaskById(TASK_ID)).thenThrow(new RuntimeException("db unavailable"));
+
+        assertThatThrownBy(() -> clusterService(admissionService).submitTask(
+                TENANT_ID, USER_ID, validBody(), "trace-replay", "idem-replay"))
+                .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                    assertThat(e.getHttpStatus()).isEqualTo(503);
+                    assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.SERVICE_UNAVAILABLE);
+                });
+        verify(repository, times(1)).findTaskById(TASK_ID);
+    }
+
+    @Test
+    void idempotentReplayRejectsRowOwnedByAnotherTenantOrUser() {
+        SimulationClusterAdmissionService tenantAdmission = hitAdmission(TASK_ID);
+        when(repository.findModelById(MODEL_ID)).thenReturn(Optional.of(modelRow(TENANT_ID, false)));
+        when(repository.findTaskById(TASK_ID))
+                .thenReturn(Optional.of(taskRow(OTHER_TENANT_ID, SimulationTaskStatus.PENDING)));
+
+        assertThatThrownBy(() -> clusterService(tenantAdmission).submitTask(
+                TENANT_ID, USER_ID, validBody(), "trace-replay", "idem-replay"))
+                .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                    assertThat(e.getHttpStatus()).isEqualTo(403);
+                    assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.TENANT_ACCESS_DENIED);
+                });
+
+        SimulationClusterAdmissionService userAdmission = hitAdmission(TASK_ID);
+        when(repository.findTaskById(TASK_ID))
+                .thenReturn(Optional.of(taskRowCreatedBy(TENANT_ID, UUID.randomUUID(),
+                        SimulationTaskStatus.PENDING)));
+
+        assertThatThrownBy(() -> clusterService(userAdmission).submitTask(
+                TENANT_ID, USER_ID, validBody(), "trace-replay", "idem-replay"))
+                .isInstanceOfSatisfying(CoreSimulationException.class, e -> {
+                    assertThat(e.getHttpStatus()).isEqualTo(403);
+                    assertThat(e.getSimulationErrorCode()).isEqualTo(SimulationErrorCode.TENANT_ACCESS_DENIED);
+                });
     }
 }

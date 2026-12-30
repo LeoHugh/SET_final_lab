@@ -9,6 +9,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import com.sconnect.server.common.data.User;
 import com.sconnect.server.common.data.id.TenantId;
 import com.sconnect.server.common.data.security.Authority;
@@ -31,6 +32,9 @@ public class SimulationSchemaMigrationService {
     public static final String DEFAULT_TENANT_ADMIN_EMAIL = "tenant@sconnect.org";
     public static final String DEFAULT_ENGINEER_EMAIL = "sim@sconnect.org";
     public static final String DEFAULT_ENGINEER_PASSWORD = "simulation";
+    public static final long MIGRATION_ADVISORY_LOCK_KEY = 440502026L;
+    public static final String MIGRATION_LOCK_SQL =
+            "SELECT pg_advisory_xact_lock(" + MIGRATION_ADVISORY_LOCK_KEY + ")";
 
     public static final List<String> SCHEMA_STATEMENTS = List.of(
             """
@@ -130,11 +134,16 @@ public class SimulationSchemaMigrationService {
     }
 
     @EventListener(ApplicationReadyEvent.class)
+    @Transactional
     public void onApplicationReady() {
         migrate();
     }
 
+    @Transactional
     public void migrate() {
+        // Serialize concurrent cores on a transaction-scoped PostgreSQL advisory lock so the DDL
+        // and the default engineer seed commit atomically in the same transaction.
+        jdbcTemplate.queryForList(MIGRATION_LOCK_SQL);
         ensureSchema();
         seedDefaultSimulationEngineer();
     }
