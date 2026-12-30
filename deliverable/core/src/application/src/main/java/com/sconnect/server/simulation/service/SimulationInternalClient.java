@@ -6,6 +6,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sconnect.common.util.JacksonUtil;
 import com.sconnect.server.simulation.config.CoreSimulationProperties;
+import com.sconnect.server.simulation.config.SimulationReplicaDiscovery;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.BuiltInCaseDescriptor;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.ElementSummary;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.ModelValidationResponse;
@@ -22,17 +23,26 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Internal-only HTTP client for simulation-service ({@code /internal/simulation/v1/**}).
  * Every call carries {@code X-Internal-Token}; transport errors, timeouts, non-2xx responses
  * and unhealthy actuator states surface as {@code 503 SIM-503-001}, unknown built-in cases as
  * {@code 404 SIM-404-001}.
+ *
+ * <p>Sprint 4 (4.4.5) PBI-20: replica URLs are resolved dynamically from Docker DNS when
+ * {@code SC_SIM_CLUSTER_ENABLED=true} (see {@link SimulationReplicaDiscovery}). Calls are spread
+ * round-robin across the currently discovered replicas, fail over to the next replica on transport
+ * errors / HTTP 5xx within a bounded retry budget ({@code <= 2s}), never replay against the same
+ * replica and never swallow valid 4xx responses. Health checks and metrics scrape every currently
+ * discovered replica individually instead of sampling the first URL.</p>
  */
 @Service
 public class SimulationInternalClient {
@@ -44,6 +54,7 @@ public class SimulationInternalClient {
     private static final Duration CONNECT_TIMEOUT = Duration.ofMillis(1200);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration PROBE_TIMEOUT = Duration.ofMillis(1500);
+    private static final Duration FAILOVER_BUDGET = Duration.ofMillis(1900);
     private static final Logger log = LoggerFactory.getLogger(SimulationInternalClient.class);
 
     public record ReplicaMetricsSnapshot(
@@ -59,17 +70,30 @@ public class SimulationInternalClient {
     }
 
     private final CoreSimulationProperties properties;
+    private final SimulationReplicaDiscovery discovery;
     private final HttpClient httpClient;
     private final Map<String, ElementSummary> elementSummaryCache = new ConcurrentHashMap<>();
+    private final AtomicInteger roundRobin = new AtomicInteger(0);
 
     @Autowired
     public SimulationInternalClient(CoreSimulationProperties properties) {
-        this(properties, HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
+        this(properties, new SimulationReplicaDiscovery(), HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
     }
 
     SimulationInternalClient(CoreSimulationProperties properties, HttpClient httpClient) {
+        this(properties, new SimulationReplicaDiscovery(), httpClient);
+    }
+
+    public SimulationInternalClient(CoreSimulationProperties properties,
+                                    SimulationReplicaDiscovery discovery,
+                                    HttpClient httpClient) {
         this.properties = properties;
+        this.discovery = discovery == null ? new SimulationReplicaDiscovery() : discovery;
         this.httpClient = httpClient;
+    }
+
+    public boolean isClusterMode() {
+        return discovery.isClusterEnabled();
     }
 
     public List<BuiltInCaseDescriptor> listBuiltIn() {
@@ -99,14 +123,15 @@ public class SimulationInternalClient {
     }
 
     /**
-     * PBI-12 / PBI-15 / AC-15-7: broadcasts cooperative cancel to all configured simulation-service
-     * replicas so the replica holding a RUNNING task interrupts it while others record a tombstone.
+     * PBI-12 / PBI-15 / AC-15-7: broadcasts cooperative cancel to all currently discovered
+     * simulation-service replicas so the replica holding a RUNNING task interrupts it while others
+     * record a tombstone.
      */
     public void cancelTask(UUID taskId) {
         if (taskId == null) {
             throw CoreSimulationException.badRequest("taskId is required", "taskId", null, "UUID");
         }
-        List<String> urls = replicaUrls();
+        List<String> urls = discoveredReplicaUrls();
         boolean anySucceeded = false;
         for (String baseUrl : urls) {
             try {
@@ -134,7 +159,7 @@ public class SimulationInternalClient {
     }
 
     public int healthyReplicaCount() {
-        List<String> urls = replicaUrls();
+        List<String> urls = discoveredReplicaUrls();
         if (urls.isEmpty()) {
             return 0;
         }
@@ -148,8 +173,8 @@ public class SimulationInternalClient {
     }
 
     public List<ReplicaMetricsSnapshot> scrapeReplicaMetrics() {
-        List<String> urls = replicaUrls();
-        List<ReplicaMetricsSnapshot> snapshots = new java.util.ArrayList<>(urls.size());
+        List<String> urls = discoveredReplicaUrls();
+        List<ReplicaMetricsSnapshot> snapshots = new ArrayList<>(urls.size());
         for (int i = 0; i < urls.size(); i++) {
             String baseUrl = urls.get(i);
             String replicaId = deriveReplicaId(baseUrl, i + 1);
@@ -206,19 +231,42 @@ public class SimulationInternalClient {
         }
     }
 
-    private List<String> replicaUrls() {
-        List<String> urls = properties.resolvedInternalUrls();
-        if (!urls.isEmpty()) {
+    /**
+     * Current replica URLs in discovery order (no round-robin rotation). Used for health checks,
+     * metrics and cancel broadcast so every discovered replica is reported.
+     */
+    public List<String> discoveredReplicaUrls() {
+        List<String> urls = discovery.resolveUrls(properties);
+        return urls == null ? List.of() : urls;
+    }
+
+    /**
+     * Load-balanced replica URLs: a rotated view of {@link #discoveredReplicaUrls()} starting at the
+     * next round-robin replica. Empty in cluster mode when DNS currently yields no instance (never
+     * falls back to the static URL); legacy static resolution is preserved when cluster mode is off.
+     */
+    public List<String> replicaUrls() {
+        List<String> urls = discoveredReplicaUrls();
+        if (urls.size() <= 1) {
             return urls;
         }
-        String fallback = properties.getInternalUrl() == null ? "" : properties.getInternalUrl().trim();
-        return fallback.isEmpty() ? List.of() : List.of(fallback);
+        int start = Math.floorMod(roundRobin.getAndIncrement(), urls.size());
+        List<String> rotated = new ArrayList<>(urls.size());
+        for (int i = 0; i < urls.size(); i++) {
+            rotated.add(urls.get((start + i) % urls.size()));
+        }
+        return List.copyOf(rotated);
     }
 
     private static String deriveReplicaId(String baseUrl, int index) {
         try {
-            String host = URI.create(baseUrl).getHost();
+            URI uri = URI.create(baseUrl);
+            String host = uri.getHost();
             if (host != null && !host.isBlank()) {
+                int port = uri.getPort();
+                if (port > 0 && port != 28193) {
+                    return host + ":" + port;
+                }
                 return host;
             }
         } catch (RuntimeException ignored) {
@@ -334,15 +382,43 @@ public class SimulationInternalClient {
 
     private HttpResponse<String> sendString(String path, String method, String payload) {
         List<String> urls = replicaUrls();
+        if (urls.isEmpty()) {
+            throw CoreSimulationException.serviceUnavailable();
+        }
+        long budgetDeadline = System.nanoTime() + FAILOVER_BUDGET.toNanos();
         CoreSimulationException lastFailure = null;
-        for (String baseUrl : urls) {
+        for (int i = 0; i < urls.size(); i++) {
+            String baseUrl = urls.get(i);
+            Duration timeout = attemptTimeout(i, budgetDeadline);
+            if (timeout == null) {
+                break;
+            }
             try {
-                return sendStringTo(baseUrl, path, method, payload, REQUEST_TIMEOUT);
+                HttpResponse<String> response = sendStringTo(baseUrl, path, method, payload, timeout);
+                if (response.statusCode() >= 500 && i < urls.size() - 1) {
+                    log.warn("Simulation replica {} returned HTTP {} for {}; failing over", baseUrl,
+                            response.statusCode(), path);
+                    lastFailure = CoreSimulationException.serviceUnavailable();
+                    continue;
+                }
+                return response;
             } catch (CoreSimulationException e) {
                 lastFailure = e;
             }
         }
         throw lastFailure != null ? lastFailure : CoreSimulationException.serviceUnavailable();
+    }
+
+    private Duration attemptTimeout(int attempt, long budgetDeadlineNanos) {
+        if (attempt == 0) {
+            return REQUEST_TIMEOUT;
+        }
+        long remainingNanos = budgetDeadlineNanos - System.nanoTime();
+        if (remainingNanos <= 0) {
+            return null;
+        }
+        long remainingMs = Math.max(1, remainingNanos / 1_000_000);
+        return Duration.ofMillis(Math.min(REQUEST_TIMEOUT.toMillis(), remainingMs));
     }
 
     private HttpResponse<String> sendStringTo(String baseUrl, String path, String method, String payload, Duration timeout) {
@@ -360,11 +436,27 @@ public class SimulationInternalClient {
 
     private HttpResponse<byte[]> sendBytes(String path) {
         List<String> urls = replicaUrls();
+        if (urls.isEmpty()) {
+            throw CoreSimulationException.serviceUnavailable();
+        }
+        long budgetDeadline = System.nanoTime() + FAILOVER_BUDGET.toNanos();
         CoreSimulationException lastFailure = null;
-        for (String baseUrl : urls) {
-            HttpRequest req = requestFor(baseUrl, path, "GET", null, REQUEST_TIMEOUT);
+        for (int i = 0; i < urls.size(); i++) {
+            String baseUrl = urls.get(i);
+            Duration timeout = attemptTimeout(i, budgetDeadline);
+            if (timeout == null) {
+                break;
+            }
+            HttpRequest req = requestFor(baseUrl, path, "GET", null, timeout);
             try {
-                return httpClient.send(req, HttpResponse.BodyHandlers.ofByteArray());
+                HttpResponse<byte[]> response = httpClient.send(req, HttpResponse.BodyHandlers.ofByteArray());
+                if (response.statusCode() >= 500 && i < urls.size() - 1) {
+                    log.warn("Simulation replica {} returned HTTP {} for {}; failing over", baseUrl,
+                            response.statusCode(), path);
+                    lastFailure = CoreSimulationException.serviceUnavailable();
+                    continue;
+                }
+                return response;
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw CoreSimulationException.serviceUnavailable();

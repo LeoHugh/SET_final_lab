@@ -10,6 +10,7 @@ import com.sconnect.server.common.data.security.Authority;
 import com.sconnect.server.dao.user.UserService;
 import com.sconnect.server.service.security.model.SecurityUser;
 import com.sconnect.server.simulation.config.CoreSimulationProperties;
+import com.sconnect.server.simulation.config.SimulationReplicaDiscovery;
 import com.sconnect.server.simulation.dao.SimulationRepository;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationErrorCode;
 import com.sconnect.server.simulation.model.CoreSimulationException;
@@ -54,20 +55,44 @@ public class SimulationOpsAndGovernanceService {
     private final SimulationRepository repository;
     private final UserService userService;
     private final SimulationLiveRoleService liveRoleService;
+    private final SimulationSharedAuthorityStore sharedStore;
+    private final boolean clusterMode;
     private final Deque<AuditRecord> auditRing = new ConcurrentLinkedDeque<>();
     private final Map<UUID, CustomerId> priorCustomerIds = new ConcurrentHashMap<>();
+
+    public SimulationOpsAndGovernanceService(CoreSimulationProperties properties,
+                                             SimulationInternalClient internalClient,
+                                             SimulationRepository repository,
+                                             UserService userService,
+                                             SimulationLiveRoleService liveRoleService) {
+        this(properties, internalClient, repository, userService, liveRoleService,
+                new SimulationSharedAuthorityStore(), new SimulationReplicaDiscovery());
+    }
+
+    public SimulationOpsAndGovernanceService(CoreSimulationProperties properties,
+                                             SimulationInternalClient internalClient,
+                                             SimulationRepository repository,
+                                             UserService userService,
+                                             SimulationLiveRoleService liveRoleService,
+                                             SimulationSharedAuthorityStore sharedStore,
+                                             SimulationReplicaDiscovery discovery) {
+        this.properties = properties;
+        this.internalClient = internalClient;
+        this.repository = repository;
+        this.userService = userService;
+        this.liveRoleService = liveRoleService;
+        this.sharedStore = sharedStore == null ? new SimulationSharedAuthorityStore() : sharedStore;
+        this.clusterMode = discovery != null && discovery.isClusterEnabled();
+    }
 
     @Autowired
     public SimulationOpsAndGovernanceService(CoreSimulationProperties properties,
                                              SimulationInternalClient internalClient,
                                              SimulationRepository repository,
                                              UserService userService,
-                                             SimulationLiveRoleService liveRoleService) {
-        this.properties = properties;
-        this.internalClient = internalClient;
-        this.repository = repository;
-        this.userService = userService;
-        this.liveRoleService = liveRoleService;
+                                             SimulationLiveRoleService liveRoleService,
+                                             SimulationSharedAuthorityStore sharedStore) {
+        this(properties, internalClient, repository, userService, liveRoleService, sharedStore, new SimulationReplicaDiscovery());
     }
 
     public record AuditRecord(
@@ -267,7 +292,12 @@ public class SimulationOpsAndGovernanceService {
         Authority desired = grant ? Authority.SIMULATION_ENGINEER : Authority.CUSTOMER_USER;
         if (grant) {
             if (target.getCustomerId() != null && !target.getCustomerId().isNullUid()) {
-                priorCustomerIds.put(targetUserId, target.getCustomerId());
+                if (clusterMode) {
+                    // AC-21-2: cluster mode keeps prior customer in shared sim-redis, never node-local map.
+                    sharedStore.recordPriorCustomer(targetUserId, target.getCustomerId());
+                } else {
+                    priorCustomerIds.put(targetUserId, target.getCustomerId());
+                }
             }
             target.setAuthority(Authority.SIMULATION_ENGINEER);
             target.setCustomerId(new CustomerId(TenantId.NULL_UUID));
@@ -276,7 +306,9 @@ public class SimulationOpsAndGovernanceService {
             userService.saveUser(target.getTenantId(), target, false);
         } else if (target.getAuthority() == Authority.SIMULATION_ENGINEER) {
             target.setAuthority(Authority.CUSTOMER_USER);
-            CustomerId priorCustomer = priorCustomerIds.remove(targetUserId);
+            CustomerId priorCustomer = clusterMode
+                    ? sharedStore.consumePriorCustomer(targetUserId).orElse(null)
+                    : priorCustomerIds.remove(targetUserId);
             if (priorCustomer != null) {
                 target.setCustomerId(priorCustomer);
             }

@@ -542,6 +542,61 @@
         "first_seen": 1798644284.0469844,
         "last_seen": 1798644326.32363
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-30T15:28:52Z",
+      "role": "dev",
+      "label": "s4-discovery",
+      "branch": "feature/s4-discovery",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationInternalClient.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationLiveRoleService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationOpsAndGovernanceService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/config/SimulationReplicaDiscovery.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationSharedAuthorityStore.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationSharedRedisClient.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/service/SimulationInternalClientTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/service/SimulationLiveRoleServiceTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/service/SimulationReplicaDiscoveryTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/service/SimulationSharedAuthorityStoreTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-5e5524fbe064a94ad7f8d553e009c59e6b7b4b52e61b66b2f8c788235fb78665",
+        "model": "deepseek-flash",
+        "api_call_count": 14,
+        "input_tokens": 34149,
+        "output_tokens": 27958,
+        "cache_read_tokens": 692480,
+        "reasoning_tokens": 11120,
+        "estimated_cost_usd": 0.023974589999999997,
+        "cost_status": "estimated",
+        "first_seen": 1798644388.7593243,
+        "last_seen": 1798644492.6463447
+      }
     }
   ]
 }
