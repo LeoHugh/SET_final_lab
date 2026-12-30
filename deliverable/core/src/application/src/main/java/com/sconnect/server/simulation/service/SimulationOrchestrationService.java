@@ -60,6 +60,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -80,6 +81,8 @@ public class SimulationOrchestrationService {
     private static final long MAX_MODEL_SIZE_BYTES = 20L * 1024L * 1024L;
     private static final int XXE_SCAN_PREFIX_BYTES = 64 * 1024;
     private static final int MAX_MODEL_NAME_LENGTH = 128;
+    private static final long REPLAY_COMMIT_WAIT_MILLIS = 1000L;
+    private static final long REPLAY_POLL_INTERVAL_MILLIS = 25L;
 
     private final CoreSimulationProperties properties;
     private final SimulationInternalClient internalClient;
@@ -481,7 +484,7 @@ public class SimulationOrchestrationService {
                         decision.taskId() == null ? null : decision.taskId().toString(),
                         "ACCEPTED", null, taskTraceId,
                         Map.of("route", SimulationClusterAdmissionService.ROUTE_SUBMIT_TASK));
-                return replayIdempotentTask(decision.taskId(), taskTraceId, tenantId, userId, model, validated);
+                return replayIdempotentTask(decision.taskId(), taskTraceId, tenantId, userId);
             }
             if (decision.isFull()) {
                 Map<String, Object> details = Map.of(
@@ -553,7 +556,7 @@ public class SimulationOrchestrationService {
                 if (existing.isPresent()) {
                     IdempotencyRow row = existing.get();
                     if (payloadHash != null && payloadHash.equals(row.payloadHash())) {
-                        return replayIdempotentTask(row.taskId(), taskTraceId, tenantId, userId, model, validated);
+                        return replayIdempotentTask(row.taskId(), taskTraceId, tenantId, userId);
                     }
                     throw idempotencyConflict();
                 }
@@ -587,35 +590,47 @@ public class SimulationOrchestrationService {
                 "Idempotency-Key was reused with a different request payload", details);
     }
 
-    private SimulationTaskResponse replayIdempotentTask(UUID taskId, String traceId, UUID tenantId, UUID userId,
-                                                        ModelRow model,
-                                                        SimulationParameterValidator.ValidatedTaskRequest validated) {
-        if (taskId != null) {
+    private SimulationTaskResponse replayIdempotentTask(UUID taskId, String traceId, UUID tenantId, UUID userId) {
+        if (taskId == null) {
+            log.warn("Idempotent replay without taskId (traceId={}); refusing to fabricate a response", traceId);
+            throw CoreSimulationException.serviceUnavailable(
+                    "Idempotent task is not committed yet, please retry later");
+        }
+        long deadlineNanos = System.nanoTime() + REPLAY_COMMIT_WAIT_MILLIS * 1_000_000L;
+        while (true) {
+            TaskRow row;
             try {
                 Optional<TaskRow> existing = repository.findTaskById(taskId);
-                if (existing.isPresent()) {
-                    return existing.get().toResponse();
-                }
+                row = existing == null ? null : existing.orElse(null);
             } catch (RuntimeException e) {
-                log.warn("Unable to load idempotent task {}: {}", taskId, e.getMessage());
+                log.warn("Unable to load idempotent task {} (traceId={}): {}", taskId, traceId, e.getMessage());
+                throw CoreSimulationException.serviceUnavailable(
+                        "Simulation task persistence is unavailable, please retry later");
+            }
+            if (row != null) {
+                if (row.tenantId() == null || !row.tenantId().equals(tenantId)
+                        || !Objects.equals(userId, row.createdBy())) {
+                    log.warn("Idempotent replay task {} does not belong to tenant {} / user {} (traceId={})",
+                            taskId, tenantId, userId, traceId);
+                    throw CoreSimulationException.forbiddenTenant();
+                }
+                return row.toResponse();
+            }
+            if (System.nanoTime() >= deadlineNanos) {
+                log.warn("Idempotent replay task {} was not committed within {} ms (traceId={})",
+                        taskId, REPLAY_COMMIT_WAIT_MILLIS, traceId);
+                throw CoreSimulationException.serviceUnavailable(
+                        "Idempotent task is not committed yet, please retry later");
+            }
+            try {
+                Thread.sleep(REPLAY_POLL_INTERVAL_MILLIS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                log.warn("Interrupted while waiting for idempotent task {} commit (traceId={})", taskId, traceId);
+                throw CoreSimulationException.serviceUnavailable(
+                        "Interrupted while waiting for idempotent task commit");
             }
         }
-        long now = System.currentTimeMillis();
-        return new SimulationTaskResponse(
-                taskId == null ? null : taskId.toString(),
-                tenantId == null ? null : tenantId.toString(),
-                validated.name(),
-                validated.taskType(),
-                SimulationTaskStatus.PENDING,
-                0,
-                model.id() == null ? null : model.id().toString(),
-                model.sourceType(),
-                model.format(),
-                model.sha256(),
-                validated.parameters(),
-                userId == null ? null : userId.toString(),
-                Instant.ofEpochMilli(now).toString(),
-                null, null, null, null, null, null, traceId);
     }
 
     private void releaseAdmission(UUID taskId) {

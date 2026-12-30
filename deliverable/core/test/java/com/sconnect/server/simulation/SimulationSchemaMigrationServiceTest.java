@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
 import com.sconnect.server.common.data.User;
 import com.sconnect.server.common.data.id.TenantId;
 import com.sconnect.server.common.data.id.UserId;
@@ -28,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -131,6 +133,34 @@ class SimulationSchemaMigrationServiceTest {
         verify(userService, times(0)).saveUser(any(), any());
         verify(jdbcTemplate, times(SimulationSchemaMigrationService.SCHEMA_STATEMENTS.size()))
                 .execute(anyString());
+    }
+
+    @Test
+    void applicationReadyHandlerIsTransactionalAndAcquiresAdvisoryLockBeforeMigrate() throws Exception {
+        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+        UserService userService = mock(UserService.class);
+        when(userService.findUserByEmail(TenantId.SYS_TENANT_ID,
+                SimulationSchemaMigrationService.DEFAULT_TENANT_ADMIN_EMAIL)).thenReturn(null);
+        SimulationSchemaMigrationService service = new SimulationSchemaMigrationService(
+                jdbcTemplate, userService, mock(BCryptPasswordEncoder.class));
+
+        assertThat(SimulationSchemaMigrationService.class.getMethod("onApplicationReady")
+                .isAnnotationPresent(Transactional.class)).isTrue();
+        assertThat(SimulationSchemaMigrationService.class.getMethod("migrate")
+                .isAnnotationPresent(Transactional.class)).isTrue();
+        assertThat(SimulationSchemaMigrationService.MIGRATION_LOCK_SQL)
+                .isEqualTo("SELECT pg_advisory_xact_lock("
+                        + SimulationSchemaMigrationService.MIGRATION_ADVISORY_LOCK_KEY + ")");
+
+        service.onApplicationReady();
+
+        org.mockito.InOrder order = inOrder(jdbcTemplate);
+        order.verify(jdbcTemplate).queryForList(SimulationSchemaMigrationService.MIGRATION_LOCK_SQL);
+        ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
+        order.verify(jdbcTemplate, times(SimulationSchemaMigrationService.SCHEMA_STATEMENTS.size()))
+                .execute(sqlCaptor.capture());
+        assertThat(sqlCaptor.getAllValues())
+                .containsExactlyElementsOf(SimulationSchemaMigrationService.SCHEMA_STATEMENTS);
     }
 
     @Test
