@@ -148,6 +148,44 @@ public class CoreSimulationKafkaBridge implements SmartLifecycle {
         }
     }
 
+    /**
+     * Sprint 4 / AC-21-6: republishes a persisted outbox payload verbatim with key = taskId so an
+     * unsent row can be recovered by any live core without re-serialising the task request.
+     */
+    public boolean publishRequestPayload(String taskId, String payloadJson) {
+        if (taskId == null || taskId.isBlank() || payloadJson == null || payloadJson.isBlank()) {
+            return false;
+        }
+        if (!properties.getKafka().isEnabled()) {
+            log.debug("Simulation Kafka disabled; skipping outbox republish for task {}", taskId);
+            return false;
+        }
+        KafkaProducer<String, String> current = producer;
+        if (current == null) {
+            start();
+            current = producer;
+        }
+        if (current == null) {
+            log.error("Simulation Kafka producer is not available");
+            return false;
+        }
+        try {
+            ProducerRecord<String, String> record = new ProducerRecord<>(
+                    properties.getKafka().getRequestTopic(), taskId, payloadJson);
+            addHeader(record, "x-sc-schema-version", SCHEMA_VERSION);
+            addHeader(record, "x-sc-task-id", taskId);
+            current.send(record).get(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            log.error("Interrupted while republishing outbox sim.task.req for task {}", taskId);
+            return false;
+        } catch (Exception e) {
+            log.error("Failed to republish outbox sim.task.req for task {}: {}", taskId, e.getMessage());
+            return false;
+        }
+    }
+
     void handleRecord(ConsumerRecord<String, String> record) {
         try {
             orchestrationServiceProvider.getObject().handleTaskResponse(record.value());

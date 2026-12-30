@@ -101,7 +101,20 @@ public class SimulationSchemaMigrationService {
                 updated_time bigint NOT NULL
             )""",
             """
-            CREATE INDEX IF NOT EXISTS idx_simulation_outbox_status ON simulation_outbox(status)"""
+            CREATE INDEX IF NOT EXISTS idx_simulation_outbox_status ON simulation_outbox(status)""",
+            """
+            CREATE TABLE IF NOT EXISTS simulation_idempotency (
+                tenant_id uuid NOT NULL,
+                user_id uuid NOT NULL,
+                route varchar(64) NOT NULL,
+                key_hash varchar(64) NOT NULL,
+                payload_hash varchar(64) NOT NULL,
+                task_id uuid NOT NULL,
+                created_time bigint NOT NULL,
+                PRIMARY KEY (tenant_id, user_id, route, key_hash)
+            )""",
+            """
+            CREATE INDEX IF NOT EXISTS idx_simulation_idempotency_task_id ON simulation_idempotency(task_id)"""
     );
 
     private final JdbcTemplate jdbcTemplate;

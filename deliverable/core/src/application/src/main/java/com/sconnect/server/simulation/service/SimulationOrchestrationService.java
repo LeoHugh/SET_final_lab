@@ -11,6 +11,7 @@ import com.sconnect.server.service.security.model.SecurityUser;
 import com.sconnect.server.simulation.config.CoreSimulationProperties;
 import com.sconnect.server.simulation.dao.SimulationRepository;
 import com.sconnect.server.simulation.dao.SimulationRepository.ModelRow;
+import com.sconnect.server.simulation.dao.SimulationRepository.IdempotencyRow;
 import com.sconnect.server.simulation.dao.SimulationRepository.OutboxRow;
 import com.sconnect.server.simulation.dao.SimulationRepository.PageResult;
 import com.sconnect.server.simulation.dao.SimulationRepository.TaskRow;
@@ -46,6 +47,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -88,6 +90,7 @@ public class SimulationOrchestrationService {
     private final SimulationWsNotifier wsNotifier;
     private final CoreSimulationKafkaBridge kafkaBridge;
     private final SimulationOpsAndGovernanceService opsAuditService;
+    private final SimulationClusterAdmissionService admissionService;
 
     public SimulationOrchestrationService(CoreSimulationProperties properties,
                                           SimulationInternalClient internalClient,
@@ -98,7 +101,7 @@ public class SimulationOrchestrationService {
                                           SimulationWsNotifier wsNotifier,
                                           CoreSimulationKafkaBridge kafkaBridge) {
         this(properties, internalClient, storageService, repository, validator,
-                violationStubService, wsNotifier, kafkaBridge, (SimulationOpsAndGovernanceService) null);
+                violationStubService, wsNotifier, kafkaBridge, (SimulationOpsAndGovernanceService) null, null);
     }
 
     @Autowired
@@ -110,10 +113,12 @@ public class SimulationOrchestrationService {
                                           SimulationViolationStubService violationStubService,
                                           SimulationWsNotifier wsNotifier,
                                           CoreSimulationKafkaBridge kafkaBridge,
-                                          ObjectProvider<SimulationOpsAndGovernanceService> opsAuditProvider) {
+                                          ObjectProvider<SimulationOpsAndGovernanceService> opsAuditProvider,
+                                          ObjectProvider<SimulationClusterAdmissionService> admissionProvider) {
         this(properties, internalClient, storageService, repository, validator,
                 violationStubService, wsNotifier, kafkaBridge,
-                opsAuditProvider == null ? null : opsAuditProvider.getIfAvailable());
+                opsAuditProvider == null ? null : opsAuditProvider.getIfAvailable(),
+                admissionProvider == null ? null : admissionProvider.getIfAvailable());
     }
 
     public SimulationOrchestrationService(CoreSimulationProperties properties,
@@ -125,6 +130,20 @@ public class SimulationOrchestrationService {
                                           SimulationWsNotifier wsNotifier,
                                           CoreSimulationKafkaBridge kafkaBridge,
                                           SimulationOpsAndGovernanceService opsAuditService) {
+        this(properties, internalClient, storageService, repository, validator,
+                violationStubService, wsNotifier, kafkaBridge, opsAuditService, null);
+    }
+
+    public SimulationOrchestrationService(CoreSimulationProperties properties,
+                                          SimulationInternalClient internalClient,
+                                          CoreSharedStorageService storageService,
+                                          SimulationRepository repository,
+                                          SimulationParameterValidator validator,
+                                          SimulationViolationStubService violationStubService,
+                                          SimulationWsNotifier wsNotifier,
+                                          CoreSimulationKafkaBridge kafkaBridge,
+                                          SimulationOpsAndGovernanceService opsAuditService,
+                                          SimulationClusterAdmissionService admissionService) {
         this.properties = properties;
         this.internalClient = internalClient;
         this.storageService = storageService;
@@ -134,6 +153,7 @@ public class SimulationOrchestrationService {
         this.wsNotifier = wsNotifier;
         this.kafkaBridge = kafkaBridge;
         this.opsAuditService = opsAuditService;
+        this.admissionService = admissionService;
     }
 
     // --- features & built-in models ---
@@ -400,10 +420,21 @@ public class SimulationOrchestrationService {
     // --- tasks ---
 
     public SimulationTaskResponse submitTask(UUID tenantId, UUID userId, JsonNode body, String traceId) {
+        return submitTask(tenantId, userId, body, traceId, null);
+    }
+
+    /**
+     * Sprint 4 (4.4.5) PBI-21 / AC-21-4: submit with an optional explicit {@code Idempotency-Key}.
+     * Frozen evaluation order preserved: 400 validation before 503 degradation before 409 conflict /
+     * 429 capacity. Requests without a key always create an independent new task (never deduplicated).
+     */
+    public SimulationTaskResponse submitTask(UUID tenantId, UUID userId, JsonNode body, String traceId,
+                                             String idempotencyKey) {
         String taskTraceId = traceId == null || traceId.isBlank() ? UUID.randomUUID().toString() : traceId;
         // P1: request syntax, modelId must be a UUID
         UUID modelId = SimulationParameterValidator.extractModelId(body);
-        if (!properties.isRateLimitEnabled()) {
+        boolean clusterAdmission = isClusterAdmissionActive();
+        if (!properties.isRateLimitEnabled() && !clusterAdmission) {
             // Sprint 1/2 compatibility path when SC_SIM_RATE_LIMIT_ENABLED=false
             long active = repository.countActiveTasks(tenantId);
             if (active >= (long) properties.getMaxConcurrent() + properties.getQueueCapacity()) {
@@ -428,8 +459,45 @@ public class SimulationOrchestrationService {
                     Map.of("healthyReplicas", 0));
             throw e;
         }
-        // P5b: Sprint 3 global in-flight capacity check (429 SIM-429-001, AC-14-2/14-3/14-11)
-        if (properties.isRateLimitEnabled()) {
+        UUID taskId = UUID.randomUUID();
+        String normalizedIdemKey = SimulationClusterAdmissionService.normalizeKey(idempotencyKey);
+        String payloadHash = clusterAdmission
+                ? SimulationClusterAdmissionService.pipelineHash(body == null ? "null" : body.toString())
+                : null;
+        boolean reserved = false;
+        if (clusterAdmission) {
+            // P5b: atomic Redis idempotency (409/202 replay) + global capacity reservation (429)
+            SimulationClusterAdmissionService.AdmissionDecision decision = admissionService.admit(
+                    tenantId, userId, SimulationClusterAdmissionService.ROUTE_SUBMIT_TASK,
+                    normalizedIdemKey, payloadHash, taskId);
+            if (decision.isConflict()) {
+                recordOpsEvent("SIMULATION_TASK_IDEMPOTENCY_CONFLICT", userId, tenantId, null,
+                        "CONFLICT", SimulationErrorCode.TASK_STATE_CONFLICT.getCode(), taskTraceId,
+                        Map.of("route", SimulationClusterAdmissionService.ROUTE_SUBMIT_TASK));
+                throw idempotencyConflict();
+            }
+            if (decision.isHit()) {
+                recordOpsEvent("SIMULATION_TASK_IDEMPOTENT_REPLAY", userId, tenantId,
+                        decision.taskId() == null ? null : decision.taskId().toString(),
+                        "ACCEPTED", null, taskTraceId,
+                        Map.of("route", SimulationClusterAdmissionService.ROUTE_SUBMIT_TASK));
+                return replayIdempotentTask(decision.taskId(), taskTraceId, tenantId, userId, model, validated);
+            }
+            if (decision.isFull()) {
+                Map<String, Object> details = Map.of(
+                        "inFlight", decision.inFlight(),
+                        "capacity", decision.capacity(),
+                        "healthyReplicas", Math.max(1, internalClient.healthyReplicaCount()),
+                        "maxConcurrent", properties.getMaxConcurrent(),
+                        "queueCapacity", properties.getQueueCapacity());
+                recordOpsEvent("SIMULATION_TASK_RATE_LIMITED", userId, tenantId, null,
+                        "RATE_LIMITED", SimulationErrorCode.CAPACITY_EXCEEDED.getCode(), taskTraceId, details);
+                throw new CoreSimulationException(SimulationErrorCode.CAPACITY_EXCEEDED,
+                        "Simulation capacity exceeded, please retry later", details);
+            }
+            reserved = true;
+        } else if (properties.isRateLimitEnabled()) {
+            // P5b: Sprint 3 global in-flight capacity check (429 SIM-429-001, AC-14-2/14-3/14-11)
             int healthyReplicas = Math.max(1, internalClient.healthyReplicaCount());
             long capacity = (long) healthyReplicas * (properties.getMaxConcurrent() + properties.getQueueCapacity());
             long inFlight = repository.countGlobalActiveTasks();
@@ -448,7 +516,6 @@ public class SimulationOrchestrationService {
         }
         // P6: persist task + outbox, then publish sim.task.req
         long now = System.currentTimeMillis();
-        UUID taskId = UUID.randomUUID();
         TaskRow task = new TaskRow(taskId, tenantId, model.id(), model.sha256(), validated.name(),
                 validated.taskType(), SimulationTaskStatus.PENDING, 0,
                 JacksonUtil.writeValueAsString(validated.parameters()), null, null, null, null, null,
@@ -463,11 +530,103 @@ public class SimulationOrchestrationService {
                 validated.parameters());
         OutboxRow outbox = new OutboxRow(UUID.randomUUID(), taskId, properties.getKafka().getRequestTopic(),
                 taskId.toString(), JacksonUtil.writeValueAsString(request), "PENDING", 0, now, now);
-        repository.insertTaskWithOutbox(task, outbox);
+        boolean idempotentInsert = clusterAdmission && normalizedIdemKey != null;
+        try {
+            if (idempotentInsert) {
+                repository.insertIdempotentTaskWithOutbox(task, outbox, new IdempotencyRow(
+                        tenantId, userId, SimulationClusterAdmissionService.ROUTE_SUBMIT_TASK,
+                        SimulationClusterAdmissionService.sha256Hex(normalizedIdemKey), payloadHash, taskId, now));
+            } else {
+                repository.insertTaskWithOutbox(task, outbox);
+            }
+        } catch (DataIntegrityViolationException e) {
+            // Cross-core race lost on the DB unique constraint: no task/outbox row was committed.
+            if (reserved) {
+                releaseAdmission(taskId);
+            }
+            if (idempotentInsert) {
+                admissionService.rollbackIdempotency(tenantId, userId,
+                        SimulationClusterAdmissionService.ROUTE_SUBMIT_TASK, normalizedIdemKey, taskId);
+                Optional<IdempotencyRow> existing = repository.findIdempotency(tenantId, userId,
+                        SimulationClusterAdmissionService.ROUTE_SUBMIT_TASK,
+                        SimulationClusterAdmissionService.sha256Hex(normalizedIdemKey));
+                if (existing.isPresent()) {
+                    IdempotencyRow row = existing.get();
+                    if (payloadHash != null && payloadHash.equals(row.payloadHash())) {
+                        return replayIdempotentTask(row.taskId(), taskTraceId, tenantId, userId, model, validated);
+                    }
+                    throw idempotencyConflict();
+                }
+            }
+            throw e;
+        } catch (RuntimeException e) {
+            if (reserved) {
+                releaseAdmission(taskId);
+            }
+            if (idempotentInsert) {
+                admissionService.rollbackIdempotency(tenantId, userId,
+                        SimulationClusterAdmissionService.ROUTE_SUBMIT_TASK, normalizedIdemKey, taskId);
+            }
+            throw e;
+        }
         publishTaskRequest(taskId, request);
         recordOpsEvent("SIMULATION_TASK_SUBMITTED", userId, tenantId, taskId.toString(),
                 "ACCEPTED", null, taskTraceId, Map.of("taskType", validated.taskType().name()));
         return task.toResponse();
+    }
+
+    private boolean isClusterAdmissionActive() {
+        return admissionService != null && admissionService.isActive();
+    }
+
+    private CoreSimulationException idempotencyConflict() {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("header", SimulationClusterAdmissionService.IDEMPOTENCY_HEADER);
+        details.put("route", SimulationClusterAdmissionService.ROUTE_SUBMIT_TASK);
+        return new CoreSimulationException(SimulationErrorCode.TASK_STATE_CONFLICT,
+                "Idempotency-Key was reused with a different request payload", details);
+    }
+
+    private SimulationTaskResponse replayIdempotentTask(UUID taskId, String traceId, UUID tenantId, UUID userId,
+                                                        ModelRow model,
+                                                        SimulationParameterValidator.ValidatedTaskRequest validated) {
+        if (taskId != null) {
+            try {
+                Optional<TaskRow> existing = repository.findTaskById(taskId);
+                if (existing.isPresent()) {
+                    return existing.get().toResponse();
+                }
+            } catch (RuntimeException e) {
+                log.warn("Unable to load idempotent task {}: {}", taskId, e.getMessage());
+            }
+        }
+        long now = System.currentTimeMillis();
+        return new SimulationTaskResponse(
+                taskId == null ? null : taskId.toString(),
+                tenantId == null ? null : tenantId.toString(),
+                validated.name(),
+                validated.taskType(),
+                SimulationTaskStatus.PENDING,
+                0,
+                model.id() == null ? null : model.id().toString(),
+                model.sourceType(),
+                model.format(),
+                model.sha256(),
+                validated.parameters(),
+                userId == null ? null : userId.toString(),
+                Instant.ofEpochMilli(now).toString(),
+                null, null, null, null, null, null, traceId);
+    }
+
+    private void releaseAdmission(UUID taskId) {
+        if (!isClusterAdmissionActive() || taskId == null) {
+            return;
+        }
+        try {
+            admissionService.release(taskId);
+        } catch (RuntimeException e) {
+            log.warn("Unable to release admission reservation for task {}: {}", taskId, e.getMessage());
+        }
     }
 
     private void recordOpsEvent(String action, UUID userId, UUID tenantId, String targetId,
@@ -707,6 +866,7 @@ public class SimulationOrchestrationService {
                     Map.of("taskId", task.id().toString(),
                             "status", task.status() == null ? "UNKNOWN" : task.status().name()));
         }
+        releaseAdmission(task.id());
         if (task.status() == SimulationTaskStatus.RUNNING) {
             try {
                 internalClient.cancelTask(task.id());
@@ -943,6 +1103,9 @@ public class SimulationOrchestrationService {
             log.debug("Ignoring sim.task.res for task {} already in terminal state", taskId);
             return false;
         }
+        if (isTerminalStatus(newStatus)) {
+            releaseAdmission(taskId);
+        }
         String tenantId = existing.tenantId() == null ? message.tenantId() : existing.tenantId().toString();
         wsNotifier.notifyStatus(tenantId, taskId.toString(), newStatus, progressPercent,
                 Instant.ofEpochMilli(now).toString(), errorCode, traceId);
@@ -1007,6 +1170,7 @@ public class SimulationOrchestrationService {
             if (!repository.updateStatusMonotonic(update)) {
                 continue;
             }
+            releaseAdmission(task.id());
             try {
                 internalClient.cancelTask(task.id());
             } catch (RuntimeException e) {

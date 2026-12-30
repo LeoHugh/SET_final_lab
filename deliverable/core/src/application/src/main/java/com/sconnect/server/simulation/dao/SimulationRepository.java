@@ -168,6 +168,60 @@ public class SimulationRepository {
                 outbox.status(), outbox.attempt(), outbox.createdTime(), outbox.updatedTime());
     }
 
+    /**
+     * Sprint 4 / AC-21-4: cross-core duplicate protection. The idempotency binding row is inserted in
+     * the same DB transaction as the task + outbox; the composite primary key
+     * (tenant_id, user_id, route, key_hash) makes a concurrent duplicate from another core fail with a
+     * unique violation, rolling back the whole transaction (no duplicate task, no duplicate outbox row).
+     */
+    @Transactional
+    public void insertIdempotentTaskWithOutbox(TaskRow task, OutboxRow outbox, IdempotencyRow idempotency) {
+        jdbcTemplate.update("INSERT INTO simulation_idempotency (tenant_id, user_id, route, key_hash, "
+                        + "payload_hash, task_id, created_time) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                idempotency.tenantId(), idempotency.userId(), idempotency.route(), idempotency.keyHash(),
+                idempotency.payloadHash(), idempotency.taskId(), idempotency.createdTime());
+        insertTaskWithOutbox(task, outbox);
+    }
+
+    public Optional<IdempotencyRow> findIdempotency(UUID tenantId, UUID userId, String route, String keyHash) {
+        List<IdempotencyRow> rows = jdbcTemplate.query(
+                "SELECT tenant_id, user_id, route, key_hash, payload_hash, task_id, created_time "
+                        + "FROM simulation_idempotency WHERE tenant_id = ? AND user_id = ? AND route = ? AND key_hash = ?",
+                (rs, index) -> new IdempotencyRow(uuid(rs, "tenant_id"), uuid(rs, "user_id"), rs.getString("route"),
+                        rs.getString("key_hash"), rs.getString("payload_hash"), uuid(rs, "task_id"),
+                        rs.getLong("created_time")),
+                tenantId, userId, route, keyHash);
+        return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
+    }
+
+    /**
+     * Sprint 4 / AC-21-6: claims unsent outbox rows with a row lock ({@code FOR UPDATE SKIP LOCKED}) so
+     * only one live core instance re-publishes a given row. Claimed rows move to {@code SENDING} inside
+     * the same transaction; a crashed claimer is reclaimed after the stale grace window.
+     */
+    @Transactional
+    public List<OutboxRow> claimPendingOutbox(int limit, long now, long pendingGraceMs, long sendingStaleMs) {
+        long pendingCutoff = now - pendingGraceMs;
+        long sendingCutoff = now - sendingStaleMs;
+        List<OutboxRow> rows = jdbcTemplate.query(
+                "SELECT id, task_id, topic, message_key, payload_json, status, attempt, created_time, updated_time "
+                        + "FROM simulation_outbox WHERE (status = 'PENDING' AND updated_time <= ?) "
+                        + "OR (status = 'SENDING' AND updated_time <= ?) "
+                        + "ORDER BY created_time ASC LIMIT ? FOR UPDATE SKIP LOCKED",
+                (rs, index) -> new OutboxRow(uuid(rs, "id"), uuid(rs, "task_id"), rs.getString("topic"),
+                        rs.getString("message_key"), rs.getString("payload_json"), rs.getString("status"),
+                        rs.getInt("attempt"), rs.getLong("created_time"), rs.getLong("updated_time")),
+                pendingCutoff, sendingCutoff, limit);
+        if (rows.isEmpty()) {
+            return rows;
+        }
+        for (OutboxRow row : rows) {
+            jdbcTemplate.update("UPDATE simulation_outbox SET status = 'SENDING', attempt = attempt + 1, "
+                    + "updated_time = ? WHERE id = ?", now, row.id());
+        }
+        return rows;
+    }
+
     public Optional<TaskRow> findTaskById(UUID id) {
         return jdbcTemplate.query("SELECT " + TASK_COLUMNS + TASK_FROM + "WHERE t.id = ?", TASK_MAPPER, id)
                 .stream().findFirst();
@@ -328,6 +382,10 @@ public class SimulationRepository {
                     sourceType, builtInCase, format, objectKey, sha256, sizeBytes, busCount, branchCount,
                     generatorCount, deleted, Instant.ofEpochMilli(createdTime).toString());
         }
+    }
+
+    public record IdempotencyRow(UUID tenantId, UUID userId, String route, String keyHash, String payloadHash,
+                                 UUID taskId, long createdTime) {
     }
 
     public record OutboxRow(UUID id, UUID taskId, String topic, String messageKey, String payloadJson, String status,

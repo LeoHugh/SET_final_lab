@@ -692,6 +692,61 @@
         "first_seen": 1798644755.1978903,
         "last_seen": 1798645411.2833962
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-30T15:49:37Z",
+      "role": "dev",
+      "label": "s4-consistency",
+      "branch": "feature/s4-consistency",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/service/setup/SimulationSchemaMigrationService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/dao/SimulationRepository.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/kafka/CoreSimulationKafkaBridge.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationOrchestrationService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationController.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationClusterAdmissionService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationOutboxRetryService.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationRepositoryIdempotencyTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/service/SimulationClusterAdmissionServiceTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/service/SimulationOutboxRetryServiceTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-cea64e337de1cbc1ab2dd75875e8f8f4e5cd86fdd0acb135e52362c8fb97410d",
+        "model": "deepseek-flash",
+        "api_call_count": 15,
+        "input_tokens": 37334,
+        "output_tokens": 32161,
+        "cache_read_tokens": 701184,
+        "reasoning_tokens": 13356,
+        "estimated_cost_usd": 0.027000252000000002,
+        "cost_status": "estimated",
+        "first_seen": 1798645576.3561742,
+        "last_seen": 1798645737.5616472
+      }
     }
   ]
 }
