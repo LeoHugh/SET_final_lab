@@ -1,3 +1,5 @@
+> [Sprint 4 · 鲁瑞特的多实例仿真改造](SPRINT4.md) 已记录 4.4.5 候选版的运行步骤、实测结果和未验证项。完整双 Core 联调与发布验收尚未通过。
+
 # SConnect × PowSyBl（`4.4.4` GA）
 
 > Project identifier: **`sconnect`** (repository folder, image and Compose project names).
