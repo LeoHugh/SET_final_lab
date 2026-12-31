@@ -330,6 +330,24 @@ def check_fixtures_only() -> int:
         n1 = json.load(open(N1_FIXTURE, encoding="utf-8"))
         chk(len(n1.get("contingencies", [])) == 40, "TC-CLSIM-0005", "N-1 fixture must have 40 contingencies")
 
+    # 6) dual-tolerance (abs 1e-4 OR rel 1e-4; expected=0 absolute-only) boundary self-check
+    bc = 17.551635
+    ok_pos, a_pos, r_pos, rule_pos = _dual_error(bc + 5e-5, bc)
+    chk(ok_pos and a_pos <= 1e-4 and rule_pos == "absolute", "TC-CLSIM-0005",
+        f"dual tol positive(abs) must pass: ok={ok_pos} abs={a_pos:.6e} rel={r_pos:.6e} rule={rule_pos}")
+    ok_rel, a_rel, r_rel, rule_rel = _dual_error(bc * (1.0 + 5e-5), bc)
+    chk(ok_rel and a_rel > 1e-4 and r_rel <= 1e-4 and rule_rel == "relative", "TC-CLSIM-0005",
+        f"dual tol positive(rel) must pass: ok={ok_rel} abs={a_rel:.6e} rel={r_rel:.6e} rule={rule_rel}")
+    ok_neg, a_neg, r_neg, rule_neg = _dual_error(bc + 2e-3, bc)
+    chk(not ok_neg and a_neg > 1e-4 and r_neg > 1e-4 and rule_neg == "exceeded", "TC-CLSIM-0005",
+        f"dual tol negative must fail: ok={ok_neg} abs={a_neg:.6e} rel={r_neg:.6e} rule={rule_neg}")
+    ok_zpos, a_zpos, r_zpos, rule_zpos = _dual_error(1e-4, 0.0)
+    chk(ok_zpos and r_zpos is None and rule_zpos == "absolute(expected=0)", "TC-CLSIM-0005",
+        f"dual tol expected=0 positive must pass absolute-only: ok={ok_zpos} abs={a_zpos:.6e} rule={rule_zpos}")
+    ok_zneg, a_zneg, r_zneg, rule_zneg = _dual_error(2e-4, 0.0)
+    chk(not ok_zneg and r_zneg is None and a_zneg > 1e-4, "TC-CLSIM-0005",
+        f"dual tol expected=0 negative must fail absolute-only: ok={ok_zneg} abs={a_zneg:.6e} rule={rule_zneg}")
+
     if failures:
         print(f"[SUMMARY] fixtures-only FAIL ({len(failures)} failure(s) / {checks} checks)")
         return 1
@@ -461,6 +479,25 @@ def _num_close(a, b, tol: float = 1e-4) -> bool:
     except (TypeError, ValueError):
         return False
     return abs(fa - fb) <= tol or abs(fa - fb) <= tol * max(1.0, abs(fb))
+
+
+def _dual_error(actual, expected, tol: float = 1e-4):
+    """Frozen 1e-4 contract: pass iff abs_err <= tol OR rel_err <= tol;
+    expected == 0 uses absolute-only (rel_err undefined -> None).
+
+    Returns (ok, abs_err, rel_err, rule).
+    """
+    fa, fe = float(actual), float(expected)
+    abs_err = abs(fa - fe)
+    if fe == 0.0:
+        ok = abs_err <= tol
+        return ok, abs_err, None, ("absolute(expected=0)" if ok else "exceeded(expected=0,absolute-only)")
+    rel_err = abs_err / abs(fe)
+    if abs_err <= tol:
+        return True, abs_err, rel_err, "absolute"
+    if rel_err <= tol:
+        return True, abs_err, rel_err, "relative"
+    return False, abs_err, rel_err, "exceeded"
 
 
 def _deep_close(a, b, tol: float = 1e-4, path: str = "") -> str | None:
@@ -686,11 +723,18 @@ def run_live() -> int:
             live.rec("TC-CLSIM-0005",
                      exp30 is not None and abs(float(exp30) - contract_exp30) <= 1e-9,
                      f"基线输入 IEEE_30 AC losses.activePowerMw={exp30} == 合同基准 {contract_exp30}")
-            live.rec("TC-CLSIM-0005",
-                     base_lf.get("converged") is True and base_loss is not None
-                     and abs(float(base_loss) - contract_exp30) <= live.tol,
-                     f"N-1 baseCase loadFlow.summary.totalLossMw={base_loss} ~= 4.4.4 基线 "
-                     f"{contract_exp30} ±1e-4（绝对容差）")
+            if base_loss is None:
+                live.rec("TC-CLSIM-0005", False,
+                         f"N-1 baseCase loadFlow.summary.totalLossMw=None vs expected={contract_exp30} "
+                         f"tol=1e-4 rule=missing(expected=0 absolute-only, else abs<=1e-4 or rel<=1e-4)")
+            else:
+                loss_ok, loss_abs, loss_rel, loss_rule = _dual_error(base_loss, contract_exp30, live.tol)
+                loss_rel_txt = "n/a(expected=0,absolute-only)" if loss_rel is None else f"{loss_rel:.6e}"
+                live.rec("TC-CLSIM-0005",
+                         base_lf.get("converged") is True and loss_ok,
+                         f"N-1 baseCase loadFlow.summary.totalLossMw={base_loss} vs expected={contract_exp30} "
+                         f"absErr={loss_abs:.6e} relErr={loss_rel_txt} tol=1e-4 rule={loss_rule} "
+                         f"(pass iff abs<=1e-4 or rel<=1e-4; expected=0 absolute-only)")
             live.set_hash("TC-CLSIM-0005.resultNormalized", _normalized_result_hash(res_n1))
     except Exception as exc:  # noqa: BLE001
         live.rec("TC-CLSIM-0005", False, f"N-1 40 故障真实求解失败: {exc}")
