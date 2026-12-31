@@ -1,0 +1,2 @@
+Diagnostic excerpts only. SHA256 ec2fe1e35bb90cb59a69d0a680c05d7f1fbc7599f0efb4fac354c375a4d07e1d
+regression-powsybl bash run-sprint4.sh --live  rc=125

@@ -1,0 +1,6 @@
+Diagnostic excerpts only. SHA256 cc38b945ed35ba4444f290f3b47b4fec22eeffb6e430a10dc7668cfb868a704f
+regression-powsybl bash run-sprint4.sh --live  rc=1
+[FAIL] TC-CLSIM-0005 N-1 baseCase totalLossMw=None ~= 4.4.4 基线 17.551635 ±1e-4
+[PASS] TC-CLSIM-0006 并发批次全部 SUCCEEDED 且无永久 PENDING/FAILED
+Traceback (most recent call last):
+OSError: [Errno 30] Read-only file system: '/qa/evidence'

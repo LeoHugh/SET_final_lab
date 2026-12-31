@@ -1,0 +1,29 @@
+name: sc445aux
+services:
+  rule-engine:
+    image: sconnect/app:4.4.5
+    env_file: .generated/env/core.env
+    environment:
+      SC_SERVICE_TYPE: sc-rule-engine
+      SERVICE_ID: sc-s4-rules-1
+      SC_SERVICE_ID: sc-s4-rules-1
+      HTTP_BIND_PORT: "28289"
+      SC_SIM_KAFKA_ENABLED: "false"
+      JAVA_TOOL_OPTIONS: -Xmx350m -Xss512k -XX:ActiveProcessorCount=2 -XX:+UseSerialGC
+    mem_limit: 930m
+    cpus: 2
+    networks: [sconnect]
+  transport-http:
+    image: sconnect/transport-http:4.4.5
+    env_file: .generated/env/transport-http.env
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx350m -XX:ActiveProcessorCount=2 -XX:+UseSerialGC
+    mem_limit: 640m
+    cpus: 2
+    ports:
+      - "127.0.0.1:28281:28281"
+    networks: [sconnect]
+networks:
+  sconnect:
+    external: true
+    name: sconnect_net

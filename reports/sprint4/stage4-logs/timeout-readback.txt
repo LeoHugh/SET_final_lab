@@ -1,0 +1,3 @@
+verify-3 TC-CLSIM-0005 task ccbf4e8f-ab08-429e-971f-b85efe699bbe. Supplemental read after test timeout; failed test verdict retained.
+GET task 200 via 172.20.0.17:28280 state=SUCCEEDED
+GET result 200 via 172.20.0.16:28280 totalLossMw=17.551894

@@ -1,0 +1,11 @@
+2026-12-31T10:14:17
+
+GROUP              CONSUMER-ID                                                        HOST            CLIENT-ID                     #PARTITIONS     ASSIGNMENT
+simulation-service consumer-simulation-service-1-c31fa072-dd0b-4077-87a9-5937b8b93b32 /172.20.0.18    consumer-simulation-service-1 2               (2,3)
+simulation-service consumer-simulation-service-2-cf83b9ce-80ed-4eeb-9f52-32f10c28bff8 /172.20.0.15    consumer-simulation-service-2 1               (4)
+simulation-service consumer-simulation-service-1-74631039-db74-407e-b4ce-67e735b83339 /172.20.0.15    consumer-simulation-service-1 2               (0,1)
+simulation-service consumer-simulation-service-2-e9de1bcf-0f8d-4a1a-a56c-6505fb3b82d7 /172.20.0.18    consumer-simulation-service-2 1               (5)
+172.20.0.15     simulation-service
+172.20.0.18     simulation-service
+172.20.0.15     simulation-service
+172.20.0.18     simulation-service

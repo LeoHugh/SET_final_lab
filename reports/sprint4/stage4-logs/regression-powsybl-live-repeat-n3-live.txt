@@ -1,0 +1,58 @@
+regression-powsybl bash run-sprint4.sh --live  rc=0
+[INFO] TC-CLSIM-0001 live topology input=/topology.json (env SC_TOPOLOGY=set)
+[INFO] TC-CLSIM-0001 topology source=/topology.json services=['core', 'gateway', 'sim-redis', 'simulation-service', 'webconsole']
+[INFO] TC-CLSIM-0001 core.deploy.replicas=2
+[INFO] TC-CLSIM-0001 webconsole.deploy.replicas=2
+[INFO] TC-CLSIM-0001 simulation-service.deploy.replicas=3
+[PASS] TC-CLSIM-0001 拓扑契约满足：5 服务齐全、simulation-service 单一可扩容服务名无 container_name、无共享文件系统、sim-redis AOF、镜像 4.4.5 无 :latest
+[PASS] TC-CLSIM-0001 宿主挂载的集群拓扑契约核验 rc=0 path=/topology.json (5 服务齐全/单一可扩容 simulation-service/无共享文件系统/sim-redis AOF/镜像 4.4.5 无 :latest)
+[INFO] SC_ADMIN_TOKEN provided (reserved; live TC set uses SC_TOKEN public contract only)
+[INFO] hash TC-CLSIM-0002.result = 4d5d655aa356bb7120f538869cfad9055011839fb1652b2514cdb8f0ba7a4cde
+[INFO] hash TC-CLSIM-0002.resultNormalized = 415bb1429feeeb7412fa7ac38067d4ce0c7c0cf01d6d2036eaf9156ef1cebeb4
+[PASS] TC-CLSIM-0002 IEEE_14 AC task.status==SUCCEEDED
+[PASS] TC-CLSIM-0002 IEEE_14 AC loadFlow.converged==true
+[PASS] TC-CLSIM-0002 IEEE_14 AC totalLossMw=13.393272 ~= 13.393272±1e-4
+[PASS] TC-CLSIM-0002 IEEE_14 AC busCount==14
+[PASS] TC-CLSIM-0002 IEEE_14 AC branchCount==20
+[PASS] TC-CLSIM-0002 IEEE_14 AC engine.solverName real (not mock/stub)
+[INFO] hash TC-CLSIM-0003.result.1 = 4d5d655aa356bb7120f538869cfad9055011839fb1652b2514cdb8f0ba7a4cde
+[INFO] hash TC-CLSIM-0003.result.2 = 4d5d655aa356bb7120f538869cfad9055011839fb1652b2514cdb8f0ba7a4cde
+[PASS] TC-CLSIM-0003 两次 GET result sha256 一致 (4d5d655aa356bb71…, status 200/200)
+[PASS] TC-CLSIM-0003 GET task 一致：status=SUCCEEDED progress=100
+[PASS] TC-CLSIM-0003 result.taskId 与任务一致 (f6155cb9-24aa-4f79-84d7-4d58ae758108)
+[PASS] TC-CLSIM-0003 result.modelSha256 与实例化模型 sha256 一致
+[PASS] TC-CLSIM-0003 result.diagram 未生成（该任务 generateDiagram=false，跳过图引用比对）
+[INFO] hash TC-CLSIM-0004.SLD-a.svg = a74f5677974622b9fd78cf8c6430bffcdc2d8344c7dbb47ba13ebb45c0ef4fb5
+[PASS] TC-CLSIM-0004 SLD-a 两次 GET diagram 字节可复现 sha256=a74f5677974622b9…
+[PASS] TC-CLSIM-0004 SLD-a result.diagram.sha256 与 GET 正文一致
+[PASS] TC-CLSIM-0004 SLD-a SVG 零 XSS 禁止内容命中=[]
+[PASS] TC-CLSIM-0004 SLD-a SVG XML 可解析且根元素为 svg
+[INFO] hash TC-CLSIM-0004.SLD-b.svg = a74f5677974622b9fd78cf8c6430bffcdc2d8344c7dbb47ba13ebb45c0ef4fb5
+[PASS] TC-CLSIM-0004 SLD-b 两次 GET diagram 字节可复现 sha256=a74f5677974622b9…
+[PASS] TC-CLSIM-0004 SLD-b result.diagram.sha256 与 GET 正文一致
+[PASS] TC-CLSIM-0004 SLD-b SVG 零 XSS 禁止内容命中=[]
+[PASS] TC-CLSIM-0004 SLD-b SVG XML 可解析且根元素为 svg
+[INFO] hash TC-CLSIM-0004.NAD.svg = 2733d2ae7ea75eb05dcb293ca86321ae9fadfb4410134eab5a74de60842a0bad
+[PASS] TC-CLSIM-0004 NAD 两次 GET diagram 字节可复现 sha256=2733d2ae7ea75eb0…
+[PASS] TC-CLSIM-0004 NAD result.diagram.sha256 与 GET 正文一致
+[PASS] TC-CLSIM-0004 NAD SVG 零 XSS 禁止内容命中=[]
+[PASS] TC-CLSIM-0004 NAD SVG XML 可解析且根元素为 svg
+[PASS] TC-CLSIM-0004 IEEE_14 SLD 跨任务可复现 sha256 一致 (a74f5677974622b9…)
+[INFO] hash TC-CLSIM-0005.result = e318a950ed50c4c445599d5ab7fb2a01a6d793121619bfb7c123ca024487d555
+[PASS] TC-CLSIM-0005 N-1 场景数=40 且 contingencyId 集合与夹具一致 (got 40)
+[PASS] TC-CLSIM-0005 四状态计数合计=40 (CONVERGED=36, NON_CONVERGED=1, ISLANDED=3, SKIPPED=0)
+[PASS] TC-CLSIM-0005 summary.violationCount=175 == len(violations)=175
+[PASS] TC-CLSIM-0005 基线输入 IEEE_30 AC losses.activePowerMw=17.551635 == 合同基准 17.551635
+[PASS] TC-CLSIM-0005 N-1 baseCase loadFlow.summary.totalLossMw=17.551894 vs expected=17.551635 absErr=2.590000e-04 relErr=1.475646e-05 tol=1e-4 rule=relative (pass iff abs<=1e-4 or rel<=1e-4; expected=0 absolute-only)
+[INFO] hash TC-CLSIM-0005.resultNormalized = 9b568e5407212641c13d45bd4ebacb279e4673ce54025699ff29998c4644d02a
+[PASS] TC-CLSIM-0006 未带 Idempotency-Key 的两次相同提交生成不同 taskId (4a1390c4-7779-4813-9abe-9d328dba30df vs 5da260d9-e6da-447f-bcdf-e63608207fb1)
+[INFO] hash TC-CLSIM-0006.norm.a = 415bb1429feeeb7412fa7ac38067d4ce0c7c0cf01d6d2036eaf9156ef1cebeb4
+[INFO] hash TC-CLSIM-0006.norm.b = 415bb1429feeeb7412fa7ac38067d4ce0c7c0cf01d6d2036eaf9156ef1cebeb4
+[PASS] TC-CLSIM-0006 两任务 loadFlow 数值 1e-4 一致且规范化结果 sha256 一致 (415bb1429feeeb74…)
+[PASS] TC-CLSIM-0006 相同 Idempotency-Key 重复提交返回同一 taskId (b965b6d8-39a7-4f46-b7f8-da7217b41e15)
+[PASS] TC-CLSIM-0006 SC_EXPECT_REPLICAS=3 并发批次 3 个合法任务全部受理 (accepted=3)
+[PASS] TC-CLSIM-0006 并发批次全部 SUCCEEDED 且无永久 PENDING/FAILED
+[PASS] TC-CLSIM-0006 并发批次规范化结果 sha256 收敛为 1 个 (['415bb1429feeeb7412fa7ac38067d4ce0c7c0cf01d6d2036eaf9156ef1cebeb4'])
+[INFO] TC-CLSIM-0006 optional capacity saturation probe not enabled (set SC_SCALE_PROBE=1 to run replicas*12+1 concurrent submit boundary)
+[INFO] evidence archived /tmp/evidence/regb-s4-live-20261231T022207Z.json sha256=62de26fcc72950d9af5d66ce44dddc84bb0826e7c82873282918cd5c91c9551d
+[SUMMARY] live PASS (6/6 TC PASS)

@@ -1,0 +1,52 @@
+regression-powsybl bash run-sprint4.sh --live  rc=1
+[INFO] TC-CLSIM-0001 live topology input=/topology.json (env SC_TOPOLOGY=set)
+[INFO] TC-CLSIM-0001 topology source=/topology.json services=['core', 'gateway', 'sim-redis', 'simulation-service', 'webconsole']
+[INFO] TC-CLSIM-0001 core.deploy.replicas=2
+[INFO] TC-CLSIM-0001 webconsole.deploy.replicas=2
+[INFO] TC-CLSIM-0001 simulation-service.deploy.replicas=2
+[PASS] TC-CLSIM-0001 拓扑契约满足：5 服务齐全、simulation-service 单一可扩容服务名无 container_name、无共享文件系统、sim-redis AOF、镜像 4.4.5 无 :latest
+[PASS] TC-CLSIM-0001 宿主挂载的集群拓扑契约核验 rc=0 path=/topology.json (5 服务齐全/单一可扩容 simulation-service/无共享文件系统/sim-redis AOF/镜像 4.4.5 无 :latest)
+[INFO] SC_ADMIN_TOKEN provided (reserved; live TC set uses SC_TOKEN public contract only)
+[INFO] hash TC-CLSIM-0002.result = ac804e1986f1e0c71982ebe766dabb66afbb0a7eb104d6da818d457d6a484bcd
+[INFO] hash TC-CLSIM-0002.resultNormalized = 76b7f0e84c9569266899fea367c87d62a82be5988a1e4c322432cf5a6c338413
+[PASS] TC-CLSIM-0002 IEEE_14 AC task.status==SUCCEEDED
+[PASS] TC-CLSIM-0002 IEEE_14 AC loadFlow.converged==true
+[PASS] TC-CLSIM-0002 IEEE_14 AC totalLossMw=13.393272 ~= 13.393272±1e-4
+[PASS] TC-CLSIM-0002 IEEE_14 AC busCount==14
+[PASS] TC-CLSIM-0002 IEEE_14 AC branchCount==20
+[PASS] TC-CLSIM-0002 IEEE_14 AC engine.solverName real (not mock/stub)
+[INFO] hash TC-CLSIM-0003.result.1 = ac804e1986f1e0c71982ebe766dabb66afbb0a7eb104d6da818d457d6a484bcd
+[INFO] hash TC-CLSIM-0003.result.2 = ac804e1986f1e0c71982ebe766dabb66afbb0a7eb104d6da818d457d6a484bcd
+[PASS] TC-CLSIM-0003 两次 GET result sha256 一致 (ac804e1986f1e0c7…, status 200/200)
+[PASS] TC-CLSIM-0003 GET task 一致：status=SUCCEEDED progress=100
+[PASS] TC-CLSIM-0003 result.taskId 与任务一致 (52c47aa7-30bb-423f-ae77-1b2eea2f1a39)
+[PASS] TC-CLSIM-0003 result.modelSha256 与实例化模型 sha256 一致
+[PASS] TC-CLSIM-0003 result.diagram 未生成（该任务 generateDiagram=false，跳过图引用比对）
+[INFO] hash TC-CLSIM-0004.SLD-a.svg = a74f5677974622b9fd78cf8c6430bffcdc2d8344c7dbb47ba13ebb45c0ef4fb5
+[PASS] TC-CLSIM-0004 SLD-a 两次 GET diagram 字节可复现 sha256=a74f5677974622b9…
+[PASS] TC-CLSIM-0004 SLD-a result.diagram.sha256 与 GET 正文一致
+[PASS] TC-CLSIM-0004 SLD-a SVG 零 XSS 禁止内容命中=[]
+[PASS] TC-CLSIM-0004 SLD-a SVG XML 可解析且根元素为 svg
+[INFO] hash TC-CLSIM-0004.SLD-b.svg = a74f5677974622b9fd78cf8c6430bffcdc2d8344c7dbb47ba13ebb45c0ef4fb5
+[PASS] TC-CLSIM-0004 SLD-b 两次 GET diagram 字节可复现 sha256=a74f5677974622b9…
+[PASS] TC-CLSIM-0004 SLD-b result.diagram.sha256 与 GET 正文一致
+[PASS] TC-CLSIM-0004 SLD-b SVG 零 XSS 禁止内容命中=[]
+[PASS] TC-CLSIM-0004 SLD-b SVG XML 可解析且根元素为 svg
+[INFO] hash TC-CLSIM-0004.NAD.svg = 2733d2ae7ea75eb05dcb293ca86321ae9fadfb4410134eab5a74de60842a0bad
+[PASS] TC-CLSIM-0004 NAD 两次 GET diagram 字节可复现 sha256=2733d2ae7ea75eb0…
+[PASS] TC-CLSIM-0004 NAD result.diagram.sha256 与 GET 正文一致
+[PASS] TC-CLSIM-0004 NAD SVG 零 XSS 禁止内容命中=[]
+[PASS] TC-CLSIM-0004 NAD SVG XML 可解析且根元素为 svg
+[PASS] TC-CLSIM-0004 IEEE_14 SLD 跨任务可复现 sha256 一致 (a74f5677974622b9…)
+[FAIL] TC-CLSIM-0005 N-1 40 故障真实求解失败: network error GET /api/simulation/tasks/ccbf4e8f-ab08-429e-971f-b85efe699bbe: <urlopen error timed out>
+[PASS] TC-CLSIM-0006 未带 Idempotency-Key 的两次相同提交生成不同 taskId (9fa7ae6c-81bc-4177-bb23-6b3b42a93c9b vs 7188e931-2a78-476b-a073-db18b4c789ed)
+[INFO] hash TC-CLSIM-0006.norm.a = 76b7f0e84c9569266899fea367c87d62a82be5988a1e4c322432cf5a6c338413
+[INFO] hash TC-CLSIM-0006.norm.b = 76b7f0e84c9569266899fea367c87d62a82be5988a1e4c322432cf5a6c338413
+[PASS] TC-CLSIM-0006 两任务 loadFlow 数值 1e-4 一致且规范化结果 sha256 一致 (76b7f0e84c956926…)
+[PASS] TC-CLSIM-0006 相同 Idempotency-Key 重复提交返回同一 taskId (181f2edb-8aee-495b-8327-e04289679853)
+[PASS] TC-CLSIM-0006 SC_EXPECT_REPLICAS=2 并发批次 2 个合法任务全部受理 (accepted=2)
+[PASS] TC-CLSIM-0006 并发批次全部 SUCCEEDED 且无永久 PENDING/FAILED
+[PASS] TC-CLSIM-0006 并发批次规范化结果 sha256 收敛为 1 个 (['76b7f0e84c9569266899fea367c87d62a82be5988a1e4c322432cf5a6c338413'])
+[INFO] TC-CLSIM-0006 optional capacity saturation probe not enabled (set SC_SCALE_PROBE=1 to run replicas*12+1 concurrent submit boundary)
+[INFO] evidence archived /tmp/evidence/regb-s4-live-20261231T021047Z.json sha256=b950a81c8d69bccc28b39bb0d709703757da7c35ab91c00cfb5c585481c5a718
+[SUMMARY] live FAIL (5/6 TC PASS)

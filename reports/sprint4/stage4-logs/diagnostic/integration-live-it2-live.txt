@@ -1,0 +1,5 @@
+Diagnostic excerpts only. SHA256 135b3de8107a6783bf7b894d3dc54afcdb1dd6fa01bb0065aa02dcc87fb16a9b
+integration bash run-sprint4.sh --live  rc=0
+  SC_CORE_STOP_CMD, SC_CORE_START_CMD（全停 core 故障注入；缺任一记 BLOCKED，恢复命令 finally 无条件执行）
+[PASS] TC-CLINT-0003 --topology 校验通过（simulation-service replicas=2（SIM_REPLICAS 目标）、sim-redis AOF、无 bind、镜像 4.4.5） -- rc=0 log=/tmp/sprint4-int-evidence/tc-0003-topology.log
+live 汇总: PASS=42 FAIL=0 BLOCKED=0  evidence=/tmp/sprint4-int-evidence/sprint4-int-live-summary-20261231T013523Z.json

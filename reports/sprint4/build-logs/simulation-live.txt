@@ -1,0 +1,6 @@
+Linux disposable reactor. mvn -B -ntp -o -f deliverable/productservices/src/pom.xml clean verify. rc=0
+SHA256(original capture) 707b2b5744a4eb004894c6f2f5a7ac8d7a502cd3e3b5e45081ad727b812bc8ef
+[INFO] Tests run: 132, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  26.268 s
+[INFO] Finished at: 2026-12-31T01:54:46Z

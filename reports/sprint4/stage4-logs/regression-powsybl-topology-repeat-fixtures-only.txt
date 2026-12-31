@@ -1,0 +1,20 @@
+regression-powsybl bash run-sprint4.sh --fixtures-only  rc=0
+[INFO] TC-CLSIM-0001 topology source=/qa/fixtures/topology-4.4.4.json services=['core', 'simulation-service-1', 'simulation-service-2', 'webconsole']
+[FAIL] TC-CLSIM-0001 拓扑契约检查失败，EXPECTED-MISSING 共 10 项：
+  - EXPECTED-MISSING TC-CLSIM-0001 #1: 缺少必需服务 `gateway`
+  - EXPECTED-MISSING TC-CLSIM-0001 #2: 缺少必需服务 `simulation-service`
+  - EXPECTED-MISSING TC-CLSIM-0001 #3: 缺少必需服务 `sim-redis`
+  - EXPECTED-MISSING TC-CLSIM-0001 #4: 存在固定实例名服务（应为单一可扩容服务名 `simulation-service`）: ['simulation-service-1', 'simulation-service-2']
+  - EXPECTED-MISSING TC-CLSIM-0001 #5: 服务 `core` 未通过 deploy.replicas 声明 ≥2 副本（实得 None）
+  - EXPECTED-MISSING TC-CLSIM-0001 #6: 服务 `webconsole` 未通过 deploy.replicas 声明 ≥2 副本（实得 None）
+  - EXPECTED-MISSING TC-CLSIM-0001 #7: 服务 `core` 镜像未固定 4.4.5（实得 sconnect/core:4.4.4）
+  - EXPECTED-MISSING TC-CLSIM-0001 #8: 服务 `simulation-service-1` 镜像未固定 4.4.5（实得 sconnect/simulation:4.4.4）
+  - EXPECTED-MISSING TC-CLSIM-0001 #9: 服务 `simulation-service-2` 镜像未固定 4.4.5（实得 sconnect/simulation:4.4.4）
+  - EXPECTED-MISSING TC-CLSIM-0001 #10: 服务 `webconsole` 镜像未固定 4.4.5（实得 sconnect/webconsole:4.4.4）
+[SUMMARY] TC-CLSIM-0001 FAIL (10 violation(s)) topology=/qa/fixtures/topology-4.4.4.json
+[INFO] TC-CLSIM-0001 topology source=/qa/fixtures/topology-4.4.5.json services=['core', 'gateway', 'sim-redis', 'simulation-service', 'webconsole']
+[INFO] TC-CLSIM-0001 core.deploy.replicas=2
+[INFO] TC-CLSIM-0001 webconsole.deploy.replicas=2
+[INFO] TC-CLSIM-0001 simulation-service.deploy.replicas=2
+[PASS] TC-CLSIM-0001 拓扑契约满足：5 服务齐全、simulation-service 单一可扩容服务名无 container_name、无共享文件系统、sim-redis AOF、镜像 4.4.5 无 :latest
+[SUMMARY] fixtures-only PASS (71 checks); TC IDs=6; fixtures=/qa/fixtures; use --topology <json> on host export; --live requires SC_TOKEN

@@ -60,7 +60,8 @@ def build_source(command, paths, volume, workdir, linux=False):
                     continue
                 name = raw.decode("utf-8")
                 path = ROOT / name
-                if linux and name == "deliverable/core/src/application/pom.xml":
+                if linux and name in ("deliverable/core/src/application/pom.xml",
+                                      "deliverable/connectivity/src/transport/http/pom.xml"):
                     add_bytes(tar, name, prepare_linux_pom(path.read_bytes()))
                 else:
                     tar.add(path, arcname=name, recursive=False)
@@ -89,7 +90,7 @@ def image(volume, cmd, dockerfile, name):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("component", choices=["gateway", "core", "core-tests", "simulation", "webconsole", "all"])
+    p.add_argument("component", choices=["gateway", "core", "core-tests", "transport-http", "simulation", "webconsole", "all"])
     opt = p.parse_args().component
     if opt in ("gateway", "all"):
         call("docker", "build", "-f", str(CLUSTER / "gateway.Dockerfile"), "-t",
@@ -100,7 +101,7 @@ def main():
                          + MVN + "-Djacoco.skip=true -Dmaven.test.skip=true -pl deliverable/core/src/application -am clean install",
                          ["deliverable/core", "deliverable/connectivity/src/netty-mqtt"], REACTOR, "/reactor", True)
         build_source(MVN + "-f deliverable/core/src/application/pom.xml "
-                     "-Dtest=*Simulation*Test,*Cluster*Test,*Redis*Test,*Admission*Test,*Idempotency*Test -DfailIfNoTests=true clean package",
+                     "-Dtest=*Simulation*Test,*Cluster*Test,*Redis*Test,*Admission*Test,*Idempotency*Test,*CoreSharedStorage*Test -DfailIfNoTests=true clean package org.jacoco:jacoco-maven-plugin:0.8.14:report",
                      ["deliverable/core/src/application", "deliverable/core/test"], REACTOR, "/reactor", True)
         if opt != "core-tests":
             image(REACTOR, "cd deliverable/core/src/application; tar cf - target/*-boot.jar src/main/data " +
@@ -113,6 +114,19 @@ COPY sql /app/data/sql
 COPY cassandra /app/data/cassandra
 CMD ["java", "-jar", "/app/jars/core.jar"]
 """, "app")
+    if opt == "transport-http":
+        # Build from the unmodified legacy HTTP transport. Omit Windows-only
+        # service packaging solely from the temporary Linux copy.
+        build_source(MVN + "-f deliverable/connectivity/src/transport/http/pom.xml "
+                     "-Djacoco.skip=true -Dmaven.test.skip=true clean package",
+                     ["deliverable/connectivity/src/transport/http", "deliverable/connectivity/src/transport/pom.xml",
+                      "deliverable/connectivity/src/pom.xml"], "sc4-http", "/http", True)
+        image("sc4-http", "cd deliverable/connectivity/src/transport/http; tar cf - target/*-boot.jar", """
+FROM eclipse-temurin:25-jre
+WORKDIR /app
+COPY target/*-boot.jar /app/jars/http.jar
+CMD ["java","-jar","/app/jars/http.jar"]
+""", "transport-http")
     if opt in ("simulation", "all"):
         build_source("mvn -B -ntp -f deliverable/productservices/src/pom.xml clean verify",
                      ["deliverable/productservices"], "sc4-worker", "/worker")

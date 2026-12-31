@@ -1,0 +1,12 @@
+docker compose up -d for telemetry and docker compose up -d --wait --no-deps core simulation-service. rc=0
+SHA256(original capture) 64449e0783804684e5c90954304fcfd972de1d59c3a0b75cffc3b0870c877a8c
+ Container sc445aux-rule-engine-1  Started
+ Container sc445aux-transport-http-1  Started
+ Container sconnect445-simulation-service-1  Started
+ Container sconnect445-core-2  Started
+ Container sconnect445-simulation-service-2  Started
+ Container sconnect445-core-1  Started
+ Container sconnect445-simulation-service-1  Healthy
+ Container sconnect445-simulation-service-2  Healthy
+ Container sconnect445-core-2  Healthy
+ Container sconnect445-core-1  Healthy

@@ -1,0 +1,7 @@
+regression-sconnect bash run-sprint4.sh --topology  rc=0
+== Topology contract check (TC-CLREG-0001)
+[TC-CLREG-0001] source=/topology.json (read-only JSON only)
+[TC-CLREG-0001] PASS services=gateway,core,webconsole,simulation-service,sim-redis
+[TC-CLREG-0001] PASS replicas core=2 webconsole=2 simulation-service=2; gateway only host port 28200
+[TC-CLREG-0001] PASS images sconnect/*:4.4.5, no :latest; sim-redis AOF appendonly yes; no bind/shared volumes
+[TC-CLREG-0001] VERDICT = PASS

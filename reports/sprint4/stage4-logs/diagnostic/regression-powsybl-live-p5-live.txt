@@ -1,0 +1,4 @@
+Diagnostic excerpts only. SHA256 03b3355b2342260d71ed7db55e78de249ba3d38357266885de6ae5713ab8f0f4
+regression-powsybl bash run-sprint4.sh --live  rc=1
+[PASS] TC-CLSIM-0006 并发批次全部 SUCCEEDED 且无永久 PENDING/FAILED
+[SUMMARY] live FAIL (5/6 TC PASS)

@@ -1,0 +1,22 @@
+Diagnostic excerpts only. SHA256 5697318eb3205d1ba85ea4269ceda9bd02b6ebbe4287bca3041053a8151c6fdb
+regression-sconnect bash run-sprint4.sh --live  rc=1
+  [TC-CLREG-0002] FAIL | internal_not_exposed: GET /internal/simulation/v1/engine via gateway expected 403/404, got 200
+[TC-CLREG-0002] VERDICT = FAIL
+  [TC-CLREG-0004] BLOCKED | telemetry_ingest: connectivity HTTP transport unreachable (http://127.0.0.1:28281): <urlopen error [Errno 111] Connection refused>
+[TC-CLREG-0004] VERDICT = BLOCKED
+  [TC-CLREG-0005] FAIL | internal_not_exposed: GET /internal/simulation/v1/engine via gateway -> 200
+[TC-CLREG-0005] VERDICT = FAIL
+[TC-CLREG-0003] VERDICT = BLOCKED
+  [TC-CLREG-0006] BLOCKED | webconsole_failover: SC_WEB_STOP_CMD/SC_WEB_START_CMD not configured
+  [TC-CLREG-0006] BLOCKED | sim_single_stop_recover: SC_SIM1_STOP_CMD/SC_SIM1_START_CMD not configured
+  [TC-CLREG-0006] BLOCKED | all_sim_stop_degrade: SC_SIM_STOP_CMD/SC_SIM_START_CMD not configured
+[TC-CLREG-0006] VERDICT = BLOCKED
+  [TC-CLREG-0007] BLOCKED | scale_environment: missing: SC_SIM_SCALE_CMD(with {replicas})
+[TC-CLREG-0007] VERDICT = BLOCKED
+evidence write failed: [Errno 30] Read-only file system: '/qa/evidence'
+[TC-CLREG-0002] SUMMARY = FAIL
+[TC-CLREG-0003] SUMMARY = BLOCKED
+[TC-CLREG-0004] SUMMARY = BLOCKED
+[TC-CLREG-0005] SUMMARY = FAIL
+[TC-CLREG-0006] SUMMARY = BLOCKED
+[TC-CLREG-0007] SUMMARY = BLOCKED
