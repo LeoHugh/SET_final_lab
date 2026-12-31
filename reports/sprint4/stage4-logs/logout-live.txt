@@ -1,0 +1,15 @@
+attempt 0 logout status 200 172.20.0.17:28280 login/logout same second by server iat True fresh session id differs True
+old session after logout [('172.20.0.16:28280', 401, 'SIM-401-001'), ('172.20.0.17:28280', 401, 'SIM-401-001')]
+new session [(200, '172.20.0.16:28280'), (200, '172.20.0.17:28280')]
+attempt 1 logout status 200 172.20.0.16:28280 login/logout same second by server iat True fresh session id differs True
+old session after logout [('172.20.0.16:28280', 401, 'SIM-401-001'), ('172.20.0.17:28280', 401, 'SIM-401-001')]
+new session [(200, '172.20.0.16:28280'), (200, '172.20.0.17:28280')]
+attempt 2 logout status 200 172.20.0.17:28280 login/logout same second by server iat True fresh session id differs True
+old session after logout [('172.20.0.16:28280', 401, 'SIM-401-001'), ('172.20.0.17:28280', 401, 'SIM-401-001')]
+new session [(200, '172.20.0.16:28280'), (200, '172.20.0.17:28280')]
+attempt 3 logout status 200 172.20.0.16:28280 login/logout same second by server iat True fresh session id differs True
+old session after logout [('172.20.0.16:28280', 401, 'SIM-401-001'), ('172.20.0.17:28280', 401, 'SIM-401-001')]
+new session [(200, '172.20.0.16:28280'), (200, '172.20.0.17:28280')]
+PASS
+
+rc=0

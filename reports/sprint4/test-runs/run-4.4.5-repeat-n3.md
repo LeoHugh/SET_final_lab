@@ -52,4 +52,3 @@
 4. 关联缺陷登记状态：`BUG-LIVE-001`（TC-CLREG-0004）、`BUG-LIVE-002` 与 `BUG-LIVE-003`（TC-CLREG-0006）、`BUG-LIVE-004`（TC-CLSIM-0001）、`BUG-LIVE-005`（verify-3 TC-CLSIM-0005）为本批次记录的缺陷 ID；对 `reports/sprint4/defects-sprint4.md` 做字符串检索无 `BUG-LIVE-` 条目，缺陷单登记待对账（本回合未新建或修改缺陷文件）。
 5. 证据边界：本报告仅依据上述日志与索引；不声称 37 路径全量回归，不构成 EC1 通过或 EC2 准出/正式放行结论（`reports/sprint4/stage4-logs/scope.txt`：无完整双 Core 安装、EC1 未满足、EC2=NO-GO、未打发布标签）。
 6. 1:N 合规：本文件为动态执行记录，未向 `tests/qa-suite/**/test-cases-*.md` 写回任何执行状态；同一 `TC ID` 的其余轮次结果见 `reports/sprint4/test-runs/` 对应轮次文件。
-

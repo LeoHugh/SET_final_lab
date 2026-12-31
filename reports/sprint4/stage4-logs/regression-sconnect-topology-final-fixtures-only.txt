@@ -1,0 +1,10 @@
+regression-sconnect bash run-sprint4.sh --fixtures-only  rc=0
+== Sprint 4 Track B fixtures self-check (offline)
+[fixtures] PASS ec1-sample.xiidm present (1276 bytes)
+[TC-CLREG-0001] PASS fixture topology-4.4.5.sample.json satisfies contract
+[TC-CLREG-0001] PASS fixture topology-4.4.4.sample.json rejected with 16 failure(s)
+[fixtures] PASS LF line endings: run-sprint4.sh
+[fixtures] PASS LF line endings: run_sprint4.py
+[fixtures] PASS LF line endings: test-cases-sprint4.md
+[fixtures] PASS static library purity (TC-CLREG-0001..0007, no status markers)
+fixtures-only: all checks passed

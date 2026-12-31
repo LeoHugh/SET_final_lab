@@ -1,0 +1,9 @@
+Linux Maven Core suite. See script/build_cluster.py core-tests. Before Redis test double PONG correction. rc=1
+SHA256(original capture) ca8c123239e1eede77165397fbc52cb594ca3b9d39c11087ec7281f08a754e03
+[INFO] Running com.sconnect.server.service.security.auth.ClusterLogoutBoundaryTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.263 s -- in com.sconnect.server.service.security.auth.ClusterLogoutBoundaryTest
+[ERROR]   SimulationSharedAuthorityStoreTest.sharedStoreRoundTripsAuthorityAndPriorCustomer:175
+[ERROR] Tests run: 314, Failures: 1, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE
+[INFO] Total time:  35.376 s
+[INFO] Finished at: 2026-12-31T02:35:02Z

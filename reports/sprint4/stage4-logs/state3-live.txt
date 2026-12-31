@@ -1,0 +1,16 @@
+IEEE_14 AC task=aa5fdad4-145f-42c7-9de1-ba0a66bf1ff4 node=172.20.0.17:28280 lossMW=13.393272 expected=13.393272 status=PASS resultCanonicalSha256=a70591a80064ab026088fad02e02b2714880d2802a067c7186550efa436b42fa
+IEEE_14 DC task=2bfa2d33-76fa-4548-88d1-27a6baa8ae61 node=172.20.0.16:28280 lossMW=0.0 expected=0 status=PASS resultCanonicalSha256=e725138b3b1131e3dabd307e20449ef77fed16ec081b290bbc2fd10fa067ec68
+IEEE_30 AC task=da6441b0-9cc4-4b48-8501-96476547edbf node=172.20.0.17:28280 lossMW=17.551894 expected=17.551635 status=PASS resultCanonicalSha256=ce4565ef10f14ecc1358f8798f9922bc1f320f822a8cb173074bace12f3c2b45
+IEEE_30 DC task=1374d37b-cf7f-4392-b343-e4b805248d53 node=172.20.0.16:28280 lossMW=0.0 expected=0 status=PASS resultCanonicalSha256=0b4f4abeafe479e7ec11008c4552de1aa84a41301800d2d80567427d1a135b57
+IEEE_118 AC task=26b77898-27b3-481e-bf00-1788a5a52a20 node=172.20.0.17:28280 lossMW=132.612548 expected=132.612554 status=PASS resultCanonicalSha256=3e67b0ac50c8c9b232521003091f24329db4622a21b08dc990ccd8e9a001f239
+IEEE_118 DC task=c4fd797f-8578-4e87-8c02-c04805a44544 node=172.20.0.17:28280 lossMW=0.0 expected=0 status=PASS resultCanonicalSha256=e9669e0a1d6f46fdb4ddb81c8c37d84987a320449977deec295027891beb315e
+Simulation Redis appendonly=yes
+Core-1 stopped, 20 reads in 0.885s nodes={'172.20.0.16:28280'} HTTP=[200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200]
+one Core keyed attempt 202 elapsed 0.042 s
+one Core replay HTTP 202 same task aa5fdad4-145f-42c7-9de1-ba0a66bf1ff4 same SHA256 True upstream 172.20.0.16:28280
+one Core and Redis restarted keyed attempt 202 elapsed 0.051 s
+one Core and Redis restarted replay HTTP 202 same task aa5fdad4-145f-42c7-9de1-ba0a66bf1ff4 same SHA256 True upstream 172.20.0.16:28280
+logout HTTP 200 172.20.0.17:28280
+post logout responses {('172.20.0.17:28280', 401, 'SIM-401-001'), ('172.20.0.16:28280', 401, 'SIM-401-001')}
+
+rc=0

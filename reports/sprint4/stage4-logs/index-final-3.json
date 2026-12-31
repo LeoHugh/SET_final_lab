@@ -1,0 +1,494 @@
+[
+  {
+    "tc": "TC-CLINT-0001",
+    "verdict": "PASS",
+    "log": "reports/sprint4/stage4-logs/integration-live-final-3-live.txt",
+    "rc": 0,
+    "lines": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+    ],
+    "actual": [
+      "[PASS] TC-CLINT-0001 正常期 网关根路径 GET / 返回 200 -- status=200",
+      "[PASS] TC-CLINT-0001 正常期 经网关 /api 返回 200 且含真实 X-SC-Upstream（非客户端伪造值） -- status=200 upstream=172.20.0.17:28280 forged_sentinel=forged-node",
+      "[PASS] TC-CLINT-0001 正常期 响应头/体无内部令牌/令牌/Cookie 泄露 -- leak_check",
+      "[PASS] TC-CLINT-0001 正常期 X-SC-Upstream 去重 >= 2（故障注入前 core 实例在线） -- distinct=['172.20.0.16:28280', '172.20.0.17:28280']",
+      "[PASS] TC-CLINT-0001 宿主停止命令 SC_CORE_STOP_CMD 执行成功 -- exit=0 out=OK cores stop",
+      "[PASS] TC-CLINT-0001 全停 core 期 POST /api/simulation/tasks 返回 503 SIM-503-001 且 ≤2s -- status=503 code=SIM-503-001 elapsed=0.71s upstream=None",
+      "[PASS] TC-CLINT-0001 降级响应体不泄露内网地址/令牌 -- leak_scan",
+      "[PASS] TC-CLINT-0001 全停 core 期 GET /api/simulation/models/built-in 非 200（真实故障） -- status=503 upstream=None",
+      "[PASS] TC-CLINT-0001 全停 core 期响应不再由故障前在线 core 承接（X-SC-Upstream 证据） -- down_had=['172.20.0.16:28280', '172.20.0.17:28280'] fault_upstream=None",
+      "[PASS] TC-CLINT-0001 宿主恢复命令 SC_CORE_START_CMD 执行成功 -- exit=0 out=OK cores start",
+      "[PASS] TC-CLINT-0001 恢复后 ≤90s /api 返回 200 且含真实 X-SC-Upstream -- status=200 upstream=172.20.0.16:28280 elapsed=0.2s"
+    ],
+    "source": "tests/qa-suite/integration/test-cases-sprint4.md"
+  },
+  {
+    "tc": "TC-CLINT-0002",
+    "verdict": "PASS",
+    "log": "reports/sprint4/stage4-logs/integration-live-final-3-live.txt",
+    "rc": 0,
+    "lines": [
+      23,
+      24,
+      25
+    ],
+    "actual": [
+      "[PASS] TC-CLINT-0002 连续 20 次请求全部 200 -- statuses=[200]",
+      "[PASS] TC-CLINT-0002 X-SC-Upstream 去重 >= 2 个 core 实例 -- distinct=['172.20.0.16:28280', '172.20.0.17:28280']",
+      "[PASS] TC-CLINT-0002 客户端伪造 X-SC-Upstream 被覆盖 -- forged_sentinel=forged-node observed_on_first=172.20.0.17:28280"
+    ],
+    "source": "tests/qa-suite/integration/test-cases-sprint4.md"
+  },
+  {
+    "tc": "TC-CLINT-0003",
+    "verdict": "PASS",
+    "log": "reports/sprint4/stage4-logs/integration-live-final-3-live.txt",
+    "rc": 0,
+    "lines": [
+      27
+    ],
+    "actual": [
+      "[PASS] TC-CLINT-0003 --topology 校验通过（simulation-service replicas=2（SIM_REPLICAS 目标）、sim-redis AOF、无 bind、镜像 4.4.5） -- rc=0 log=/tmp/sprint4-int-evidence/tc-0003-topology.log"
+    ],
+    "source": "tests/qa-suite/integration/test-cases-sprint4.md"
+  },
+  {
+    "tc": "TC-CLINT-0004",
+    "verdict": "PASS",
+    "log": "reports/sprint4/stage4-logs/integration-live-final-3-live.txt",
+    "rc": 0,
+    "lines": [
+      29,
+      30,
+      31,
+      32
+    ],
+    "actual": [
+      "[PASS] TC-CLINT-0004 同一 JWT 在两个 core 实例均返回 200（跨节点会话） -- upstream_status={'172.20.0.17:28280': [200], '172.20.0.16:28280': [200]}",
+      "[PASS] TC-CLINT-0004 篡改 JWT（签名段首字符换为确定不同字符）返回 401 SIM-401-001 -- status=401 code=SIM-401-001",
+      "[PASS] TC-CLINT-0004 缺失 JWT 返回 401 SIM-401-001 -- status=401 code=SIM-401-001",
+      "[PASS] TC-CLINT-0004 401 响应不回显令牌 -- redaction_check"
+    ],
+    "source": "tests/qa-suite/integration/test-cases-sprint4.md"
+  },
+  {
+    "tc": "TC-CLINT-0005",
+    "verdict": "PASS",
+    "log": "reports/sprint4/stage4-logs/integration-live-final-3-live.txt",
+    "rc": 0,
+    "lines": [
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+    ],
+    "actual": [
+      "[PASS] TC-CLINT-0005 CUSTOMER_USER 直调仿真接口 403 SIM-403-001 -- status=403 code=SIM-403-001",
+      "[PASS] TC-CLINT-0005 跨租户访问返回 403 SIM-403-002 且不泄露任务字段 -- status=403 code=SIM-403-002 leak=False",
+      "[PASS] TC-CLINT-0005 管理员 DELETE /api/admin/users/c4868230-04c3-11f2-a44e-e986dd1e5c9c/roles/SIMULATION_ENGINEER 撤销 SIMULATION_ENGINEER 成功 -- status=200 code= path=/api/admin/users/c4868230-04c3-11f2-a44e-e986dd1e5c9c/roles/SIMULATION_ENGINEER",
+      "[PASS] TC-CLINT-0005 撤权后两 core ≤5s 返回 403 SIM-403-001 -- denied={'172.20.0.16:28280': [(403, 'SIM-403-001')], '172.20.0.17:28280': [(403, 'SIM-403-001')]} elapsed=0.23s",
+      "[PASS] TC-CLINT-0005 角色恢复调用（POST /api/admin/users/c4868230-04c3-11f2-a44e-e986dd1e5c9c/roles/SIMULATION_ENGINEER）成功 -- status=200 code=",
+      "[PASS] TC-CLINT-0005 恢复授权后不再被 403 拦截 -- status=200 code="
+    ],
+    "source": "tests/qa-suite/integration/test-cases-sprint4.md"
+  },
+  {
+    "tc": "TC-CLINT-0006",
+    "verdict": "PASS",
+    "log": "reports/sprint4/stage4-logs/integration-live-final-3-live.txt",
+    "rc": 0,
+    "lines": [
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48
+    ],
+    "actual": [
+      "[PASS] TC-CLINT-0006 受理数 202 <= 容量 24 且 >=1 -- accepted=24 capacity=24",
+      "[PASS] TC-CLINT-0006 超限响应均为 429 SIM-429-001（或降级 503 SIM-503-001） -- 429=76 503=0 accepted=24 other=[]",
+      "[PASS] TC-CLINT-0006 无未知 5xx/网络异常 -- other=[]",
+      "[PASS] TC-CLINT-0006 受理数 + 拒绝数 = 100 -- sum=100",
+      "[PASS] TC-CLINT-0006 已受理 202 均返回唯一 taskId -- accepted=24 withId=24 distinctIds=24",
+      "[PASS] TC-CLINT-0006 已受理任务 ≤60s 内全部达唯一终态（释放容量） -- elapsed=5.6s ids=24 terminal=24 pending=0 nonterminal=[] statusCounts={'SUCCEEDED': 24} last_err=None",
+      "[PASS] TC-CLINT-0006 进度百分比在 [0,100] 且任务状态可查询 -- listStatus=200 items=100 terminal=100 monotonic=True",
+      "[PASS] TC-CLINT-0006 终态释放后 ≤1s 新合法提交返回 202 -- status=202 code= taskId=d83a8c3c-8a77-428e-a91a-9378ce18486f"
+    ],
+    "source": "tests/qa-suite/integration/test-cases-sprint4.md"
+  },
+  {
+    "tc": "TC-CLINT-0007",
+    "verdict": "PASS",
+    "log": "reports/sprint4/stage4-logs/integration-live-final-3-live.txt",
+    "rc": 0,
+    "lines": [
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58
+    ],
+    "actual": [
+      "[PASS] TC-CLINT-0007 无键提交前上一轮已提交任务全部达终态（≤60s） -- elapsed=2.3s ids=1 terminal=1 pending=0 nonterminal=[] statusCounts={'SUCCEEDED': 1} last_err=None",
+      "[PASS] TC-CLINT-0007 同幂等键并发 5 次均 202 且仅 1 个 taskId -- statuses=[202] codes=[''] distinctTaskIds=1",
+      "[PASS] TC-CLINT-0007 同键不同载荷返回 409 SIM-409-001 -- status=409 code=SIM-409-001",
+      "[PASS] TC-CLINT-0007 未带幂等键 10 次相同载荷生成 10 个不同 taskId -- statuses=[202] codes=[''] distinct=10",
+      "[PASS] TC-CLINT-0007 错误优先级 401 SIM-401-001 -- status=401 code=SIM-401-001",
+      "[PASS] TC-CLINT-0007 错误优先级 404 SIM-404-001（不存在模型） -- status=404 code=SIM-404-001 object=model",
+      "[PASS] TC-CLINT-0007 错误优先级 404 SIM-404-002（不存在任务） -- status=404 code=SIM-404-002 object=task",
+      "[PASS] TC-CLINT-0007 错误优先级 400 SIM-400-001 先于 429/503 -- status=400 code=SIM-400-001",
+      "[PASS] TC-CLINT-0007 合法提交成功受理 202 -- status=202 code="
+    ],
+    "source": "tests/qa-suite/integration/test-cases-sprint4.md"
+  },
+  {
+    "tc": "TC-CLREG-0001",
+    "verdict": "PASS",
+    "log": "reports/sprint4/stage4-logs/regression-sconnect-topology-final-topology.txt",
+    "rc": 0,
+    "lines": [
+      4,
+      5,
+      6,
+      7
+    ],
+    "actual": [
+      "[TC-CLREG-0001] PASS services=gateway,core,webconsole,simulation-service,sim-redis",
+      "[TC-CLREG-0001] PASS replicas core=2 webconsole=2 simulation-service=2; gateway only host port 28200",
+      "[TC-CLREG-0001] PASS images sconnect/*:4.4.5, no :latest; sim-redis AOF appendonly yes; no bind/shared volumes",
+      "[TC-CLREG-0001] VERDICT = PASS"
+    ],
+    "source": "tests/qa-suite/regression-sconnect/test-cases-sprint4.md"
+  },
+  {
+    "tc": "TC-CLREG-0002",
+    "verdict": "PASS",
+    "log": "reports/sprint4/stage4-logs/regression-sconnect-live-final-3-live.txt",
+    "rc": 0,
+    "lines": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      61
+    ],
+    "actual": [
+      "[TC-CLREG-0002] PASS | gateway_root: GET / -> 200 upstream=172.20.0.12:80",
+      "[TC-CLREG-0002] PASS | root_headers_hygiene: no token/cookie/internal headers",
+      "[TC-CLREG-0002] PASS | static_cross_node: asset=/_app-config-4.4.0-7362080d.js bad=0 upstream=172.20.0.10:80,172.20.0.12:80 (distinct=2, need >=2)",
+      "[TC-CLREG-0002] PASS | core_cross_node: GET /api/noauth/system/development bad=0 upstream=172.20.0.16:28280,172.20.0.17:28280 (distinct=2, need >=2)",
+      "[TC-CLREG-0002] PASS | forged_upstream_override: forged header response upstream=172.20.0.16:28280 status=200",
+      "[TC-CLREG-0002] PASS | simulation_requires_auth_no_bypass: GET /api/simulation/tasks no token expected 401 SIM-401-001, got 401 SIM-401-001",
+      "[TC-CLREG-0002] PASS | internal_not_exposed: GET /internal/simulation/v1/engine via gateway expected 403/404, got 404",
+      "[TC-CLREG-0002] VERDICT = PASS",
+      "[TC-CLREG-0002] SUMMARY = PASS"
+    ],
+    "source": "tests/qa-suite/regression-sconnect/test-cases-sprint4.md"
+  },
+  {
+    "tc": "TC-CLREG-0003",
+    "verdict": "PASS",
+    "log": "reports/sprint4/stage4-logs/regression-sconnect-live-final-3-live.txt",
+    "rc": 0,
+    "lines": [
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      62
+    ],
+    "actual": [
+      "[TC-CLREG-0003] PASS | tenant_login: tenant JWT acquired via gateway (env SC_TENANT_TOKEN)",
+      "[TC-CLREG-0003] PASS | session_cross_node: 20x /api/auth/user bad=0 upstream=172.20.0.16:28280,172.20.0.17:28280 (distinct=2, need >=2)",
+      "[TC-CLREG-0003] PASS | tampered_jwt: tampered JWT -> 401 SIM-401-001",
+      "[TC-CLREG-0003] PASS | missing_jwt: no token -> 401 SIM-401-001",
+      "[TC-CLREG-0003] PASS | role_forbidden: CUSTOMER_USER GET tasks -> 403 SIM-403-001",
+      "[TC-CLREG-0003] PASS | cross_tenant: tenant-b task access -> 403 SIM-403-002",
+      "[TC-CLREG-0003] PASS | revoke_cross_node: revoked old JWT 20x bad=0 upstream=172.20.0.16:28280,172.20.0.17:28280 (distinct=2, need >=2)",
+      "[TC-CLREG-0003] VERDICT = PASS",
+      "[TC-CLREG-0003] SUMMARY = PASS"
+    ],
+    "source": "tests/qa-suite/regression-sconnect/test-cases-sprint4.md"
+  },
+  {
+    "tc": "TC-CLREG-0004",
+    "verdict": "PASS",
+    "log": "reports/sprint4/stage4-logs/regression-sconnect-live-final-3-live.txt",
+    "rc": 0,
+    "lines": [
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      63
+    ],
+    "actual": [
+      "[TC-CLREG-0004] PASS | tenant_login: tenant JWT acquired via gateway (env SC_TENANT_TOKEN)",
+      "[TC-CLREG-0004] PASS | device_create: POST /api/device expected 200 + id, got 200 id=a5600060-04c4-11f2-9d49-2da5af17deed",
+      "[TC-CLREG-0004] PASS | device_credentials: GET credentials expected 200 + credentialsId, got 200",
+      "[TC-CLREG-0004] PASS | telemetry_ingest: POST http://host.docker.internal:28281/api/v1/<cred>/telemetry -> 200",
+      "[TC-CLREG-0004] PASS | telemetry_readback: temperature=42 readback via gateway matched",
+      "[TC-CLREG-0004] PASS | legacy_endpoint_api_ruleChains: GET /api/ruleChains?pageSize=5&page=0 -> 200 data=True",
+      "[TC-CLREG-0004] PASS | legacy_endpoint_api_alarms: GET /api/alarms?pageSize=5&page=0 -> 200 data=True",
+      "[TC-CLREG-0004] PASS | legacy_endpoint_api_calculatedFields: GET /api/calculatedFields?pageSize=5&page=0 -> 200 data=True",
+      "[TC-CLREG-0004] PASS | legacy_endpoint_api_tenant_dashboards: GET /api/tenant/dashboards?pageSize=5&page=0 -> 200 data=True",
+      "[TC-CLREG-0004] PASS | webconsole_healthz: GET /healthz-web -> 200",
+      "[TC-CLREG-0004] PASS | websocket_handshake: GET /api/ws handshake -> 101",
+      "[TC-CLREG-0004] PASS | connectivity_health: GET transport/actuator/health -> 200",
+      "[TC-CLREG-0004] VERDICT = PASS",
+      "[TC-CLREG-0004] SUMMARY = PASS"
+    ],
+    "source": "tests/qa-suite/regression-sconnect/test-cases-sprint4.md"
+  },
+  {
+    "tc": "TC-CLREG-0005",
+    "verdict": "PASS",
+    "log": "reports/sprint4/stage4-logs/regression-sconnect-live-final-3-live.txt",
+    "rc": 0,
+    "lines": [
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      64
+    ],
+    "actual": [
+      "[TC-CLREG-0005] PASS | builtin_models: GET built-in -> 200 IEEE_14/30/118 ok",
+      "[TC-CLREG-0005] PASS | sim_upstream_header: X-SC-Upstream=172.20.0.16:28280",
+      "[TC-CLREG-0005] PASS | instantiate_ieee14: POST instantiate -> 201 sourceType=BUILT_IN builtInCase=IEEE_14 uuid=True",
+      "[TC-CLREG-0005] PASS | submit_ac_task: POST /api/simulation/tasks -> 202 status=PENDING uuid=True",
+      "[TC-CLREG-0005] PASS | task_succeeded: task final status=SUCCEEDED progressPercent=100",
+      "[TC-CLREG-0005] PASS | ac_result_baseline: result http=200 totalLossMw=13.393272 busCount=14 branchCount=20",
+      "[TC-CLREG-0005] PASS | internal_not_exposed: GET /internal/simulation/v1/engine via gateway -> 404",
+      "[TC-CLREG-0005] PASS | customer_forbidden: CUSTOMER_USER GET built-in -> 403 SIM-403-001",
+      "[TC-CLREG-0005] VERDICT = PASS",
+      "[TC-CLREG-0005] SUMMARY = PASS"
+    ],
+    "source": "tests/qa-suite/regression-sconnect/test-cases-sprint4.md"
+  },
+  {
+    "tc": "TC-CLREG-0006",
+    "verdict": "PASS",
+    "log": "reports/sprint4/stage4-logs/regression-sconnect-live-final-3-live.txt",
+    "rc": 0,
+    "lines": [
+      49,
+      50,
+      51,
+      52,
+      53,
+      65
+    ],
+    "actual": [
+      "[TC-CLREG-0006] PASS | webconsole_failover: stop-on requests bad=0; start rc=0 rec_ok=True final_ok=True distinct_upstream=2",
+      "[TC-CLREG-0006] PASS | sim_single_stop_recover: stop rc=0 task=True start rc=0 recovery_202=True",
+      "[TC-CLREG-0006] PASS | all_sim_stop_degrade: stop rc=0 submit http=503 err=SIM-503-001 elapsed=0.41s existing=200 main=200 totals=688->688",
+      "[TC-CLREG-0006] PASS | all_sim_recover: start rc=0 recovered_202=True elapsed=0.04s",
+      "[TC-CLREG-0006] VERDICT = PASS",
+      "[TC-CLREG-0006] SUMMARY = PASS"
+    ],
+    "source": "tests/qa-suite/regression-sconnect/test-cases-sprint4.md"
+  },
+  {
+    "tc": "TC-CLREG-0007",
+    "verdict": "PASS",
+    "log": "reports/sprint4/stage4-logs/regression-sconnect-live-final-3-live.txt",
+    "rc": 0,
+    "lines": [
+      56,
+      57,
+      58,
+      59,
+      66
+    ],
+    "actual": [
+      "[TC-CLREG-0007] PASS | initial_replicas: initial ops expected replicas=2 healthy=2 total=2 capacity=24, got count=2 (replicas=172.20.0.15,172.20.0.18 healthy=2 total=2 capacity=24)",
+      "[TC-CLREG-0007] PASS | scale_up_3: target=3 converged=True elapsed=0.08s replicas=172.20.0.15,172.20.0.18,172.20.0.19 healthy=3 total=3 capacity=36",
+      "[TC-CLREG-0007] PASS | scale_down_2: target=2 converged=True elapsed=0.04s replicas=172.20.0.15,172.20.0.18 healthy=2 total=2 capacity=24",
+      "[TC-CLREG-0007] VERDICT = PASS",
+      "[TC-CLREG-0007] SUMMARY = PASS"
+    ],
+    "source": "tests/qa-suite/regression-sconnect/test-cases-sprint4.md"
+  },
+  {
+    "tc": "TC-CLSIM-0001",
+    "verdict": "PASS",
+    "log": "reports/sprint4/stage4-logs/regression-powsybl-live-final-3-live.txt",
+    "rc": 0,
+    "lines": [
+      7,
+      8
+    ],
+    "actual": [
+      "[PASS] TC-CLSIM-0001 拓扑契约满足：5 服务齐全、simulation-service 单一可扩容服务名无 container_name、无共享文件系统、sim-redis AOF、镜像 4.4.5 无 :latest",
+      "[PASS] TC-CLSIM-0001 宿主挂载的集群拓扑契约核验 rc=0 path=/topology.json (5 服务齐全/单一可扩容 simulation-service/无共享文件系统/sim-redis AOF/镜像 4.4.5 无 :latest)"
+    ],
+    "source": "tests/qa-suite/regression-powsybl/test-cases-sprint4.md"
+  },
+  {
+    "tc": "TC-CLSIM-0002",
+    "verdict": "PASS",
+    "log": "reports/sprint4/stage4-logs/regression-powsybl-live-final-3-live.txt",
+    "rc": 0,
+    "lines": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+    ],
+    "actual": [
+      "[PASS] TC-CLSIM-0002 IEEE_14 AC task.status==SUCCEEDED",
+      "[PASS] TC-CLSIM-0002 IEEE_14 AC loadFlow.converged==true",
+      "[PASS] TC-CLSIM-0002 IEEE_14 AC totalLossMw=13.393272 ~= 13.393272±1e-4",
+      "[PASS] TC-CLSIM-0002 IEEE_14 AC busCount==14",
+      "[PASS] TC-CLSIM-0002 IEEE_14 AC branchCount==20",
+      "[PASS] TC-CLSIM-0002 IEEE_14 AC engine.solverName real (not mock/stub)"
+    ],
+    "source": "tests/qa-suite/regression-powsybl/test-cases-sprint4.md"
+  },
+  {
+    "tc": "TC-CLSIM-0003",
+    "verdict": "PASS",
+    "log": "reports/sprint4/stage4-logs/regression-powsybl-live-final-3-live.txt",
+    "rc": 0,
+    "lines": [
+      20,
+      21,
+      22,
+      23,
+      24
+    ],
+    "actual": [
+      "[PASS] TC-CLSIM-0003 两次 GET result sha256 一致 (3238e9539e2648be…, status 200/200)",
+      "[PASS] TC-CLSIM-0003 GET task 一致：status=SUCCEEDED progress=100",
+      "[PASS] TC-CLSIM-0003 result.taskId 与任务一致 (04dcb361-9e69-47a2-9c60-4c618bece515)",
+      "[PASS] TC-CLSIM-0003 result.modelSha256 与实例化模型 sha256 一致",
+      "[PASS] TC-CLSIM-0003 result.diagram 未生成（该任务 generateDiagram=false，跳过图引用比对）"
+    ],
+    "source": "tests/qa-suite/regression-powsybl/test-cases-sprint4.md"
+  },
+  {
+    "tc": "TC-CLSIM-0004",
+    "verdict": "PASS",
+    "log": "reports/sprint4/stage4-logs/regression-powsybl-live-final-3-live.txt",
+    "rc": 0,
+    "lines": [
+      26,
+      27,
+      28,
+      29,
+      31,
+      32,
+      33,
+      34,
+      36,
+      37,
+      38,
+      39,
+      40
+    ],
+    "actual": [
+      "[PASS] TC-CLSIM-0004 SLD-a 两次 GET diagram 字节可复现 sha256=a74f5677974622b9…",
+      "[PASS] TC-CLSIM-0004 SLD-a result.diagram.sha256 与 GET 正文一致",
+      "[PASS] TC-CLSIM-0004 SLD-a SVG 零 XSS 禁止内容命中=[]",
+      "[PASS] TC-CLSIM-0004 SLD-a SVG XML 可解析且根元素为 svg",
+      "[PASS] TC-CLSIM-0004 SLD-b 两次 GET diagram 字节可复现 sha256=a74f5677974622b9…",
+      "[PASS] TC-CLSIM-0004 SLD-b result.diagram.sha256 与 GET 正文一致",
+      "[PASS] TC-CLSIM-0004 SLD-b SVG 零 XSS 禁止内容命中=[]",
+      "[PASS] TC-CLSIM-0004 SLD-b SVG XML 可解析且根元素为 svg",
+      "[PASS] TC-CLSIM-0004 NAD 两次 GET diagram 字节可复现 sha256=2733d2ae7ea75eb0…",
+      "[PASS] TC-CLSIM-0004 NAD result.diagram.sha256 与 GET 正文一致",
+      "[PASS] TC-CLSIM-0004 NAD SVG 零 XSS 禁止内容命中=[]",
+      "[PASS] TC-CLSIM-0004 NAD SVG XML 可解析且根元素为 svg",
+      "[PASS] TC-CLSIM-0004 IEEE_14 SLD 跨任务可复现 sha256 一致 (a74f5677974622b9…)"
+    ],
+    "source": "tests/qa-suite/regression-powsybl/test-cases-sprint4.md"
+  },
+  {
+    "tc": "TC-CLSIM-0005",
+    "verdict": "PASS",
+    "log": "reports/sprint4/stage4-logs/regression-powsybl-live-final-3-live.txt",
+    "rc": 0,
+    "lines": [
+      42,
+      43,
+      44,
+      45,
+      46
+    ],
+    "actual": [
+      "[PASS] TC-CLSIM-0005 N-1 场景数=40 且 contingencyId 集合与夹具一致 (got 40)",
+      "[PASS] TC-CLSIM-0005 四状态计数合计=40 (CONVERGED=36, NON_CONVERGED=1, ISLANDED=3, SKIPPED=0)",
+      "[PASS] TC-CLSIM-0005 summary.violationCount=175 == len(violations)=175",
+      "[PASS] TC-CLSIM-0005 基线输入 IEEE_30 AC losses.activePowerMw=17.551635 == 合同基准 17.551635",
+      "[PASS] TC-CLSIM-0005 N-1 baseCase loadFlow.summary.totalLossMw=17.551894 vs expected=17.551635 absErr=2.590000e-04 relErr=1.475646e-05 tol=1e-4 rule=relative (pass iff abs<=1e-4 or rel<=1e-4; expected=0 absolute-only)"
+    ],
+    "source": "tests/qa-suite/regression-powsybl/test-cases-sprint4.md"
+  },
+  {
+    "tc": "TC-CLSIM-0006",
+    "verdict": "PASS",
+    "log": "reports/sprint4/stage4-logs/regression-powsybl-live-final-3-live.txt",
+    "rc": 0,
+    "lines": [
+      48,
+      51,
+      52,
+      53,
+      54,
+      55
+    ],
+    "actual": [
+      "[PASS] TC-CLSIM-0006 未带 Idempotency-Key 的两次相同提交生成不同 taskId (ed9cc6bb-3ac0-42a7-aeb5-ae824cc422a1 vs f9735c95-007e-489c-a5a9-6e3b58b392e0)",
+      "[PASS] TC-CLSIM-0006 两任务 loadFlow 数值 1e-4 一致且规范化结果 sha256 一致 (8f7c5fd71a543fab…)",
+      "[PASS] TC-CLSIM-0006 相同 Idempotency-Key 重复提交返回同一 taskId (cf4c02f4-bbf4-497d-99f0-ae917f3f2e5d)",
+      "[PASS] TC-CLSIM-0006 SC_EXPECT_REPLICAS=2 并发批次 2 个合法任务全部受理 (accepted=2)",
+      "[PASS] TC-CLSIM-0006 并发批次全部 SUCCEEDED 且无永久 PENDING/FAILED",
+      "[PASS] TC-CLSIM-0006 并发批次规范化结果 sha256 收敛为 1 个 (['8f7c5fd71a543fab3f532f61a48de40e13d9ce67bdf7488208f499b50464a3af'])"
+    ],
+    "source": "tests/qa-suite/regression-powsybl/test-cases-sprint4.md"
+  }
+]
