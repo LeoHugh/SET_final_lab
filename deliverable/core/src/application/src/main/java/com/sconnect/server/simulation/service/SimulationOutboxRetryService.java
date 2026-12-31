@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 package com.sconnect.server.simulation.service;
 
+import com.sconnect.server.queue.util.ScCoreComponent;
 import com.sconnect.server.simulation.config.CoreSimulationProperties;
 import com.sconnect.server.simulation.dao.SimulationRepository;
 import com.sconnect.server.simulation.dao.SimulationRepository.OutboxRow;
@@ -21,6 +22,7 @@ import java.util.List;
  * {@code SENT} on success or back to {@code PENDING} (attempt incremented) on failure. Kafka
  * consumers de-duplicate by {@code taskId}, so no task is ever created twice.
  */
+@ScCoreComponent
 @Service
 public class SimulationOutboxRetryService {
 

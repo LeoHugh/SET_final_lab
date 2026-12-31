@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 package com.sconnect.server.simulation.service;
 
+import com.sconnect.server.queue.util.ScCoreComponent;
 import com.sconnect.server.common.data.id.CustomerId;
 import com.sconnect.server.common.data.security.Authority;
 import jakarta.annotation.PreDestroy;
@@ -19,6 +20,7 @@ import java.util.UUID;
  * marker layer on top of the shared main DB ({@link com.sconnect.server.dao.user.UserService}); when
  * disabled or unreachable callers fall back to DB and fail closed on missing authority.
  */
+@ScCoreComponent
 @Service
 public class SimulationSharedAuthorityStore {
 

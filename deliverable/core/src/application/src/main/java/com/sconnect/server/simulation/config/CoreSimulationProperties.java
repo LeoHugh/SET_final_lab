@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 package com.sconnect.server.simulation.config;
 
+import com.sconnect.server.queue.util.ScCoreComponent;
 import jakarta.annotation.PostConstruct;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Component;
  * Defaults mirror {@code docs/02-requirements/contracts/simulation-flags.defaults.env}
  * (Sprint 1 / 4.4.2).
  */
+@ScCoreComponent
 @Component
 @ConfigurationProperties(prefix = "simulation")
 public class CoreSimulationProperties {

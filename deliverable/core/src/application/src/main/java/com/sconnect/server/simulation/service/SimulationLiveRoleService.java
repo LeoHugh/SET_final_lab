@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 package com.sconnect.server.simulation.service;
 
+import com.sconnect.server.queue.util.ScCoreComponent;
 import com.sconnect.server.common.data.User;
 import com.sconnect.server.common.data.id.TenantId;
 import com.sconnect.server.common.data.id.UserId;
@@ -31,6 +32,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * when the user cannot be resolved the request fails closed ({@code 403 SIM-403-001}). This makes a
  * revocation performed on any core node effective on every core node from the user's next request.</p>
  */
+@ScCoreComponent
 @Service
 public class SimulationLiveRoleService {
 

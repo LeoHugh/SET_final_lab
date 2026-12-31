@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 package com.sconnect.server.simulation.service;
 
+import com.sconnect.server.queue.util.ScCoreComponent;
 import com.sconnect.server.common.data.User;
 import com.sconnect.server.common.data.id.CustomerId;
 import com.sconnect.server.common.data.id.TenantId;
@@ -43,6 +44,7 @@ import java.util.concurrent.ConcurrentLinkedDeque;
  *       (never logging JWTs, passwords, internal tokens, connection strings or stack traces).</li>
  * </ul>
  */
+@ScCoreComponent
 @Service
 public class SimulationOpsAndGovernanceService {
 

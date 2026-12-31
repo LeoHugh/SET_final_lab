@@ -12,6 +12,12 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Sprint 4 (4.4.5) PBI-20 / AC-20-1: Docker DNS based discovery of simulation-service replicas.
@@ -32,6 +38,13 @@ public class SimulationReplicaDiscovery {
     public static final int DEFAULT_DISCOVERY_PORT = 28193;
 
     private static final Logger log = LoggerFactory.getLogger(SimulationReplicaDiscovery.class);
+    private static final long RESOLVE_TIMEOUT_MS = 400L;
+    private static final ThreadPoolExecutor RESOLVER_POOL = new ThreadPoolExecutor(
+            4, 4, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(128), runnable -> {
+                Thread thread = new Thread(runnable, "simulation-dns-resolver");
+                thread.setDaemon(true);
+                return thread;
+            });
 
     @FunctionalInterface
     public interface HostResolver {
@@ -94,9 +107,34 @@ public class SimulationReplicaDiscovery {
         }
         Set<String> urls = new LinkedHashSet<>();
         InetAddress[] addresses;
+        Future<InetAddress[]> future;
         try {
-            addresses = hostResolver.resolveAll(discoveryHost);
-        } catch (UnknownHostException | RuntimeException e) {
+            future = RESOLVER_POOL.submit(() -> hostResolver.resolveAll(discoveryHost));
+        } catch (RuntimeException e) {
+            log.warn("Simulation service discovery rejected for {}:{}: {}",
+                    discoveryHost, discoveryPort, e.getMessage());
+            return List.of();
+        }
+        try {
+            addresses = future.get(RESOLVE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            future.cancel(true);
+            log.warn("Simulation service discovery timed out for {}:{} after {} ms",
+                    discoveryHost, discoveryPort, RESOLVE_TIMEOUT_MS);
+            return List.of();
+        } catch (InterruptedException e) {
+            future.cancel(true);
+            Thread.currentThread().interrupt();
+            log.warn("Simulation service discovery interrupted for {}:{}",
+                    discoveryHost, discoveryPort);
+            return List.of();
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause() == null ? e : e.getCause();
+            log.warn("Simulation service discovery failed for {}:{}: {}",
+                    discoveryHost, discoveryPort, String.valueOf(cause.getMessage()));
+            return List.of();
+        } catch (RuntimeException e) {
+            future.cancel(true);
             log.warn("Simulation service discovery failed for {}:{}: {}",
                     discoveryHost, discoveryPort, e.getMessage());
             return List.of();

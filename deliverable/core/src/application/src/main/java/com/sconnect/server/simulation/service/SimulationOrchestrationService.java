@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 package com.sconnect.server.simulation.service;
 
+import com.sconnect.server.queue.util.ScCoreComponent;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sconnect.common.util.JacksonUtil;
 import com.sconnect.server.common.data.id.TenantId;
@@ -71,6 +72,7 @@ import java.util.UUID;
  * (violation stub on SUCCEEDED -> monotonic DB update -> WebSocket push) so the 1:1 alarm
  * records are visible before a task is observable as SUCCEEDED (BUG-SIM-0010).
  */
+@ScCoreComponent
 @Service
 public class SimulationOrchestrationService {
 

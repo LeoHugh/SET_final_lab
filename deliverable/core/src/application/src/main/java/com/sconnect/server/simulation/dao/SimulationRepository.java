@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 package com.sconnect.server.simulation.dao;
 
+import com.sconnect.server.queue.util.ScCoreComponent;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sconnect.common.util.JacksonUtil;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.BuiltInCase;
@@ -33,6 +34,7 @@ import java.util.UUID;
  * JDBC access to {@code simulation_model}, {@code simulation_task} and {@code simulation_outbox}.
  * Column names mirror {@code upgrade/lts/4.4.2.0/schema_update.sql} verbatim.
  */
+@ScCoreComponent
 @Repository
 public class SimulationRepository {
 
