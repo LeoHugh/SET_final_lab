@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 package com.sconnect.server.simulation.service;
 
+import com.sconnect.server.queue.util.ScCoreComponent;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sconnect.common.util.JacksonUtil;
@@ -44,6 +45,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * replica and never swallow valid 4xx responses. Health checks and metrics scrape every currently
  * discovered replica individually instead of sampling the first URL.</p>
  */
+@ScCoreComponent
 @Service
 public class SimulationInternalClient {
 

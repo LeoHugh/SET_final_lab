@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 package com.sconnect.server.simulation.service;
 
+import com.sconnect.server.queue.util.ScCoreComponent;
 import com.sconnect.common.util.JacksonUtil;
 import com.sconnect.server.common.data.id.TenantId;
 import com.sconnect.server.controller.plugin.ScWebSocketHandler;
@@ -25,6 +26,7 @@ import java.util.UUID;
  * connections (origin node id is filtered on receipt, so a status transition is never published
  * or delivered twice). Single-node mode (no bus) behaves exactly as before.</p>
  */
+@ScCoreComponent
 @Service
 public class SimulationWsNotifier {
 

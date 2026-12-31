@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 package com.sconnect.server.simulation.web;
 
+import com.sconnect.server.queue.util.ScCoreComponent;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sconnect.server.common.data.id.TenantId;
 import com.sconnect.server.common.data.id.UserId;
@@ -47,6 +48,7 @@ import java.util.UUID;
  * Write operations are restricted to {@code SIMULATION_ENGINEER}; read, cancel and diagram
  * operations also allow {@code TENANT_ADMIN}/{@code SYS_ADMIN}; {@code CUSTOMER_USER} is denied.
  */
+@ScCoreComponent
 @RestController
 @RequestMapping("/api/simulation")
 public class SimulationController {

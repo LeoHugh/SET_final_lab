@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 package com.sconnect.server.service.setup;
 
+import com.sconnect.server.queue.util.ScCoreComponent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.annotation.Profile;
@@ -24,6 +25,7 @@ import java.util.List;
  * and idempotently seeds the default simulation engineer account for the default demo tenant.
  * Running {@link #migrate()} repeatedly never duplicates schema objects or users.
  */
+@ScCoreComponent
 @Service
 @Profile("!install")
 @Slf4j

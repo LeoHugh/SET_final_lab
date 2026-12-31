@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 package com.sconnect.server.simulation.web;
 
+import com.sconnect.server.queue.util.ScCoreComponent;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationErrorCode;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationErrorResponse;
 import com.sconnect.server.simulation.model.CoreSimulationException;
@@ -31,6 +32,7 @@ import java.util.UUID;
  * Maps every exception raised by {@link SimulationController} to the 7-field frozen
  * {@link SimulationErrorResponse}. Never leaks stack traces or filesystem paths to clients.
  */
+@ScCoreComponent
 @RestControllerAdvice(assignableTypes = {SimulationController.class, SimulationAdminController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class SimulationExceptionHandler {

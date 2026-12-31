@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 package com.sconnect.server.simulation.service;
 
+import com.sconnect.server.queue.util.ScCoreComponent;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -43,6 +44,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * and a missing alarm service or a non-fatal failure (e.g. tenant alarm templates disabled,
  * UC-07 AF3) only degrades to an audit log without touching task state.</p>
  */
+@ScCoreComponent
 @Service
 public class SimulationViolationStubService {
 

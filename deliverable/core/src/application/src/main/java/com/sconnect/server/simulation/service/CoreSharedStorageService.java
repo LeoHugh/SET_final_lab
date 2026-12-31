@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 package com.sconnect.server.simulation.service;
 
+import com.sconnect.server.queue.util.ScCoreComponent;
 import com.sconnect.server.simulation.config.CoreSimulationProperties;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.DiagramType;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimulationErrorCode;
@@ -37,6 +38,7 @@ import java.util.regex.Pattern;
  * {@code simulation/results/...} is preserved. Every key is validated against {@code ..},
  * absolute paths, backslashes and URL-encoded bypasses before use.</p>
  */
+@ScCoreComponent
 @Service
 public class CoreSharedStorageService {
 

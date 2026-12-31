@@ -1693,6 +1693,116 @@
         "first_seen": 1798681246.3739789,
         "last_seen": 1798681264.0670996
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-31T01:54:42Z",
+      "role": "dev",
+      "label": "s4-live-rule",
+      "branch": "fix/s4-rule-isolation",
+      "changed_files": [],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-e3dbb7719c5381f8cea2858e734449eb8a06cf6f67bfd9d1bb8849e24c61e48a",
+        "model": "deepseek-flash",
+        "api_call_count": 11,
+        "input_tokens": 28319,
+        "output_tokens": 4063,
+        "cache_read_tokens": 308480,
+        "reasoning_tokens": 2125,
+        "estimated_cost_usd": 0.00761109,
+        "cost_status": "estimated",
+        "first_seen": 1798681465.8887496,
+        "last_seen": 1798681948.8100212
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-31T01:56:01Z",
+      "role": "dev",
+      "label": "s4-live-scope",
+      "branch": "fix/s4-rule-isolation",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/service/setup/SimulationSchemaMigrationService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/config/CoreSimulationProperties.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/dao/SimulationRepository.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/kafka/CoreSimulationKafkaBridge.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/CoreSharedStorageService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationClusterAdmissionService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationInternalClient.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationLiveRoleService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationOpsAndGovernanceService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationOrchestrationService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationOutboxRetryService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationParameterValidator.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationSharedAuthorityStore.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationViolationStubService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationWsEventBus.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationWsNotifier.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationAdminController.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationController.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/web/SimulationExceptionHandler.java",
+        "deliverable/productservices/config/cluster/nginx.conf",
+        "reports/sprint4/metrics.json"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-3796caf1f3cd407829a5ba2e5f69143c0da490d98ea04b35c7871102e2567dc1",
+        "model": "deepseek-flash",
+        "api_call_count": 5,
+        "input_tokens": 10425,
+        "output_tokens": 1959,
+        "cache_read_tokens": 100992,
+        "reasoning_tokens": 239,
+        "estimated_cost_usd": 0.003042126,
+        "cost_status": "estimated",
+        "first_seen": 1798682122.5300145,
+        "last_seen": 1798682140.2596743
+      }
     }
   ]
 }

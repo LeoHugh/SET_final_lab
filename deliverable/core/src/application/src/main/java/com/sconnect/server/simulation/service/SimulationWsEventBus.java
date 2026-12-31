@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 package com.sconnect.server.simulation.service;
 
+import com.sconnect.server.queue.util.ScCoreComponent;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -30,6 +31,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * the event tenant (tenant isolation). Single-node mode (cluster disabled) never opens a
  * subscriber thread, keeping the existing local-only behaviour unchanged.</p>
  */
+@ScCoreComponent
 @Service
 public class SimulationWsEventBus {
 

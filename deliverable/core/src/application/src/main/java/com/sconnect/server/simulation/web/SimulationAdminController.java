@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 package com.sconnect.server.simulation.web;
 
+import com.sconnect.server.queue.util.ScCoreComponent;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sconnect.server.service.security.model.SecurityUser;
 import com.sconnect.server.simulation.model.CoreSimulationException;
@@ -37,6 +38,7 @@ import java.util.UUID;
  *   <li>{@code PUT /api/admin/users/{userId}/tenant}: reassign tenant (SYS_ADMIN only).</li>
  * </ul>
  */
+@ScCoreComponent
 @RestController
 @RequestMapping("/api/admin")
 public class SimulationAdminController {

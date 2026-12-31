@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 package com.sconnect.server.simulation.kafka;
 
+import com.sconnect.server.queue.util.ScCoreComponent;
 import com.sconnect.common.util.JacksonUtil;
 import com.sconnect.server.simulation.config.CoreSimulationProperties;
 import com.sconnect.server.simulation.model.CoreSimulationContracts.SimTaskRequestMessage;
@@ -33,6 +34,7 @@ import java.util.concurrent.TimeUnit;
  * consumer in group {@code core-simulation-result} feeds {@code sim.task.res} into the
  * orchestration service. Started and stopped by {@code simulation.kafka.enabled}.
  */
+@ScCoreComponent
 @Component
 public class CoreSimulationKafkaBridge implements SmartLifecycle {
 

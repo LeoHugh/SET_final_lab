@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 package com.sconnect.server.simulation.service;
 
+import com.sconnect.server.queue.util.ScCoreComponent;
 import com.sconnect.server.simulation.config.CoreSimulationProperties;
 import com.sconnect.server.simulation.model.CoreSimulationContracts;
 import com.sconnect.server.simulation.model.CoreSimulationException;
@@ -29,6 +30,7 @@ import java.util.UUID;
  * caller must not write the main DB. Reservations carry a timestamp for the stale-reservation
  * fallback (crashed node / lost terminal event) and are released immediately on terminal state.
  */
+@ScCoreComponent
 @Service
 public class SimulationClusterAdmissionService {
 
