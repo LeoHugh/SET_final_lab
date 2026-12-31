@@ -1359,6 +1359,156 @@
         "first_seen": 1798648937.2598603,
         "last_seen": 1798648961.6488724
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-31T01:21:39Z",
+      "role": "dev",
+      "label": "s4-live-coverage-a",
+      "branch": "feature/s4-live-units",
+      "changed_files": [
+        "deliverable/core/test/java/com/sconnect/server/simulation/kafka/CoreSimulationKafkaBridgeTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/service/CoreSharedStorageServiceClusterStorageTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/service/SimulationSharedRedisClientTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-266096a18a854137d1928bfce7475a5bfc929d5417a409e203800ffa93367100",
+        "model": "deepseek-flash",
+        "api_call_count": 11,
+        "input_tokens": 50735,
+        "output_tokens": 25157,
+        "cache_read_tokens": 416128,
+        "reasoning_tokens": 9774,
+        "estimated_cost_usd": 0.023952834,
+        "cost_status": "estimated",
+        "first_seen": 1798679851.8023806,
+        "last_seen": 1798680041.9306004
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-31T01:26:59Z",
+      "role": "dev",
+      "label": "s4-live-fix-gw",
+      "branch": "feature/s4-live-units",
+      "changed_files": [
+        "deliverable/core/test/java/com/sconnect/server/simulation/kafka/CoreSimulationKafkaBridgeTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/service/CoreSharedStorageServiceClusterStorageTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/service/SimulationSharedRedisClientTest.java",
+        "deliverable/productservices/config/cluster/nginx.conf",
+        "deliverable/productservices/test/verify_nginx_api_503.py",
+        "reports/sprint4/metrics.json"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-47263cae4fc6625cbac484cd35c09f29aedc0711ee8f063eae4d96f972e2a846",
+        "model": "deepseek-flash",
+        "api_call_count": 6,
+        "input_tokens": 13532,
+        "output_tokens": 2864,
+        "cache_read_tokens": 126336,
+        "reasoning_tokens": 1191,
+        "estimated_cost_usd": 0.004127208,
+        "cost_status": "estimated",
+        "first_seen": 1798680280.61832,
+        "last_seen": 1798680296.3020623
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-31T01:28:46Z",
+      "role": "dev",
+      "label": "s4-live-fix-redis",
+      "branch": "feature/s4-live-units",
+      "changed_files": [
+        "deliverable/core/test/java/com/sconnect/server/simulation/kafka/CoreSimulationKafkaBridgeTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/service/CoreSharedStorageServiceClusterStorageTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/service/SimulationSharedRedisClientTest.java",
+        "deliverable/productservices/config/cluster/nginx.conf",
+        "deliverable/productservices/test/verify_nginx_api_503.py",
+        "reports/sprint4/metrics.json"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-47263cae4fc6625cbac484cd35c09f29aedc0711ee8f063eae4d96f972e2a846",
+        "model": "deepseek-flash",
+        "api_call_count": 11,
+        "input_tokens": 16098,
+        "output_tokens": 4635,
+        "cache_read_tokens": 282112,
+        "reasoning_tokens": 1322,
+        "estimated_cost_usd": 0.006042036000000001,
+        "cost_status": "estimated",
+        "first_seen": 1798680280.61832,
+        "last_seen": 1798680393.8979886
+      }
     }
   ]
 }
