@@ -27,7 +27,10 @@ def bash(*args):
         candidate = git.parents[1] / "bin/bash.exe"
         if candidate.exists():
             shell = str(candidate)
-    call(shell, *args, env={**os.environ, "MSYS_NO_PATHCONV": "1"})
+    # Compose needs Git Bash to translate /c/... paths for the Windows Docker CLI.
+    env = os.environ.copy()
+    env.pop("MSYS_NO_PATHCONV", None)
+    call(shell, *args, env=env)
 
 
 def render_env():
