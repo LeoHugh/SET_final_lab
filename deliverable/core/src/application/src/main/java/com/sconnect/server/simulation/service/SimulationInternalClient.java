@@ -56,6 +56,8 @@ public class SimulationInternalClient {
     private static final Duration CONNECT_TIMEOUT = Duration.ofMillis(1200);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration PROBE_TIMEOUT = Duration.ofMillis(1500);
+    private static final Duration HEALTH_PROBE_BUDGET = Duration.ofMillis(1500);
+    private static final Duration PER_REPLICA_HEALTH_TIMEOUT = Duration.ofMillis(450);
     private static final Duration FAILOVER_BUDGET = Duration.ofMillis(1900);
     private static final Logger log = LoggerFactory.getLogger(SimulationInternalClient.class);
 
@@ -161,13 +163,21 @@ public class SimulationInternalClient {
     }
 
     public int healthyReplicaCount() {
+        long budgetDeadline = System.nanoTime() + HEALTH_PROBE_BUDGET.toNanos();
         List<String> urls = discoveredReplicaUrls();
         if (urls.isEmpty()) {
             return 0;
         }
         int healthy = 0;
         for (String baseUrl : urls) {
-            if (isReplicaHealthy(baseUrl)) {
+            long remainingNanos = budgetDeadline - System.nanoTime();
+            if (remainingNanos <= 0) {
+                break;
+            }
+            long remainingMs = Math.max(1, remainingNanos / 1_000_000);
+            Duration timeout = Duration.ofMillis(
+                    Math.min(PER_REPLICA_HEALTH_TIMEOUT.toMillis(), remainingMs));
+            if (isReplicaHealthy(baseUrl, timeout)) {
                 healthy++;
             }
         }
@@ -219,9 +229,9 @@ public class SimulationInternalClient {
         return List.copyOf(snapshots);
     }
 
-    private boolean isReplicaHealthy(String baseUrl) {
+    private boolean isReplicaHealthy(String baseUrl, Duration timeout) {
         try {
-            HttpResponse<String> response = sendStringTo(baseUrl, "/actuator/health", "GET", null, PROBE_TIMEOUT);
+            HttpResponse<String> response = sendStringTo(baseUrl, "/actuator/health", "GET", null, timeout);
             if (response.statusCode() != 200) {
                 return false;
             }

@@ -1803,6 +1803,54 @@
         "first_seen": 1798682122.5300145,
         "last_seen": 1798682140.2596743
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-31T01:58:19Z",
+      "role": "dev",
+      "label": "s4-live-budget",
+      "branch": "fix/s4-rule-isolation",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/config/SimulationReplicaDiscovery.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationInternalClient.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/SimulationDiscoveryBudgetTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-93b40358ab7f4f88b2fab35a67357e544c472f435166ecab81c132270a8fa9df",
+        "model": "deepseek-flash",
+        "api_call_count": 5,
+        "input_tokens": 16809,
+        "output_tokens": 4304,
+        "cache_read_tokens": 116352,
+        "reasoning_tokens": 1525,
+        "estimated_cost_usd": 0.005452806,
+        "cost_status": "estimated",
+        "first_seen": 1798682202.8537679,
+        "last_seen": 1798682220.7992454
+      }
     }
   ]
 }
