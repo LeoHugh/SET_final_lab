@@ -704,29 +704,27 @@ class Live:
 
         read_ok = False
         last = None
+        last_vals = []
         for _ in range(10):
             s, h, raw = self.req("GET", "/api/plugins/telemetry/DEVICE/%s/values/timeseries?keys=temperature" % dev_id, token=tok)
             last = s
             if s == 200:
                 obj = self.jbody(raw) or {}
-                arr = obj.get("temperature") if isinstance(obj, dict) else None
-                if isinstance(arr, list) and arr:
-                    try:
-                        val = float(arr[0].get("value"))
-                        if abs(val - 42.0) <= 1e-4:
-                            read_ok = True
-                            break
-                    except Exception:
-                        pass
+                last_vals = self.telemetry_values(obj, "temperature")
+                if any(abs(v - 42.0) <= 1e-4 for v in last_vals):
+                    read_ok = True
+                    break
             time.sleep(1)
         b.add_check(tc, "telemetry_readback", "PASS" if read_ok else "FAIL",
-                    "temperature=42 readback via gateway %s" % ("matched" if read_ok else "not matched, last http=%s" % last))
+                    "temperature=42 readback via gateway %s" % (
+                        "matched" if read_ok else
+                        "not matched, last http=%s observed=%s" % (last, last_vals[:3])))
 
         for ep in (
             "/api/ruleChains?pageSize=5&page=0",
             "/api/alarms?pageSize=5&page=0",
             "/api/calculatedFields?pageSize=5&page=0",
-            "/api/dashboards?pageSize=5&page=0",
+            "/api/tenant/dashboards?pageSize=5&page=0",
         ):
             s, h, raw = self.req("GET", ep, token=tok)
             obj = self.jbody(raw)
@@ -747,6 +745,60 @@ class Live:
         else:
             b.add_check(tc, "connectivity_health", "PASS" if s == 200 else "FAIL", "GET transport/actuator/health -> %s" % s)
         return b.verdict(tc)
+
+    @staticmethod
+    def telemetry_values(obj, key="temperature"):
+        """Collect numeric candidates for `key` from telemetry timeseries payloads.
+
+        Handles numeric values, numeric strings (e.g. "42" / "42.0"), dict wrappers
+        ({"value": ...}), arrays of {ts, value} entries, and data/result envelopes.
+        """
+        out = []
+
+        def add(v):
+            if v is None or isinstance(v, bool):
+                return
+            if isinstance(v, (int, float)):
+                out.append(float(v))
+            elif isinstance(v, str):
+                m = re.search(r"-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?", v.strip())
+                if m:
+                    try:
+                        out.append(float(m.group(0)))
+                    except Exception:
+                        pass
+            elif isinstance(v, dict):
+                for k in ("value", "val", "v"):
+                    if k in v:
+                        add(v[k])
+            elif isinstance(v, list):
+                for item in v:
+                    add(item)
+
+        def walk(container):
+            if isinstance(container, dict):
+                if key in container:
+                    add(container[key])
+                if str(container.get("key") or container.get("name") or "") == key:
+                    for k in ("value", "values", "val"):
+                        if k in container:
+                            add(container[k])
+                for wrap in ("data", "result", "values", "timeseries"):
+                    if wrap in container:
+                        walk(container[wrap])
+            elif isinstance(container, list):
+                for item in container:
+                    if isinstance(item, dict):
+                        if str(item.get("key") or item.get("name") or "") == key:
+                            for k in ("value", "values", "val"):
+                                if k in item:
+                                    add(item[k])
+                        for wrap in ("data", "result", "values"):
+                            if wrap in item:
+                                walk(item[wrap])
+
+        walk(obj)
+        return out
 
     def ws_handshake(self, path):
         u = urllib.parse.urlparse(self.base)
@@ -1075,16 +1127,27 @@ class Live:
                         break
                     time.sleep(1.0)
                 ups2 = set()
+                final_ok = False
                 if rec_ok:
-                    for _ in range(20):
+                    # Docker DNS may still resolve the restarted container briefly;
+                    # sample in a loop within 5s until both webconsole nodes reappear.
+                    deadline = time.time() + 5.0
+                    while True:
                         s, h, _ = self.req("GET", "/")
                         if s == 200:
+                            final_ok = True
                             u = self.upstream(h)
                             if u:
                                 ups2.add(u)
-                ok = bad == 0 and rc2 == 0 and rec_ok and len(ups2) >= 2
+                        else:
+                            final_ok = False
+                        if (final_ok and len(ups2) >= 2) or time.time() >= deadline:
+                            break
+                        time.sleep(0.25)
+                ok = bad == 0 and rc2 == 0 and rec_ok and final_ok and len(ups2) >= 2
                 b.add_check(tc, "webconsole_failover", "PASS" if ok else "FAIL",
-                            "stop-on requests bad=%d; start rc=%s rec_ok=%s distinct_upstream=%d" % (bad, rc2, rec_ok, len(ups2)))
+                            "stop-on requests bad=%d; start rc=%s rec_ok=%s final_ok=%s distinct_upstream=%d"
+                            % (bad, rc2, rec_ok, final_ok, len(ups2)))
 
         sim1_stop = os.environ.get("SC_SIM1_STOP_CMD", "").strip()
         sim1_start = os.environ.get("SC_SIM1_START_CMD", "").strip()
@@ -1228,40 +1291,80 @@ class Live:
             b.add_check(tc, "scale_environment", "BLOCKED", "missing: %s" % ", ".join(missing))
             return b.verdict(tc)
         ops_url = os.environ.get("SC_OPS_URL", self.base + "/api/admin/simulation/ops")
+        PER_REPLICA_CAPACITY = 12.0
 
-        def ops_count():
+        def _as_int(v):
+            if isinstance(v, bool) or v is None:
+                return None
+            try:
+                return int(v)
+            except Exception:
+                return None
+
+        def _as_num(v):
+            if isinstance(v, bool) or v is None:
+                return None
+            try:
+                return float(v)
+            except Exception:
+                return None
+
+        def ops_snapshot():
             s, h, raw = self.req("GET", ops_url, token=admin)
             if s != 200:
                 return None, "ops http=%s" % s
             obj = self.jbody(raw)
-            found = set()
+            if not isinstance(obj, dict):
+                return None, "ops response not a JSON object"
+            replicas = obj.get("replicas")
+            healthy = obj.get("healthyReplicas")
+            total = obj.get("totalReplicas")
+            capacity = obj.get("capacity")
+            up_ids = []
+            if isinstance(replicas, list):
+                for r in replicas:
+                    if not isinstance(r, dict):
+                        continue
+                    rid = str(r.get("replicaId") or r.get("replicaName") or r.get("name") or "")
+                    st = str(r.get("status") or "")
+                    if rid and st == "UP":
+                        up_ids.append(rid)
+            detail = "replicas=%s healthy=%s total=%s capacity=%s" % (
+                ",".join(sorted(up_ids)) or "none", healthy, total, capacity)
+            if not isinstance(replicas, list):
+                return None, "ops missing replicas[]; " + detail
+            snap = {
+                "count": len(up_ids),
+                "healthy": _as_int(healthy),
+                "total": _as_int(total),
+                "capacity": _as_num(capacity),
+            }
+            return snap, detail
 
-            def walk(o):
-                if isinstance(o, dict):
-                    for k, v in o.items():
-                        ks = str(k)
-                        if re.match(r"^simulation-service(-\d+)?$", ks):
-                            found.add(ks)
-                        walk(v)
-                elif isinstance(o, list):
-                    for x in o:
-                        if isinstance(x, dict):
-                            ident = str(x.get("replicaName") or x.get("name") or x.get("instance") or x.get("service") or "")
-                            if re.match(r"^simulation-service(-\d+)?$", ident):
-                                found.add(ident)
-                        walk(x)
-            walk(obj)
-            return len(found), "replicas=%s" % ",".join(sorted(found))
+        def snap_matches(snap, want):
+            if not snap:
+                return False
+            if snap["count"] != want:
+                return False
+            if snap["healthy"] != want or snap["total"] != want:
+                return False
+            if snap["capacity"] is None:
+                return False
+            return abs(snap["capacity"] - want * PER_REPLICA_CAPACITY) <= 1e-4
 
         try:
             base_replicas = expected_sim_replicas()
         except ValueError as exc:
             b.add_check(tc, "scale_environment", "FAIL", str(exc))
             return b.verdict(tc)
-        c0, d0 = ops_count()
-        b.add_check(tc, "initial_replicas", "PASS" if c0 == base_replicas else "FAIL",
-                    "initial ops observation expected %d, got %s (%s)" % (base_replicas, c0, d0))
-        if c0 != base_replicas:
+        snap0, d0 = ops_snapshot()
+        c0 = snap0["count"] if snap0 else None
+        init_ok = snap_matches(snap0, base_replicas)
+        b.add_check(tc, "initial_replicas", "PASS" if init_ok else "FAIL",
+                    "initial ops expected replicas=%d healthy=%d total=%d capacity=%.0f, got count=%s (%s)"
+                    % (base_replicas, base_replicas, base_replicas,
+                       base_replicas * PER_REPLICA_CAPACITY, c0, d0))
+        if not init_ok:
             return b.verdict(tc)
 
         for want, phase in ((3, "scale_up_3"), (2, "scale_down_2")):
@@ -1273,9 +1376,9 @@ class Live:
             converged = False
             last_d = ""
             while time.time() - t0 <= 30.0:
-                cnt, det = ops_count()
+                snap, det = ops_snapshot()
                 last_d = det
-                if cnt == want:
+                if snap_matches(snap, want):
                     converged = True
                     break
                 time.sleep(1.0)

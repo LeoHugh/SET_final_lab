@@ -1647,6 +1647,52 @@
         "first_seen": 1798681099.8036146,
         "last_seen": 1798681123.2221866
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-31T01:42:03Z",
+      "role": "tester-reg-a",
+      "label": "s4-live-qa-regression",
+      "branch": "feature/s4-live-qa",
+      "changed_files": [
+        "tests/qa-suite/regression-sconnect/run_sprint4.py"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-1c05cada057c035135362808896c9d718f037bc831a596b70666e0570b3ba1b4",
+        "model": "deepseek-flash",
+        "api_call_count": 5,
+        "input_tokens": 41185,
+        "output_tokens": 3839,
+        "cache_read_tokens": 130944,
+        "reasoning_tokens": 2872,
+        "estimated_cost_usd": 0.008873981999999999,
+        "cost_status": "estimated",
+        "first_seen": 1798681246.3739789,
+        "last_seen": 1798681264.0670996
+      }
     }
   ]
 }
