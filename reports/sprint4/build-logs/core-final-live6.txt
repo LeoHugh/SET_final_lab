@@ -1,0 +1,9 @@
+Linux Maven Core suite. See script/build_cluster.py core-tests. Maven package (compiled reactor refreshed from the previous clean build) and JaCoCo 0.8.14 report. rc=0
+SHA256(original capture) cae83e14a89fafd27cad19450044751ae4b84b58706092bde62aa667ea2b2186
+[INFO] Running com.sconnect.server.service.security.auth.ClusterLogoutBoundaryTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.237 s -- in com.sconnect.server.service.security.auth.ClusterLogoutBoundaryTest
+[INFO] Tests run: 314, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  40.682 s
+[INFO] Finished at: 2026-12-31T02:37:47Z
+#10 writing image sha256:0bdcaa1b1f3a0958e159ce196d82c1682fb91695689e3bcbcea3c41e4cc3ba4d done

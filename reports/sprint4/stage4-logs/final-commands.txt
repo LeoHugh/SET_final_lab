@@ -1,0 +1,23 @@
+python -B -u script/agents/orchestrator/run_demo_cluster.py --demo-faults --round final --repeat 3
+Host used an identical temporary copy with the repository and archive roots set explicitly to keep uncommitted logs out of the Scrum Master turn.
+integration bash run-sprint4.sh --fixtures-only  rc=0
+integration bash run-sprint4.sh --topology  rc=0
+regression-sconnect bash run-sprint4.sh --fixtures-only  rc=0
+regression-sconnect bash run-sprint4.sh --topology  rc=0
+regression-powsybl bash run-sprint4.sh --fixtures-only  rc=0
+regression-powsybl bash run-sprint4.sh --topology  rc=0
+integration bash run-sprint4.sh --live  rc=0
+regression-sconnect bash run-sprint4.sh --live  rc=0
+regression-powsybl bash run-sprint4.sh --live  rc=1
+integration bash run-sprint4.sh --live  rc=0
+regression-sconnect bash run-sprint4.sh --live  rc=0
+regression-powsybl bash run-sprint4.sh --live  rc=0
+integration bash run-sprint4.sh --live  rc=0
+regression-sconnect bash run-sprint4.sh --live  rc=0
+regression-powsybl bash run-sprint4.sh --live  rc=0
+aggregate rc=1
+
+Supplemental final-4. Host demo environment with isolated accounts. Same 18s per-request timeout, same batch topology snapshot. For each of the three tracks run python script/agents/orchestrator/verify_cluster.py live --faults --round final-4 --track <track>
+integration bash run-sprint4.sh --live  rc=0
+regression-sconnect bash run-sprint4.sh --live  rc=0
+regression-powsybl bash run-sprint4.sh --live  rc=0

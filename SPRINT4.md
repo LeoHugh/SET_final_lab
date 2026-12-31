@@ -1,8 +1,8 @@
 # Sprint 4 · 从局部拆分到多实例电网仿真
 
-负责人为鲁瑞特。起点是 SConnect × PowSyBl 4.4.4，候选版本为 4.4.5。代码、用例、角色审计和组件验证已经落盘。**EC1 尚未满足，EC2 为 NO-GO。未打发布标签。**
+负责人为鲁瑞特。起点是 SConnect × PowSyBl 4.4.4，候选版本为 4.4.5。网关、双 WebUI、双 Core、仿真集群与三轨测试已完成实机联调。**这是课程候选版，EC2 仍为 NO-GO，未打发布标签。**
 
-[需求与验收标准](docs/02-requirements/sprint4-backlog.md) · [测试先行门禁](reports/sprint4/stage2-tdd-gate.md) · [用例映射](reports/sprint4/mapping.md) · [执行记录](reports/sprint4/test-runs/run-4.4.5-topology.md) · [缺陷台账](reports/sprint4/defects-sprint4.md) · [阶段报告](reports/sprint4/Sprint4_阶段报告.md) · [基线记录](docs/04-baseline/Sprint4_基线与封板报告.md)
+[需求与验收标准](docs/02-requirements/sprint4-backlog.md) · [测试先行门禁](reports/sprint4/stage2-tdd-gate.md) · [用例映射](reports/sprint4/mapping.md) · [执行记录](reports/sprint4/test-runs/run-4.4.5-final-3.md) · [缺陷台账](reports/sprint4/defects-sprint4.md) · [阶段报告](reports/sprint4/Sprint4_阶段报告.md) · [基线记录](docs/04-baseline/Sprint4_基线与封板报告.md)
 
 ## 课堂演示可以从一次重复提交讲起
 
@@ -30,9 +30,29 @@ flowchart LR
 - Core 放行前校验身份、模型、参数和服务健康。携带 `Idempotency-Key` 时按租户、用户、路由和键区分，载荷摘要冲突返回 409。Redis Lua 原子判断容量，默认每个健康仿真副本可容纳 2 个并行任务和 10 个排队任务。未携带键时每次提交独立。
 - PostgreSQL 使用唯一约束、任务与 outbox 同事务、带行锁的补投。发送与写回状态之间宕机仍可能重复投递，仿真服务按任务 ID 认领和重放已完成的结果。不能据此声称 Kafka 端到端恰好一次。Redis 幂等绑定有效期 24 小时，数据库唯一映射会继续保留，未实现按 24 小时自动回收数据库记录。
 - 模型、结果和图形对象由隔离的仿真 Redis 保存。取消标记、任务视图、终态和领取权跨实例可见。Core 用 Redis 发布订阅转发租户事件。本地 WebSocket 连接、求解线程和短期健康缓存仍属于各自进程。发布订阅不提供离线重放，断线后要重新查询任务状态。
-- 业务请求经 Core 鉴权，仿真服务没有宿主端口和主库账户。部署复用原有 SConnect 基础设施。保留原单机模式，`connectivity` 和 `edgeruntime` 源码无改动。当前集群入口仅编排网关、WebUI、Core、Simulation 与 Redis，旧版独立传输服务、Edge 等外围服务的联合回归仍待补做。
+- 业务请求经 Core 鉴权，仿真服务没有宿主端口和主库账户。部署复用原有 SConnect 基础设施。保留原单机模式，`connectivity` 和 `edgeruntime` 源码无改动。[遥测测试配置](script/deploy/sprint4-telemetry.yml)另启旧 HTTP 传输和规则引擎，设备接入端口 28281 仅绑定本机。浏览器和仿真 API 均走 28200，Edge 未纳入这套测试环境。
 
-## 可以复查的结果
+## 本次实机验证
+
+| 场景 | 实测 | 证据 |
+| --- | --- | --- |
+| Sprint 4 三轨 | 7 条集成、7 条 SConnect 回归、6 条 PowSyBl 回归。每轮 20 条，含拓扑检查。repeat-1 到 repeat-3 连续三轮 60/60 | [命令](reports/sprint4/stage4-logs/repeat-commands.txt) · [逐轮记录](reports/sprint4/test-runs/) |
+| 网关并发 | 双副本 100 次提交，24 个获准，76 个 429。三副本 36 个获准，64 个 429。5 次相同幂等键并发提交返回同一任务 ID，换载荷返回 409 | [双副本](reports/sprint4/stage4-logs/integration-live-repeat-3-live.txt) · [三副本](reports/sprint4/stage4-logs/integration-live-repeat-n3-live.txt) |
+| 伸缩与故障 | 2→3→2 对应容量 24→36→24。停光仿真后约 0.41 秒返回 503，任务数不变。交替停止 WebUI 六轮，120 次首页请求均为 200 | [回归 A](reports/sprint4/stage4-logs/regression-sconnect-live-repeat-3-live.txt) · [交替停机](reports/sprint4/stage4-logs/webextra3.txt) |
+| 消费与服务发现 | 6 个 Kafka 分区。双副本和三副本分别有 4 和 6 个消费者线程。两个 Core 的 DNS 视图同步变化 | [2](reports/sprint4/stage4-logs/members-2.txt) · [3](reports/sprint4/stage4-logs/members-3.txt) · [回到 2](reports/sprint4/stage4-logs/members-after.txt) |
+| 跨节点通信 | 两个 Core 的 WebSocket 客户端收到相同 RUNNING、SUCCEEDED 序列，其他租户未收到该任务。旧设备遥测写入 42 并从网关读回 42 | [WebSocket](reports/sprint4/stage4-logs/ws-live.txt) · [遥测](reports/sprint4/stage4-logs/regression-sconnect-live-repeat-1-live.txt) |
+| 真实求解 | IEEE 14、30、118 节点 AC/DC 网损均在容差内。IEEE 30 的 40 个 N-1 场景为 36 收敛、1 不收敛、3 孤岛，检出 175 条越限 | [六种组合](reports/sprint4/stage4-logs/state-live.txt) · [N-1](reports/sprint4/stage4-logs/regression-powsybl-live-repeat-3-live.txt) |
+
+IEEE 30 的实际网损为 17.551894 MW，参考值 17.551635 MW，绝对误差 0.000259 MW，相对误差约 0.00001476，按[原合同的绝对或相对误差规则](docs/02-requirements/sprint1-backlog.md)通过。一次早期 N-1 查询超时已[保留原判定](reports/sprint4/test-runs/run-4.4.5-verify-3.md)，[事后读回](reports/sprint4/stage4-logs/timeout-readback.txt)确认任务已经成功。
+
+### 最终镜像与验收边界
+
+- [Core 314 项](reports/sprint4/build-logs/core-final-live6.txt) 与 [Simulation 132 项](reports/sprint4/build-logs/simulation-live.txt)全部通过。Core 是仿真与集群相关测试子集，单元测试使用了替身。JaCoCo 对照 4.4.4 统计到 [1,125 / 1,460 个改动可执行行](reports/sprint4/build-logs/coverage-final.json)，覆盖率 77.05%。集群联调用实际的数据库、Redis、Kafka 和 PowSyBl。
+- 追加修复了同秒登出和 Redis 连接池校验。[4 次同秒测试](reports/sprint4/stage4-logs/logout-live.txt)均观察到两台 Core 对旧会话返回 401，新会话仍为 200。[停一台 Core](reports/sprint4/stage4-logs/state3-live.txt) 后 20 次读取均为 200，随后重启仿真 Redis，原键重试返回同一任务和相同的规范化结果摘要。先前 Redis 刚恢复时曾返回一次 503，详见[最初的探针](reports/sprint4/stage4-logs/state-live.txt)。
+- 最终一次修改后的[三轮完整复测](reports/sprint4/stage4-logs/final-commands.txt)见 [final-1](reports/sprint4/test-runs/run-4.4.5-final-1.md)、[final-2](reports/sprint4/test-runs/run-4.4.5-final-2.md)、[final-3](reports/sprint4/test-runs/run-4.4.5-final-3.md)。四轮分别通过 19、20、20、20 条。首轮有一次提交超时，原始失败记录保留。最后三轮连续全部通过。
+- 这次交付覆盖 Sprint 4 三轨的 20 条用例。UC-01 至 UC-10 的 37 条历史主流程与备选流程没有全部重演。旧版 Sprint 2 数值回归脚本仍检查过时的状态标记和 CRLF 文件摘要，见[历史夹具自检](reports/sprint4/stage4-logs/previous-fixtures.txt)。保留此前版本及其脚本。不能据此声明所有历史功能零退化或正式封板。
+
+## 前期组件验证
 
 | 证据 | 实测 | 范围 |
 | --- | --- | --- |
@@ -44,16 +64,16 @@ flowchart LR
 | [PostgreSQL](reports/sprint4/stage4-logs/postgres1.txt) | 竞争同键后只有一个任务和一条 outbox。两个并发事务各领取 10 条消息，提前重领 0 条，超时后可恢复 20 条 | 真实数据库、Core DAO 与 Spring 事务，未启动整个应用 |
 | [三轨证据](reports/sprint4/stage4-logs/) | 4.4.4 三轨按预期报错，4.4.5 默认 2 副本和指定 3 副本均通过 | 离线夹具和 Compose 拓扑，不能替代 live 验收 |
 
-本轮 20 条验收用例中，3 条通过、15 条受阻、2 条未执行。其中两条集成用例虽然拓扑断言通过，仍缺少完整行为验证。测试角色补充了映射字段，宿主已按提交逐一核对三份文件哈希，复跑[静态审计](reports/sprint4/audit/recheck.json)通过。
+最早一轮仅做拓扑验证。当时 20 条验收用例中，3 条通过、15 条受阻、2 条未执行。其中两条集成用例虽然拓扑断言通过，仍缺少完整行为验证。测试角色补充了映射字段，宿主已按提交逐一核对三份文件哈希，复跑[静态审计](reports/sprint4/audit/recheck.json)通过。
 
-缺少完整 SConnect 账户和已初始化业务环境，本机余量不足以并行容纳双 Core 及整套依赖。本轮未测跨 Core 登录、登出撤权、租户隔离、WebSocket 实际收件、运行中 Core 故障切换、带负载伸缩时的 Kafka 重平衡与 UC-01 至 UC-10 全量回归。请以 [证据范围](reports/sprint4/stage4-logs/scope.txt) 为准。
+上述早期结果仅用于复盘。最新结论见[联调范围和限制](reports/sprint4/stage4-logs/scope-live.txt)。
 
 ## 复跑方式
 
 拿到 Git 交付包后，可在包所在目录执行以下命令。已经在本地项目目录的同学可跳过这一步。
 
 ```powershell
-git clone -b main ./Sprint4-4.4.5.bundle SET_final_lab_sprint4
+git clone -b main ./Sprint4-4.4.5-live.bundle SET_final_lab_sprint4
 Set-Location SET_final_lab_sprint4
 ```
 
@@ -74,11 +94,13 @@ Remove-Item Env:SIM_REPLICAS
 
 ### 构建与独立探针
 
-这台机器已经有 [四个本地镜像](reports/sprint4/build-logs/image-ids.txt) 和两个编译卷。重新构建时默认使用 `hermes-dev:4.4`，本机实际用的是单独的 Linux 构建镜像，包含 JDK 25、Maven 3.9.16、Node 24 和 pnpm 11.16.0。首次构建需要访问 Maven、npm 和镜像仓库。
+这台机器已经有 [五个应用镜像](reports/sprint4/build-logs/images-final.txt) 和两个编译卷。重新构建时默认使用 `hermes-dev:4.4`，本机实际用的是单独的 Linux 构建镜像，包含 JDK 25、Maven 3.9.16、Node 24 和 pnpm 11.16.0。首次构建需要访问 Maven、npm 和镜像仓库。
 
 ```powershell
 $env:SC_BUILD_IMAGE = 'sconnect/sprint4-toolchain:4.4.5'
 python script/cluster.py build
+python script/build_cluster.py transport-http
+python script/agents/orchestrator/changed_coverage.py --output local-coverage.json
 python script/check/cross_node_probe.py
 python script/check/postgres_smoke.py
 python script/check/discovery_smoke.py
@@ -100,16 +122,26 @@ python script/cluster.py scale --replicas 3
 python script/cluster.py scale --replicas 2
 ```
 
-已有初始化的基础设施时，用 `python script/cluster.py up --replicas 2`。入口为 [本机网关](http://127.0.0.1:28200/)。运行 live 前，在本地会话提供 `SC_TOKEN`、`SC_ADMIN_TOKEN`、`SC_OTHER_TOKEN`、`SC_TENANT_TOKEN` 和 `SC_MODEL_ID` 等对应测试账号令牌与模型编号。使用测试租户，保留每轮日志。部署涉及真实数据库写入，未在当前电脑执行上述整套命令。
+已有初始化的基础设施时，用 `python script/cluster.py up --replicas 2`。入口为 [本机网关](http://127.0.0.1:28200/)。另启本地遥测测试服务，待规则引擎、HTTP 传输和各 Core 就绪后执行下面的命令。只在独立的课程演示库使用。脚本会通过实际 API 建立测试租户、用户、设备和任务，运行中会停止、重启指定测试容器并调整仿真副本数。演示数据留在本地测试库。使用新的轮次名保留旧证据。
 
 ```powershell
-python script/agents/orchestrator/verify_cluster.py live --round local-1
+docker compose -p sc445aux -f script/deploy/sprint4-telemetry.yml up -d
+python script/agents/orchestrator/run_demo_cluster.py --demo-faults --round local --repeat 3 --three-replicas
+python script/agents/orchestrator/index_live_cases.py local-1 local-2 local-3 local-n3
+python script/check/cluster_members.py
+python script/agents/orchestrator/check_logout.py
+python script/agents/orchestrator/check_cluster_state.py --demo-faults
+# 下面的附加探针需要 Python websockets 15 或更高版本
+python script/agents/orchestrator/check_cluster_ws.py
+docker compose -p sc445aux -f script/deploy/sprint4-telemetry.yml down
 python script/cluster.py down
 ```
 
-`down` 只停止此次应用集群并保留数据卷，基础设施独立管理。需要连续三轮 EC1、补齐历史回归、故障演练和 EC2 独立审计才可评估发布。
+`down` 仅停止应用与遥测测试服务并保留卷。基础设施独立管理。QA 只挂载自己的测试轨、脱敏拓扑和受限控制目录，不挂载 Docker 套接字。验收使用有时限的测试令牌，DeepSeek 密钥不参与测试。
 
 ## Agent 过程
+
+本次实机复核由宿主编排。Dev 和三个测试角色在各自的 Hermes 容器工作，代码修改与测试用例目录保持隔离。宿主补充本地编排、凭证注入、故障控制、额外测量和日志抽取，Scrum Master 据归档编写报告。部分回合超出限制后分次补做，不能将这一过程描述为全程无人干预的一次运行。
 
 六个 Hermes 角色使用独立 Docker 挂载并串行执行。BA 冻结需求，三轨测试先落盘，Scrum Master 复核红灯。Dev 只见交付目录、契约与模板。宿主负责运行隔离容器、构建、收集脱敏证据、管理分支和合并。本次按角色分段调用 Hermes 与回合检查，未将流水线 dry-run 计作实际运行。轮次上限、初审退回、测试目录违规和编译失败的修复痕迹保留在 Git 记录、[度量数据](reports/sprint4/metrics.json) 和各轮日志中。度量可能重复采集同一会话累计值，不能直接加总当作 API 账单。
 
