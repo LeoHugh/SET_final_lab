@@ -2041,6 +2041,112 @@
         "first_seen": 1798684615.527068,
         "last_seen": 1798684624.5707018
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-31T02:43:19Z",
+      "role": "scrum-master",
+      "label": "s4-live-test-runs",
+      "branch": "feature/s4-runs-audit",
+      "changed_files": [
+        "reports/sprint4/test-runs/run-4.4.5-repeat-1.md",
+        "reports/sprint4/test-runs/run-4.4.5-repeat-2.md",
+        "reports/sprint4/test-runs/run-4.4.5-repeat-3.md",
+        "reports/sprint4/test-runs/run-4.4.5-repeat-n3.md",
+        "reports/sprint4/test-runs/run-4.4.5-verify-1.md",
+        "reports/sprint4/test-runs/run-4.4.5-verify-2.md",
+        "reports/sprint4/test-runs/run-4.4.5-verify-3.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-cf38b616b54c50bee12da4ca8d3bc9537445c4ec2d909d5ef85b7f342e3c93b0",
+        "model": "deepseek-flash",
+        "api_call_count": 14,
+        "input_tokens": 49128,
+        "output_tokens": 12977,
+        "cache_read_tokens": 523520,
+        "reasoning_tokens": 5118,
+        "estimated_cost_usd": 0.016725959999999998,
+        "cost_status": "estimated",
+        "first_seen": 1798684865.1521506,
+        "last_seen": 1798684929.9288287
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-31T02:45:13Z",
+      "role": "scrum-master",
+      "label": "s4-live-recheck",
+      "branch": "feature/s4-runs-audit",
+      "changed_files": [
+        "reports/sprint4/defects-sprint4.md",
+        "reports/sprint4/metrics.json",
+        "reports/sprint4/test-runs/run-4.4.5-repeat-1.md",
+        "reports/sprint4/test-runs/run-4.4.5-repeat-2.md",
+        "reports/sprint4/test-runs/run-4.4.5-repeat-3.md",
+        "reports/sprint4/test-runs/run-4.4.5-repeat-n3.md",
+        "reports/sprint4/test-runs/run-4.4.5-verify-1.md",
+        "reports/sprint4/test-runs/run-4.4.5-verify-2.md",
+        "reports/sprint4/test-runs/run-4.4.5-verify-3.md"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-4a8dc00f9d59fb1d70036d0c748a4b7d73a4abb9dee7208e14a38c11a53d2743",
+        "model": "deepseek-flash",
+        "api_call_count": 6,
+        "input_tokens": 11956,
+        "output_tokens": 3179,
+        "cache_read_tokens": 126208,
+        "reasoning_tokens": 806,
+        "estimated_cost_usd": 0.004079424,
+        "cost_status": "estimated",
+        "first_seen": 1798685049.1204102,
+        "last_seen": 1798685064.8609154
+      }
     }
   ]
 }
