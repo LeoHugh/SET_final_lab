@@ -1,0 +1,6 @@
+HTTP 200 authenticated user across nodes {'172.20.0.11:28280': 10, '172.20.0.15:28280': 10}
+Real task before failover 0f4f9d57-812a-48ac-8389-97cbaa5d2b91 SUCCEEDED
+after stopping core-1 first response seconds 0.024 queries Counter({(200, '172.20.0.15:28280', 'SUCCEEDED'): 20})
+replayed submission 202 same task id True
+both cores down 503 SIM-503-001 upstream_header None
+OK

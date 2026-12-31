@@ -1,0 +1,7 @@
+Linux disposable reactor. Maven offline application package plus JaCoCo 0.8.14 report. Reproduce with python script/build_cluster.py core-tests. rc=0
+SHA256(original capture) 4d553c919b1dd7e2f9afaf4d4f56515190d56f87bdeec9aa9c364f1c835d4357
+[INFO] Tests run: 308, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  37.997 s
+[INFO] Finished at: 2026-12-31T01:58:52Z
+#10 writing image sha256:422487da8b03830bdd10cfb45c6691497fdd9599ee540ba9b7fa28f77dacfee2 done

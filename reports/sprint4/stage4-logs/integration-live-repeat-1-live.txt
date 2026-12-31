@@ -1,0 +1,61 @@
+integration bash run-sprint4.sh --live  rc=0
+== Sprint 4 Track A live 模式（基线 http://host.docker.internal:28200）==
+依赖环境变量: SC_BASE_URL, SC_TOKEN, SC_ADMIN_TOKEN, SC_CUSTOMER_TOKEN, SC_TENANT_B_TOKEN,
+  SC_MODEL_ID, SC_ENG_USER_ID, SC_CROSS_TENANT_TASK_ID, SC_TOPOLOGY,
+  SC_CORE_STOP_CMD, SC_CORE_START_CMD（全停 core 故障注入；缺任一记 BLOCKED，恢复命令 finally 无条件执行）
+可选: SC_EXPECTED_CORES=2, SIM_REPLICAS=2（默认 2；兼容 SC_SIM_REPLICAS）, SC_EXPECTED_CAPACITY, SC_RATE_LIMIT_PROBE_REQUESTS=100,
+  SC_REVOKE_PATH, SC_GRANT_PATH（默认 /api/admin/users/{userId}/roles/SIMULATION_ENGINEER，DELETE 撤销 / POST 授权）,
+  SC_DRAIN_SECONDS=60, SC_FAULT_SETTLE_SECONDS=30, SC_CORE_RECOVER_SECONDS=90,
+  SC_EVIDENCE_DIR, SC_HTTP_TIMEOUT, SC_CONNECT_TIMEOUT
+
+[PASS] TC-CLINT-0001 正常期 网关根路径 GET / 返回 200 -- status=200
+[PASS] TC-CLINT-0001 正常期 经网关 /api 返回 200 且含真实 X-SC-Upstream（非客户端伪造值） -- status=200 upstream=172.20.0.16:28280 forged_sentinel=forged-node
+[PASS] TC-CLINT-0001 正常期 响应头/体无内部令牌/令牌/Cookie 泄露 -- leak_check
+[PASS] TC-CLINT-0001 正常期 X-SC-Upstream 去重 >= 2（故障注入前 core 实例在线） -- distinct=['172.20.0.16:28280', '172.20.0.17:28280']
+[PASS] TC-CLINT-0001 宿主停止命令 SC_CORE_STOP_CMD 执行成功 -- exit=0 out=OK cores stop
+[PASS] TC-CLINT-0001 全停 core 期 POST /api/simulation/tasks 返回 503 SIM-503-001 且 ≤2s -- status=503 code=SIM-503-001 elapsed=0.71s upstream=None
+[PASS] TC-CLINT-0001 降级响应体不泄露内网地址/令牌 -- leak_scan
+[PASS] TC-CLINT-0001 全停 core 期 GET /api/simulation/models/built-in 非 200（真实故障） -- status=503 upstream=None
+[PASS] TC-CLINT-0001 全停 core 期响应不再由故障前在线 core 承接（X-SC-Upstream 证据） -- down_had=['172.20.0.16:28280', '172.20.0.17:28280'] fault_upstream=None
+[PASS] TC-CLINT-0001 宿主恢复命令 SC_CORE_START_CMD 执行成功 -- exit=0 out=OK cores start
+[PASS] TC-CLINT-0001 恢复后 ≤90s /api 返回 200 且含真实 X-SC-Upstream -- status=200 upstream=172.20.0.17:28280 elapsed=0.2s
+
+[PASS] TC-CLINT-0002 连续 20 次请求全部 200 -- statuses=[200]
+[PASS] TC-CLINT-0002 X-SC-Upstream 去重 >= 2 个 core 实例 -- distinct=['172.20.0.16:28280', '172.20.0.17:28280']
+[PASS] TC-CLINT-0002 客户端伪造 X-SC-Upstream 被覆盖 -- forged_sentinel=forged-node observed_on_first=172.20.0.16:28280
+
+[PASS] TC-CLINT-0003 --topology 校验通过（simulation-service replicas=2（SIM_REPLICAS 目标）、sim-redis AOF、无 bind、镜像 4.4.5） -- rc=0 log=/tmp/sprint4-int-evidence/tc-0003-topology.log
+
+[PASS] TC-CLINT-0004 同一 JWT 在两个 core 实例均返回 200（跨节点会话） -- upstream_status={'172.20.0.16:28280': [200], '172.20.0.17:28280': [200]}
+[PASS] TC-CLINT-0004 篡改 JWT（签名段首字符换为确定不同字符）返回 401 SIM-401-001 -- status=401 code=SIM-401-001
+[PASS] TC-CLINT-0004 缺失 JWT 返回 401 SIM-401-001 -- status=401 code=SIM-401-001
+[PASS] TC-CLINT-0004 401 响应不回显令牌 -- redaction_check
+
+[PASS] TC-CLINT-0005 CUSTOMER_USER 直调仿真接口 403 SIM-403-001 -- status=403 code=SIM-403-001
+[PASS] TC-CLINT-0005 跨租户访问返回 403 SIM-403-002 且不泄露任务字段 -- status=403 code=SIM-403-002 leak=False
+[PASS] TC-CLINT-0005 管理员 DELETE /api/admin/users/bee94550-04bf-11f2-aaac-512d7a34f943/roles/SIMULATION_ENGINEER 撤销 SIMULATION_ENGINEER 成功 -- status=200 code= path=/api/admin/users/bee94550-04bf-11f2-aaac-512d7a34f943/roles/SIMULATION_ENGINEER
+[PASS] TC-CLINT-0005 撤权后两 core ≤5s 返回 403 SIM-403-001 -- denied={'172.20.0.17:28280': [(403, 'SIM-403-001')], '172.20.0.16:28280': [(403, 'SIM-403-001')]} elapsed=0.22s
+[PASS] TC-CLINT-0005 角色恢复调用（POST /api/admin/users/bee94550-04bf-11f2-aaac-512d7a34f943/roles/SIMULATION_ENGINEER）成功 -- status=200 code=
+[PASS] TC-CLINT-0005 恢复授权后不再被 403 拦截 -- status=200 code=
+
+[PASS] TC-CLINT-0006 受理数 202 <= 容量 24 且 >=1 -- accepted=24 capacity=24
+[PASS] TC-CLINT-0006 超限响应均为 429 SIM-429-001（或降级 503 SIM-503-001） -- 429=76 503=0 accepted=24 other=[]
+[PASS] TC-CLINT-0006 无未知 5xx/网络异常 -- other=[]
+[PASS] TC-CLINT-0006 受理数 + 拒绝数 = 100 -- sum=100
+[PASS] TC-CLINT-0006 已受理 202 均返回唯一 taskId -- accepted=24 withId=24 distinctIds=24
+[PASS] TC-CLINT-0006 已受理任务 ≤60s 内全部达唯一终态（释放容量） -- elapsed=5.0s ids=24 terminal=24 pending=0 nonterminal=[] statusCounts={'SUCCEEDED': 24} last_err=None
+[PASS] TC-CLINT-0006 进度百分比在 [0,100] 且任务状态可查询 -- listStatus=200 items=100 terminal=100 monotonic=True
+[PASS] TC-CLINT-0006 终态释放后 ≤1s 新合法提交返回 202 -- status=202 code= taskId=d68deb90-e616-47cc-8b5c-b917b905d9a9
+
+[PASS] TC-CLINT-0007 无键提交前上一轮已提交任务全部达终态（≤60s） -- elapsed=1.0s ids=1 terminal=1 pending=0 nonterminal=[] statusCounts={'SUCCEEDED': 1} last_err=None
+[PASS] TC-CLINT-0007 同幂等键并发 5 次均 202 且仅 1 个 taskId -- statuses=[202] codes=[''] distinctTaskIds=1
+[PASS] TC-CLINT-0007 同键不同载荷返回 409 SIM-409-001 -- status=409 code=SIM-409-001
+[PASS] TC-CLINT-0007 未带幂等键 10 次相同载荷生成 10 个不同 taskId -- statuses=[202] codes=[''] distinct=10
+[PASS] TC-CLINT-0007 错误优先级 401 SIM-401-001 -- status=401 code=SIM-401-001
+[PASS] TC-CLINT-0007 错误优先级 404 SIM-404-001（不存在模型） -- status=404 code=SIM-404-001 object=model
+[PASS] TC-CLINT-0007 错误优先级 404 SIM-404-002（不存在任务） -- status=404 code=SIM-404-002 object=task
+[PASS] TC-CLINT-0007 错误优先级 400 SIM-400-001 先于 429/503 -- status=400 code=SIM-400-001
+[PASS] TC-CLINT-0007 合法提交成功受理 202 -- status=202 code=
+
+live 汇总: PASS=42 FAIL=0 BLOCKED=0  evidence=/tmp/sprint4-int-evidence/sprint4-int-live-summary-20261231T021422Z.json
+RESULT: PASS (exit 0)

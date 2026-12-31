@@ -1,0 +1,7 @@
+Diagnostic excerpts only. SHA256 65eba6aecb3ae6b01581d7c3f8f5e29141f645874140ae309855c0c40284cef9
+regression-sconnect bash run-sprint4.sh --live  rc=0
+  [TC-CLREG-0006] PASS | webconsole_failover: stop-on requests bad=0; start rc=0 rec_ok=True final_ok=True distinct_upstream=2
+  [TC-CLREG-0006] PASS | sim_single_stop_recover: stop rc=0 task=True start rc=0 recovery_202=True
+  [TC-CLREG-0006] PASS | all_sim_stop_degrade: stop rc=0 submit http=503 err=SIM-503-001 elapsed=0.41s existing=200 main=200 totals=135->135
+  [TC-CLREG-0006] PASS | all_sim_recover: start rc=0 recovered_202=True elapsed=0.06s
+evidence write failed: [Errno 30] Read-only file system: '/qa/evidence'

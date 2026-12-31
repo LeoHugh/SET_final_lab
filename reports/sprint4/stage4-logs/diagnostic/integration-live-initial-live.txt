@@ -1,0 +1,10 @@
+Diagnostic excerpts only. SHA256 66e93bdc2bf75807fa785b9b828b8b1e1540bfbbfa2c49d9a0077161dafc1f84
+integration bash run-sprint4.sh --live  rc=1
+[BLOCKED] TC-CLINT-0001 required env missing -- SC_FAULT_ALL_CORES_DOWN
+[PASS] TC-CLINT-0003 --topology 校验通过（simulation-service replicas=2（SIM_REPLICAS 目标）、sim-redis AOF、无 bind、镜像 4.4.5） -- rc=0 log=/tmp/sprint4-int-evidence/tc-0003-topology.log
+[FAIL] TC-CLINT-0004 篡改 JWT 返回 401 SIM-401-001 -- status=200 code=
+[BLOCKED] TC-CLINT-0005 required env missing -- SC_TENANT_B_TOKEN, SC_CROSS_TENANT_TASK_ID
+[FAIL] TC-CLINT-0007 未带幂等键 10 次相同载荷生成 10 个不同 taskId -- statuses=[202, 429] distinct=9
+[FAIL] TC-CLINT-0007 错误优先级 404 SIM-404-001 -- status=404 code=SIM-404-002
+live 汇总: PASS=18 FAIL=3 BLOCKED=2  evidence=/tmp/sprint4-int-evidence/sprint4-int-live-summary-20261231T012009Z.json
+RESULT: FAIL (exit 1)

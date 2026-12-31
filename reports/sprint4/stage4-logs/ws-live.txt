@@ -1,0 +1,6 @@
+WebSocket /api/ws connections across two Core nodes. HTTP submit: 202 172.20.0.17:28280 task 1fd4780c-d7da-4c9c-8ae2-0b9f640c5691
+node 172.20.0.16:28280 task events ['RUNNING', 'SUCCEEDED']
+node 172.20.0.17:28280 task events ['RUNNING', 'SUCCEEDED']
+node other tenant task events []
+HTTP task readback 200 172.20.0.16:28280 SUCCEEDED
+PASS same ordered sequence, single final status, isolated tenant

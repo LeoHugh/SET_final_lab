@@ -1,0 +1,27 @@
+Historical offline fixture checks only. No UC live coverage credited.
+regression-powsybl bash run-sprint2.sh --fixtures-only rc=1
+=== regb-s2 summary mode=fixtures PASS=2 FAIL=1 SKIP=0 log=/tmp/regb-s2-logs/regb-s2-20261231T021728Z-1.log
+=== regb-s2 result=FAIL exit=1
+[FAIL] ieee14cdf.txt sha256 mismatch: actual=68afd87021f42eca37d2787ad71db101cd2170d40528c291e8e94c9dd427abd8 manifest=5448a83877c914b5bc8f3afaf7d723a9a14a18fcea942a70f7b2a9
+[FAIL] ieee14cdf.txt sizeBytes mismatch: actual=4664 manifest=4712
+[FAIL] ieee30cdf.txt sha256 mismatch: actual=8a4833f02f012b316ad978a176100963d162d17019f8ea71627e7920118e6c1a manifest=e76397b725fc494be2c5d94aa8e64cd7014271a9bf66c53d517828
+[FAIL] ieee30cdf.txt sizeBytes mismatch: actual=9275 manifest=9360
+[FAIL] ieee118cdf.txt sha256 mismatch: actual=98fdc7b40ad23f19ec6b5e5a27c8fa99caea03da02551f33bb7a246b57aea79d manifest=50bb9863f6194cbb48c3dd8e65b09f87f5c8d174d59b7209c1fd9
+[FAIL] ieee118cdf.txt sizeBytes mismatch: actual=38416 manifest=38734
+[FAIL] missing 待红灯/待执行 status marker
+[FAIL] fixtures verify-fixtures failed (log=/tmp/regb-s2-logs/s2-fixtures-20261231T021728Z.log)
+regression-powsybl bash run-sprint3.sh --fixtures-only rc=0
+=== regb-s3 summary mode=fixtures PASS=3 FAIL=0 SKIP=0 log=/tmp/regb-s3-logs/regb-s3-20261231T021729Z-1.log
+=== regb-s3 result=PASS exit=0
+integration bash run-sprint2.sh --fixtures-only rc=0
+夹具校验汇总: PASS=24  FAIL=0
+RESULT: PASS (exit 0)
+integration bash run-sprint3.sh --fixtures-only rc=0
+夹具校验汇总: PASS=48  FAIL=0
+RESULT: PASS (exit 0)
+regression-sconnect bash run-sprint2.sh --fixtures-only rc=0
+
+run-sprint2: fixtures-only self-check passed
+regression-sconnect bash run-sprint3.sh --fixtures-only rc=0
+
+run-sprint3: fixtures-only strict self-check passed

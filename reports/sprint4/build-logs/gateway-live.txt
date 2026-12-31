@@ -1,0 +1,5 @@
+python script/build_cluster.py gateway and compose run --rm --no-deps gateway nginx -t. rc=0
+SHA256(original capture) 697036691a5605097e71634171baf3d3b94a6508d3017336a3c49bc7c73b1e5a
+#7 writing image sha256:37306806bdea61bdfd43edf07996f5098d5380ed102c111aead9e6515eb16f88 done
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful

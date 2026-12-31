@@ -1,0 +1,12 @@
+Diagnostic excerpts only. SHA256 be92955460bd5b5e09cecb9ac0385101e849d9e941d6f2fd480d4b43c0ec59a9
+regression-sconnect bash run-sprint4.sh --live  rc=1
+  [TC-CLREG-0004] FAIL | telemetry_readback: temperature=42 readback via gateway not matched, last http=200 observed=[]
+[TC-CLREG-0004] VERDICT = FAIL
+  [TC-CLREG-0006] FAIL | webconsole_failover: stop-on requests bad=1; start rc=0 rec_ok=True final_ok=True distinct_upstream=2
+  [TC-CLREG-0006] PASS | sim_single_stop_recover: stop rc=0 task=True start rc=0 recovery_202=True
+  [TC-CLREG-0006] FAIL | all_sim_stop_degrade: stop rc=0 submit http=503 err=SIM-503-001 elapsed=2.46s existing=200 main=200 totals=130->130
+  [TC-CLREG-0006] PASS | all_sim_recover: start rc=0 recovered_202=True elapsed=0.04s
+[TC-CLREG-0006] VERDICT = FAIL
+evidence write failed: [Errno 30] Read-only file system: '/qa/evidence'
+[TC-CLREG-0004] SUMMARY = FAIL
+[TC-CLREG-0006] SUMMARY = FAIL

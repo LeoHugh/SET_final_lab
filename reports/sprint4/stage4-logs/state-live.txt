@@ -1,0 +1,11 @@
+IEEE_14 AC task=602a24eb-e5f1-4212-ab51-cf5e8a853a2d node=172.20.0.17:28280 lossMW=13.393272 expected=13.393272 status=PASS resultCanonicalSha256=b4e5dda4b580f7ac2bfb353d4898bf21e36fc6a79742780cda3c025519504314
+IEEE_14 DC task=b44564a3-b72b-4fa1-ac01-4422129bd92f node=172.20.0.17:28280 lossMW=0.0 expected=0 status=PASS resultCanonicalSha256=05b90ab26629ab0fbebba69e7e90140d612fd265543863fd9f644c7e6579480c
+IEEE_30 AC task=b3969063-50ff-47b8-a498-0750db45ea7e node=172.20.0.16:28280 lossMW=17.551894 expected=17.551635 status=PASS resultCanonicalSha256=eb3798d9e56df34503d7b2f1d32ad151bbd2d44848fe8cd9c99d0d781de7a140
+IEEE_30 DC task=a62256bf-2bf4-48e6-8664-a94472233aea node=172.20.0.16:28280 lossMW=0.0 expected=0 status=PASS resultCanonicalSha256=00aa8394df2c4de9e83bf829a9b42cdc35adfa044a7d8b6c8952564ef3da2826
+IEEE_118 AC task=bebbe8a7-f7bf-4a6b-9efd-0d5db239fd12 node=172.20.0.17:28280 lossMW=132.612548 expected=132.612554 status=PASS resultCanonicalSha256=558a0d648e79f544859587e63af7089d0e3633158a815448979e7999dddf3319
+IEEE_118 DC task=0ca8e900-fe35-4e74-a899-d867b7000c1e node=172.20.0.17:28280 lossMW=0.0 expected=0 status=PASS resultCanonicalSha256=dbd5cffcc61fd91ed2bf4ec42041e26af2bbb0bebd8305ac5d55111292ab9854
+Simulation Redis appendonly=yes
+Core-1 stopped, 20 reads in 0.878s nodes={'172.20.0.17:28280'} HTTP=[200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200]
+one Core replay HTTP 202 same task 602a24eb-e5f1-4212-ab51-cf5e8a853a2d same SHA256 True upstream 172.20.0.17:28280
+RuntimeError: idempotency continuity: 503
+rc=1
