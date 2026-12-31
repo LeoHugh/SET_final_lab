@@ -63,7 +63,21 @@ def main() -> int:
     assert "upstream simulation" not in src and "simulation-service" not in src, \
         "single entry: no direct simulation upstream allowed"
 
-    print("PASS: /api and /api/ map gateway 502/504 to 503 JSON SIM-503-001")
+    # /internal and /internal/ must be rejected by the gateway itself (404), before the
+    # WebUI catch-all, so internal endpoints can never leak through location /.
+    root = re.search(r"\blocation\s+/\s*\{", src)
+    assert root, "missing root location / block"
+    for header in ("location = /internal", "location ^~ /internal/"):
+        block = extract_block(src, header)
+        stripped = " ".join(re.sub(r"#[^\n]*", "", block).split())
+        assert stripped == "return 404;", \
+            f"{header}: must only return 404 (got {stripped!r})"
+        assert src.find(header) < root.start(), \
+            f"{header}: must be declared before location /"
+        assert "proxy_pass" not in block, f"{header}: must not proxy to any upstream"
+
+    print("PASS: /api and /api/ map gateway 502/504 to 503 JSON SIM-503-001; "
+          "/internal and /internal/ return 404 before location /")
     return 0
 
 
