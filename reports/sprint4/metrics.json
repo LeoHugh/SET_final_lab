@@ -1509,6 +1509,52 @@
         "first_seen": 1798680280.61832,
         "last_seen": 1798680393.8979886
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-31T01:32:29Z",
+      "role": "tester-int",
+      "label": "s4-live-qa-int",
+      "branch": "feature/s4-live-qa",
+      "changed_files": [
+        "tests/qa-suite/integration/sprint4_checks.py"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-66858871555cd14aeb247c0d4cf0c9a0e7c8f02ac86dea6f1f741635d161d703",
+        "model": "deepseek-flash",
+        "api_call_count": 5,
+        "input_tokens": 39039,
+        "output_tokens": 5864,
+        "cache_read_tokens": 119552,
+        "reasoning_tokens": 5261,
+        "estimated_cost_usd": 0.009732906,
+        "cost_status": "estimated",
+        "first_seen": 1798680626.7604156,
+        "last_seen": 1798680654.4930644
+      }
     }
   ]
 }
