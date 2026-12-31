@@ -272,6 +272,7 @@ public class SimulationSharedRedisClient implements AutoCloseable {
                 config.setMinIdle(0);
                 config.setMaxWait(Duration.ofMillis(timeoutMs));
                 config.setBlockWhenExhausted(true);
+                config.setTestOnBorrow(true);
                 config.setJmxEnabled(false);
                 DefaultJedisClientConfig.Builder builder = DefaultJedisClientConfig.builder()
                         .connectionTimeoutMillis(timeoutMs)

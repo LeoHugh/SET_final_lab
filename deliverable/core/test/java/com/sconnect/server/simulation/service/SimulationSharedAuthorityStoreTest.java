@@ -84,8 +84,9 @@ class SimulationSharedAuthorityStoreTest {
         private String handle(String[] args) {
             String cmd = args[0].toUpperCase();
             switch (cmd) {
-                case "AUTH":
                 case "PING":
+                    return "+PONG\r\n";
+                case "AUTH":
                 case "CLIENT":
                 case "SELECT":
                     return "+OK\r\n";

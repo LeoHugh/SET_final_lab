@@ -42,7 +42,7 @@ public class DefaultTokenOutdatingService implements TokenOutdatingService {
         if (isTokenOutdated(issueTime, userId.toString())) {
             return true;
         } else {
-            return sessionId != null && isTokenOutdated(issueTime, sessionId);
+            return sessionId != null && isSessionTokenOutdated(issueTime, sessionId);
         }
     }
 
@@ -50,8 +50,16 @@ public class DefaultTokenOutdatingService implements TokenOutdatingService {
         return Optional.ofNullable(cache.get(sessionId)).map(outdatedTime -> isTokenOutdated(issueTime, outdatedTime.get())).orElse(false);
     }
 
+    private Boolean isSessionTokenOutdated(long issueTime, String sessionId) {
+        return Optional.ofNullable(cache.get(sessionId)).map(outdatedTime -> isSessionTokenOutdated(issueTime, outdatedTime.get())).orElse(false);
+    }
+
     private boolean isTokenOutdated(long issueTime, Long outdatageTime) {
         return MILLISECONDS.toSeconds(issueTime) < MILLISECONDS.toSeconds(outdatageTime);
+    }
+
+    private boolean isSessionTokenOutdated(long issueTime, Long outdatageTime) {
+        return MILLISECONDS.toSeconds(issueTime) <= MILLISECONDS.toSeconds(outdatageTime);
     }
 
 }
