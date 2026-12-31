@@ -125,4 +125,3 @@ McCall 11 因子：无覆盖率、压测与验收通过率，11 项全部未评�
 1. 等价类划分：discovery3 sameKey=true → reserved=1、hit=99、unique=1；sameKey=false → reserved=24、unique=24、full=76（限流 76%）。
 2. 测试层级不可替代：组件探针（无 Core、Kafka off、单 JVM）非系统测试，live 项记 NOT_EXECUTED；探针仅 20 请求 10/10 分流。
 3. 红灯先行：4.4.4 tag 三轨红灯 rc=1 → 4.4.5 rc=0，断言可失败。
-

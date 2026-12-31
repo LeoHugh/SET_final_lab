@@ -78,4 +78,3 @@ EC2=NO-GO
 ## 课程知识
 1. 探针 rc=0 不能折算验收：postgres1 仅证明 1 binding/1 task/1 outbox 与 FOR UPDATE SKIP LOCKED 下 10+10 任务无提前回收、租约到期回收 20（未见 live 启动）。
 2. 1:N 分离：静态用例库不带执行状态，结果按 run-<version>-<round>.md 独立归档（现有 run-4.4.5-redlight、run-4.4.5-topology）。
-

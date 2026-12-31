@@ -2,7 +2,7 @@
 
 负责人为鲁瑞特。起点是 SConnect × PowSyBl 4.4.4，候选版本为 4.4.5。网关、双 WebUI、双 Core、仿真集群与三轨测试已完成实机联调。**这是课程候选版，EC2 仍为 NO-GO，未打发布标签。**
 
-[需求与验收标准](docs/02-requirements/sprint4-backlog.md) · [测试先行门禁](reports/sprint4/stage2-tdd-gate.md) · [用例映射](reports/sprint4/mapping.md) · [执行记录](reports/sprint4/test-runs/run-4.4.5-final-3.md) · [缺陷台账](reports/sprint4/defects-sprint4.md) · [阶段报告](reports/sprint4/Sprint4_阶段报告.md) · [基线记录](docs/04-baseline/Sprint4_基线与封板报告.md)
+[需求与验收标准](docs/02-requirements/sprint4-backlog.md) · [测试先行门禁](reports/sprint4/stage2-tdd-gate.md) · [用例映射](reports/sprint4/mapping.md) · [最新执行记录](reports/sprint4/test-runs/run-4.4.5-final-4.md) · [缺陷台账](reports/sprint4/defects-sprint4.md) · [阶段报告](reports/sprint4/Sprint4_阶段报告.md) · [基线记录](docs/04-baseline/Sprint4_基线与封板报告.md)
 
 ## 课堂演示可以从一次重复提交讲起
 
@@ -49,7 +49,7 @@ IEEE 30 的实际网损为 17.551894 MW，参考值 17.551635 MW，绝对误差 
 
 - [Core 314 项](reports/sprint4/build-logs/core-final-live6.txt) 与 [Simulation 132 项](reports/sprint4/build-logs/simulation-live.txt)全部通过。Core 是仿真与集群相关测试子集，单元测试使用了替身。JaCoCo 对照 4.4.4 统计到 [1,125 / 1,460 个改动可执行行](reports/sprint4/build-logs/coverage-final.json)，覆盖率 77.05%。集群联调用实际的数据库、Redis、Kafka 和 PowSyBl。
 - 追加修复了同秒登出和 Redis 连接池校验。[4 次同秒测试](reports/sprint4/stage4-logs/logout-live.txt)均观察到两台 Core 对旧会话返回 401，新会话仍为 200。[停一台 Core](reports/sprint4/stage4-logs/state3-live.txt) 后 20 次读取均为 200，随后重启仿真 Redis，原键重试返回同一任务和相同的规范化结果摘要。先前 Redis 刚恢复时曾返回一次 503，详见[最初的探针](reports/sprint4/stage4-logs/state-live.txt)。
-- 最终一次修改后的[三轮完整复测](reports/sprint4/stage4-logs/final-commands.txt)见 [final-1](reports/sprint4/test-runs/run-4.4.5-final-1.md)、[final-2](reports/sprint4/test-runs/run-4.4.5-final-2.md)、[final-3](reports/sprint4/test-runs/run-4.4.5-final-3.md)。四轮分别通过 19、20、20、20 条。首轮有一次提交超时，原始失败记录保留。最后三轮连续全部通过。
+- 最终镜像的[四轮完整复测](reports/sprint4/stage4-logs/final-commands.txt)见 [final-1](reports/sprint4/test-runs/run-4.4.5-final-1.md)、[final-2](reports/sprint4/test-runs/run-4.4.5-final-2.md)、[final-3](reports/sprint4/test-runs/run-4.4.5-final-3.md)、[final-4](reports/sprint4/test-runs/run-4.4.5-final-4.md)。四轮分别通过 19、20、20、20 条。首轮有一次提交超时，原始失败记录保留。最后三轮连续全部通过。
 - 这次交付覆盖 Sprint 4 三轨的 20 条用例。UC-01 至 UC-10 的 37 条历史主流程与备选流程没有全部重演。旧版 Sprint 2 数值回归脚本仍检查过时的状态标记和 CRLF 文件摘要，见[历史夹具自检](reports/sprint4/stage4-logs/previous-fixtures.txt)。保留此前版本及其脚本。不能据此声明所有历史功能零退化或正式封板。
 
 ## 前期组件验证
@@ -141,9 +141,9 @@ python script/cluster.py down
 
 ## Agent 过程
 
-本次实机复核由宿主编排。Dev 和三个测试角色在各自的 Hermes 容器工作，代码修改与测试用例目录保持隔离。宿主补充本地编排、凭证注入、故障控制、额外测量和日志抽取，Scrum Master 据归档编写报告。部分回合超出限制后分次补做，不能将这一过程描述为全程无人干预的一次运行。
+六个 Hermes 角色使用独立 Docker 挂载，按角色分段运行。BA 冻结需求，三轨测试先建立用例，Scrum Master 复核红灯，Dev 在隔离目录修改应用。宿主负责分支与合并、容器编排、构建、测试凭据注入、故障控制、附加探针、日志脱敏和复现说明，Scrum Master 据实测报告复核门禁。部分回合达到轮次限制后分次补做。这是有人参与编排的执行过程，流水线 dry-run 仅演示步骤。
 
-六个 Hermes 角色使用独立 Docker 挂载并串行执行。BA 冻结需求，三轨测试先落盘，Scrum Master 复核红灯。Dev 只见交付目录、契约与模板。宿主负责运行隔离容器、构建、收集脱敏证据、管理分支和合并。本次按角色分段调用 Hermes 与回合检查，未将流水线 dry-run 计作实际运行。轮次上限、初审退回、测试目录违规和编译失败的修复痕迹保留在 Git 记录、[度量数据](reports/sprint4/metrics.json) 和各轮日志中。度量可能重复采集同一会话累计值，不能直接加总当作 API 账单。
+轮次上限、初审退回、测试目录违规和编译失败的修复痕迹保留在 Git 记录、[度量数据](reports/sprint4/metrics.json) 和各轮日志中。度量可能重复采集同一会话累计值，不能直接加总当作 API 账单。
 
 ```powershell
 python script/agents/orchestrator/run_pipeline.py --repo . --sprints 4 --dry-run
