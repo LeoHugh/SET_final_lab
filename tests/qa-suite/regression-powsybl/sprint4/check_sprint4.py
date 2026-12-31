@@ -674,13 +674,23 @@ def run_live() -> int:
             if "violationCount" in summary:
                 live.rec("TC-CLSIM-0005", summary.get("violationCount") == len(viols),
                          f"summary.violationCount={summary.get('violationCount')} == len(violations)={len(viols)}")
-            base = (sa.get("baseCase") or {})
-            base_lf = base.get("loadFlow", base)
-            base_loss = ((base_lf or {}).get("summary") or {}).get("totalLossMw")
+            # Contract fixture simulation-result.n1.v1.json places the base-case
+            # load flow at top-level loadFlow.summary; securityAnalysis.baseCase
+            # carries only converged/iterationCount.
+            base_lf = res_n1.get("loadFlow") or {}
+            base_summary = base_lf.get("summary") or {}
+            base_loss = base_summary.get("totalLossMw")
             b30 = json.load(open(os.path.join(IEEE_DIR, "ieee30-ac-baseline.json"), encoding="utf-8"))
             exp30 = (b30.get("losses") or {}).get("activePowerMw")
-            live.rec("TC-CLSIM-0005", _num_close(base_loss, exp30, live.tol),
-                     f"N-1 baseCase totalLossMw={base_loss} ~= 4.4.4 基线 {exp30} ±1e-4")
+            contract_exp30 = 17.551635
+            live.rec("TC-CLSIM-0005",
+                     exp30 is not None and abs(float(exp30) - contract_exp30) <= 1e-9,
+                     f"基线输入 IEEE_30 AC losses.activePowerMw={exp30} == 合同基准 {contract_exp30}")
+            live.rec("TC-CLSIM-0005",
+                     base_lf.get("converged") is True and base_loss is not None
+                     and abs(float(base_loss) - contract_exp30) <= live.tol,
+                     f"N-1 baseCase loadFlow.summary.totalLossMw={base_loss} ~= 4.4.4 基线 "
+                     f"{contract_exp30} ±1e-4（绝对容差）")
             live.set_hash("TC-CLSIM-0005.resultNormalized", _normalized_result_hash(res_n1))
     except Exception as exc:  # noqa: BLE001
         live.rec("TC-CLSIM-0005", False, f"N-1 40 故障真实求解失败: {exc}")
