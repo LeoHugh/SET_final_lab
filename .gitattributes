@@ -1,0 +1,8 @@
+# Linux containers read checkout files directly, including on Windows.
+*.sh text eol=lf
+script/** text=auto eol=lf
+tests/qa-suite/** text=auto eol=lf
+deliverable/productservices/config/cluster/** text=auto eol=lf
+# Keep evidence digests and test-case mappings stable across Windows clones.
+reports/sprint4/** text=auto eol=lf
+docs/02-requirements/** text=auto eol=lf
