@@ -1897,6 +1897,52 @@
         "first_seen": 1798682202.8537679,
         "last_seen": 1798682256.1588993
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-31T02:03:00Z",
+      "role": "tester-reg-b",
+      "label": "s4-live-qa-topology",
+      "branch": "fix/s4-qa-live-topology",
+      "changed_files": [
+        "tests/qa-suite/regression-powsybl/sprint4/check_sprint4.py"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-24fb14528d01b8c972a173af2da5c8677902386583092f96aec152c9ee140ffe",
+        "model": "deepseek-flash",
+        "api_call_count": 6,
+        "input_tokens": 28046,
+        "output_tokens": 3177,
+        "cache_read_tokens": 174464,
+        "reasoning_tokens": 1263,
+        "estimated_cost_usd": 0.006636491999999999,
+        "cost_status": "estimated",
+        "first_seen": 1798682535.06837,
+        "last_seen": 1798682556.8356771
+      }
     }
   ]
 }

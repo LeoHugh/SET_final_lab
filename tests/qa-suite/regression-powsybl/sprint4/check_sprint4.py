@@ -544,13 +544,27 @@ def _scan_svg(raw: bytes) -> list[str]:
     return hits
 
 
+def _live_topology_path() -> str:
+    """Host read-only mounted compose config JSON (SC_TOPOLOGY, default /topology.json)."""
+    return (os.environ.get("SC_TOPOLOGY", "").strip() or "/topology.json")
+
+
 def run_live() -> int:
     live = Live()
+    # TC-CLSIM-0001: real topology contract check against the host-mounted compose config.
+    # Missing/unreadable topology is a FAIL (check_topology returns 1) — never skipped.
+    topo_path = _live_topology_path()
+    print(f"[INFO] TC-CLSIM-0001 live topology input={topo_path} "
+          f"(env SC_TOPOLOGY={'set' if os.environ.get('SC_TOPOLOGY', '').strip() else 'unset, default used'})")
+    topo_rc = check_topology(topo_path)
+    live.evidence["topology"] = {"path": topo_path, "rc": topo_rc}
+    live.rec("TC-CLSIM-0001", topo_rc == 0,
+             f"宿主挂载的集群拓扑契约核验 rc={topo_rc} path={topo_path} "
+             f"(5 服务齐全/单一可扩容 simulation-service/无共享文件系统/sim-redis AOF/镜像 4.4.5 无 :latest)")
     if not live.token:
         for tc in TC_IDS[1:]:
             print(f"[BLOCKED] {tc} SC_TOKEN 未配置（live 依赖：SC_BASE_URL 默认 http://127.0.0.1:28200、"
                   f"SC_TOKEN 仿真工程师 JWT）")
-        print("[BLOCKED] TC-CLSIM-0001 topology mode requires --topology <json>, not --live")
         print("[SUMMARY] live BLOCKED (required env SC_TOKEN missing); exit non-zero")
         return 2
     if os.environ.get("SC_ADMIN_TOKEN"):
