@@ -1851,6 +1851,52 @@
         "first_seen": 1798682202.8537679,
         "last_seen": 1798682220.7992454
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-31T02:01:19Z",
+      "role": "dev",
+      "label": "s4-live-web-retry",
+      "branch": "fix/s4-rule-isolation",
+      "changed_files": [
+        "deliverable/productservices/config/cluster/nginx.conf"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-93b40358ab7f4f88b2fab35a67357e544c472f435166ecab81c132270a8fa9df",
+        "model": "deepseek-flash",
+        "api_call_count": 6,
+        "input_tokens": 21255,
+        "output_tokens": 4912,
+        "cache_read_tokens": 148992,
+        "reasoning_tokens": 1743,
+        "estimated_cost_usd": 0.006582426000000001,
+        "cost_status": "estimated",
+        "first_seen": 1798682202.8537679,
+        "last_seen": 1798682256.1588993
+      }
     }
   ]
 }
