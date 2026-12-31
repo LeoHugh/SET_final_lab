@@ -1943,6 +1943,104 @@
         "first_seen": 1798682535.06837,
         "last_seen": 1798682556.8356771
       }
+    },
+    {
+      "recorded_at_utc": "2026-12-31T02:33:17Z",
+      "role": "dev",
+      "label": "s4-live-logout",
+      "branch": "fix/s4-session-logout",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/service/security/auth/DefaultTokenOutdatingService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationSharedRedisClient.java",
+        "deliverable/core/test/java/com/sconnect/server/service/security/auth/ClusterLogoutBoundaryTest.java"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-1c3559ed1518be587cad32e25f8c691bd64342a1931d1f9a9e46e76dc4a1f675",
+        "model": "deepseek-flash",
+        "api_call_count": 4,
+        "input_tokens": 20452,
+        "output_tokens": 2119,
+        "cache_read_tokens": 83712,
+        "reasoning_tokens": 960,
+        "estimated_cost_usd": 0.004590336,
+        "cost_status": "estimated",
+        "first_seen": 1798684190.592082,
+        "last_seen": 1798684201.5396502
+      }
+    },
+    {
+      "recorded_at_utc": "2026-12-31T02:38:15Z",
+      "role": "dev",
+      "label": "s4-live-pong",
+      "branch": "fix/s4-session-logout",
+      "changed_files": [
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/service/security/auth/DefaultTokenOutdatingService.java",
+        "deliverable/core/src/application/src/main/java/com/sconnect/server/simulation/service/SimulationSharedRedisClient.java",
+        "deliverable/core/test/java/com/sconnect/server/service/security/auth/ClusterLogoutBoundaryTest.java",
+        "deliverable/core/test/java/com/sconnect/server/simulation/service/SimulationSharedAuthorityStoreTest.java",
+        "reports/sprint4/metrics.json"
+      ],
+      "boundary_ok": true,
+      "ci_ok": true,
+      "ci_results": [
+        {
+          "check": "contracts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "scripts.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "naming.sh",
+          "exit_code": 0,
+          "passed": true
+        },
+        {
+          "check": "ec1-fixtures",
+          "exit_code": 0,
+          "passed": true
+        }
+      ],
+      "usage": {
+        "session_id": "local-121a43ff97575a10f45d68db477d9a7ecfa130a0bc2c414eeb0d9e0c24ebda60",
+        "model": "deepseek-flash",
+        "api_call_count": 5,
+        "input_tokens": 9574,
+        "output_tokens": 1127,
+        "cache_read_tokens": 95744,
+        "reasoning_tokens": 185,
+        "estimated_cost_usd": 0.0023995320000000002,
+        "cost_status": "estimated",
+        "first_seen": 1798684615.527068,
+        "last_seen": 1798684624.5707018
+      }
     }
   ]
 }
