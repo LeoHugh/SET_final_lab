@@ -19,6 +19,8 @@ import hashlib
 import json
 import os
 import re
+import shlex
+import subprocess
 import sys
 import threading
 import time
@@ -401,6 +403,7 @@ class Live:
         self.evidence = evidence_dir
         os.makedirs(self.evidence, exist_ok=True)
         self.chk = Checker()
+        self.tracked_ids = set()
         self.probes = json.load(open(os.path.join(FIX_DIR, "cross-core-probes.json"), encoding="utf-8"))
         self.token = os.environ.get("SC_TOKEN", "")
         self.admin_token = os.environ.get("SC_ADMIN_TOKEN", "")
@@ -420,7 +423,9 @@ class Live:
         if headers:
             hdrs.update(headers)
         data = None
-        if body is not None:
+        if isinstance(body, (bytes, bytearray)):
+            data = bytes(body)
+        elif body is not None:
             data = json.dumps(body).encode("utf-8")
             hdrs.setdefault("Content-Type", "application/json")
         r = urllib.request.Request(url, data=data, headers=hdrs, method=method)
@@ -449,6 +454,77 @@ class Live:
         except Exception:  # noqa: BLE001
             return ""
         return str(d.get("simulationErrorCode") or d.get("code") or "")
+
+    @staticmethod
+    def _tamper_jwt(token: str) -> str:
+        """Tamper the FIRST character of the signature segment (deterministically different).
+
+        The last base64url character of a signature can encode only padding bits, so it is
+        replaced only on the leading character of segment 3 where real data bits change.
+        """
+        parts = token.split(".")
+        if len(parts) != 3 or not parts[2]:
+            return ""
+        sig = parts[2]
+        repl = "A" if sig[0] != "A" else "B"
+        return "%s.%s.%s%s" % (parts[0], parts[1], repl, sig[1:])
+
+    @staticmethod
+    def _run_host_cmd(cmd: str):
+        """Run exactly the host-injected command (shlex.split + subprocess.run, no shell)."""
+        argv = shlex.split(cmd)
+        if not argv:
+            return None, "empty argv"
+        try:
+            cp = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, timeout=180)
+            return cp.returncode, (cp.stdout or "").strip()[-400:]
+        except Exception as exc:  # noqa: BLE001
+            return None, repr(exc)
+
+    def drain_task_ids(self, ids, timeout):
+        """Poll each taskId until it reaches a terminal state. Returns (ok, detail)."""
+        terminal = {"SUCCEEDED", "FAILED", "TIMEOUT", "CANCELLED"}
+        pending = set(str(i) for i in ids)
+        t0 = time.time()
+        deadline = t0 + float(timeout)
+        last_err = None
+        statuses = {}
+        while True:
+            if not pending:
+                break
+            for tid in sorted(pending):
+                st, _, body, _ = self.req("GET", "/api/simulation/tasks/" + tid, self.token)
+                if st != 200:
+                    last_err = "GET /api/simulation/tasks/%s status=%s" % (tid, st)
+                    continue
+                try:
+                    d = json.loads(body)
+                    s = str(d.get("status") or "")
+                    pp = d.get("progressPercent")
+                except Exception as exc:  # noqa: BLE001
+                    last_err = "task %s body parse error: %r" % (tid, exc)
+                    continue
+                statuses[tid] = s
+                try:
+                    if pp is not None and not (0 <= int(pp) <= 100):
+                        last_err = "task %s progressPercent=%r out of [0,100]" % (tid, pp)
+                except (TypeError, ValueError):
+                    last_err = "task %s progressPercent=%r not numeric" % (tid, pp)
+                if s in terminal:
+                    pending.discard(tid)
+            if not pending or time.time() >= deadline:
+                break
+            time.sleep(1.0)
+        elapsed = time.time() - t0
+        counts = {}
+        for s in statuses.values():
+            counts[s] = counts.get(s, 0) + 1
+        ok = not pending and last_err is None
+        detail = ("elapsed=%.1fs ids=%d terminal=%d pending=%d nonterminal=%s statusCounts=%s last_err=%s"
+                  % (elapsed, len(ids), sum(1 for v in statuses.values() if v in terminal), len(pending),
+                     sorted(pending)[:5], counts, last_err))
+        return ok, detail
 
     def task_payload(self, name: str, invalid: bool = False):
         params = self.probes["loadFlowParametersInvalid"] if invalid else self.probes["loadFlowParameters"]
@@ -486,32 +562,105 @@ class Live:
 
     def tc_0001(self):
         tc = "TC-CLINT-0001"
-        if not self.require(tc, ["SC_TOKEN", "SC_FAULT_ALL_CORES_DOWN"]):
+        if not self.require(tc, ["SC_TOKEN"]):
             return
-        st, hd, body, _ = self.req("GET", "/")
-        self.chk.record(tc, "网关根路径 GET / 返回 200", st == 200, "status=%s" % st)
+        expected_cores = int(os.environ.get("SC_EXPECTED_CORES", "2"))
         fake = self.probes["fakeHeaders"]
-        st, hd, body, _ = self.req("GET", "/api/simulation/models/built-in", self.token, headers=fake)
-        up = self.header(hd, "X-SC-Upstream")
-        self.chk.record(tc, "经网关 /api 响应含 X-SC-Upstream", st == 200 and bool(up),
-                       "status=%s upstream=%s" % (st, up))
-        self.chk.record(tc, "响应头/体无内部令牌/令牌/Cookie 泄露", not self.has_leak(hd, body)
-                       and self.header(hd, "Set-Cookie") is None,
+        sentinel = self.probes["forgedUpstreamSentinel"]
+        poll_n = int(self.probes["concurrency"]["crossCorePollRequests"])
+
+        # Phase A -- normal operation BEFORE any stop: gateway + real core observed via X-SC-Upstream.
+        st_root, _, _, _ = self.req("GET", "/")
+        self.chk.record(tc, "正常期 网关根路径 GET / 返回 200", st_root == 200, "status=%s" % st_root)
+        st_n, hd_n, body_n, _ = self.req("GET", "/api/simulation/models/built-in", self.token, headers=dict(fake))
+        up_n = self.header(hd_n, "X-SC-Upstream")
+        self.chk.record(tc, "正常期 经网关 /api 返回 200 且含真实 X-SC-Upstream（非客户端伪造值）",
+                       st_n == 200 and bool(up_n) and up_n != sentinel,
+                       "status=%s upstream=%s forged_sentinel=%s" % (st_n, up_n, sentinel))
+        self.chk.record(tc, "正常期 响应头/体无内部令牌/令牌/Cookie 泄露",
+                       not self.has_leak(hd_n, body_n) and self.header(hd_n, "Set-Cookie") is None,
                        "leak_check")
-        self.save("tc-0001-root.json", json.dumps({"status": st}))
-        if os.environ.get("SC_FAULT_ALL_CORES_DOWN") == "1":
-            req_body = self.task_payload("clint-0001-core-down")
-            st, hd, body, elapsed = self.req("POST", "/api/simulation/tasks", self.token, body=req_body)
-            ec = self.errcode(body)
-            self.chk.record(tc, "全停 core 时提交返回 503 SIM-503-001 且 ≤2s",
-                           st == 503 and ec == "SIM-503-001" and elapsed <= 2.0,
-                           "status=%s code=%s elapsed=%.2fs" % (st, ec, elapsed))
-            self.chk.record(tc, "降级响应体不泄露内网地址/令牌",
-                           not re.search(r"(127\.0\.0\.1|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|X-Internal-Token)", body)
-                           and "Bearer " not in body, "leak_scan")
-            self.save("tc-0001-core-down.json", json.dumps({"status": st, "simulationErrorCode": ec, "elapsedS": elapsed}))
-        else:
-            self.chk.blocked(tc, "全停 core 故障注入", "SC_FAULT_ALL_CORES_DOWN != 1")
+        normal_ups = set()
+        if up_n and up_n != sentinel:
+            normal_ups.add(up_n)
+        for _ in range(max(0, poll_n - 1)):
+            if len(normal_ups) >= expected_cores:
+                break
+            st_i, hd_i, _, _ = self.req("GET", "/api/simulation/models/built-in", self.token)
+            u = self.header(hd_i, "X-SC-Upstream")
+            if st_i == 200 and u and u != sentinel:
+                normal_ups.add(u)
+        self.chk.record(tc, "正常期 X-SC-Upstream 去重 >= %d（故障注入前 core 实例在线）" % expected_cores,
+                       len(normal_ups) >= expected_cores, "distinct=%s" % sorted(normal_ups))
+        self.save("tc-0001-normal.json", json.dumps({"rootStatus": st_root, "apiStatus": st_n,
+                                                    "normalUpstreams": sorted(normal_ups)}))
+
+        # Phase B -- host-driven full core outage. Only the host-injected commands are executed.
+        stop_cmd = (os.environ.get("SC_CORE_STOP_CMD") or "").strip()
+        start_cmd = (os.environ.get("SC_CORE_START_CMD") or "").strip()
+        if not stop_cmd or not start_cmd:
+            missing = [n for n, v in (("SC_CORE_STOP_CMD", stop_cmd), ("SC_CORE_START_CMD", start_cmd)) if not v]
+            self.chk.blocked(tc, "全停 core 故障注入", "宿主未注入停启命令，missing=%s" % ",".join(missing))
+            return
+        try:
+            stop_rc, stop_out = self._run_host_cmd(stop_cmd)
+            self.chk.record(tc, "宿主停止命令 SC_CORE_STOP_CMD 执行成功", stop_rc == 0,
+                           "exit=%s out=%s" % (stop_rc, stop_out[:160]))
+            if stop_rc == 0:
+                settle = float(os.environ.get("SC_FAULT_SETTLE_SECONDS", "30"))
+                t_end = time.time() + settle
+                req_body = self.task_payload("clint-0001-core-down")
+                submit_res = None
+                while True:
+                    st_f, hd_f, body_f, elapsed = self.req("POST", "/api/simulation/tasks", self.token, body=req_body)
+                    ec_f = self.errcode(body_f)
+                    up_f = self.header(hd_f, "X-SC-Upstream")
+                    submit_res = (st_f, hd_f, body_f, elapsed, ec_f, up_f)
+                    if st_f == 503 or time.time() >= t_end:
+                        break
+                    time.sleep(1.0)
+                st_f, hd_f, body_f, elapsed, ec_f, up_f = submit_res
+                self.chk.record(tc, "全停 core 期 POST /api/simulation/tasks 返回 503 SIM-503-001 且 ≤2s",
+                               st_f == 503 and ec_f == "SIM-503-001" and elapsed <= 2.0,
+                               "status=%s code=%s elapsed=%.2fs upstream=%s" % (st_f, ec_f, elapsed, up_f))
+                self.chk.record(tc, "降级响应体不泄露内网地址/令牌",
+                               not re.search(r"(127\.0\.0\.1|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|X-Internal-Token)", body_f)
+                               and "Bearer " not in body_f, "leak_scan")
+                # Real fault evidence from the actual HTTP reply headers of the gateway.
+                st_d, hd_d, _, _ = self.req("GET", "/api/simulation/models/built-in", self.token)
+                up_d = self.header(hd_d, "X-SC-Upstream")
+                self.chk.record(tc, "全停 core 期 GET /api/simulation/models/built-in 非 200（真实故障）",
+                               st_d is not None and st_d != 200,
+                               "status=%s upstream=%s" % (st_d, up_d))
+                self.chk.record(tc, "全停 core 期响应不再由故障前在线 core 承接（X-SC-Upstream 证据）",
+                               up_d is None or up_d not in normal_ups,
+                               "down_had=%s fault_upstream=%s" % (sorted(normal_ups), up_d))
+                self.save("tc-0001-core-down.json", json.dumps({
+                    "stopExit": stop_rc, "stopOutput": stop_out[:160],
+                    "submitStatus": st_f, "simulationErrorCode": ec_f, "elapsedS": round(elapsed, 3),
+                    "submitUpstream": up_f, "getStatus": st_d, "getUpstream": up_d,
+                    "normalUpstreams": sorted(normal_ups)}))
+        finally:
+            # Unconditional restore of cores, then wait (<=90s) for real recovery evidence.
+            start_rc, start_out = self._run_host_cmd(start_cmd)
+            self.chk.record(tc, "宿主恢复命令 SC_CORE_START_CMD 执行成功", start_rc == 0,
+                           "exit=%s out=%s" % (start_rc, start_out[:160]))
+            recover_window = float(os.environ.get("SC_CORE_RECOVER_SECONDS", "90"))
+            t0 = time.time()
+            st_r, up_r = None, None
+            while time.time() - t0 <= recover_window:
+                st_r, hd_r, _, _ = self.req("GET", "/api/simulation/models/built-in", self.token)
+                up_r = self.header(hd_r, "X-SC-Upstream")
+                if st_r == 200 and up_r and up_r != sentinel:
+                    break
+                time.sleep(1.0)
+            rec_elapsed = time.time() - t0
+            self.chk.record(tc, "恢复后 ≤%ds /api 返回 200 且含真实 X-SC-Upstream" % int(recover_window),
+                           st_r == 200 and bool(up_r) and up_r != sentinel,
+                           "status=%s upstream=%s elapsed=%.1fs" % (st_r, up_r, rec_elapsed))
+            self.save("tc-0001-restore.json", json.dumps({
+                "startExit": start_rc, "startOutput": start_out[:160],
+                "recoverStatus": st_r, "recoverUpstream": up_r, "recoverElapsedS": round(rec_elapsed, 1)}))
 
     def tc_0002(self):
         tc = "TC-CLINT-0002"
@@ -566,27 +715,35 @@ class Live:
         tc = "TC-CLINT-0004"
         if not self.require(tc, ["SC_TOKEN"]):
             return
+        expected_cores = int(os.environ.get("SC_EXPECTED_CORES", "2"))
         seen = {}
         for _ in range(int(self.probes["concurrency"]["crossCorePollRequests"])):
             st, hd, body, _ = self.req("GET", "/api/simulation/tasks?page=0&size=1", self.token)
             up = self.header(hd, "X-SC-Upstream") or "unknown"
             seen.setdefault(up, set()).add(st)
-            if len(seen) >= int(os.environ.get("SC_EXPECTED_CORES", "2")) and all(v == {200} for v in seen.values()):
+            if len(seen) >= expected_cores and all(v == {200} for v in seen.values()):
                 break
         self.chk.record(tc, "同一 JWT 在两个 core 实例均返回 200（跨节点会话）",
-                       len(seen) >= 2 and all(v == {200} for v in seen.values()),
+                       len(seen) >= expected_cores and all(v == {200} for v in seen.values()),
                        "upstream_status=%s" % {k: sorted(v) for k, v in seen.items()})
-        tampered = self.token[:-1] + ("a" if self.token[-1] != "a" else "b")
-        st, hd, body, _ = self.req("GET", "/api/simulation/tasks", tampered)
-        self.chk.record(tc, "篡改 JWT 返回 401 SIM-401-001", st == 401 and self.errcode(body) == "SIM-401-001",
-                       "status=%s code=%s" % (st, self.errcode(body)))
+        tampered = self._tamper_jwt(self.token)
+        if tampered:
+            st, hd, body, _ = self.req("GET", "/api/simulation/tasks", tampered)
+            self.chk.record(tc, "篡改 JWT（签名段首字符换为确定不同字符）返回 401 SIM-401-001",
+                           st == 401 and self.errcode(body) == "SIM-401-001",
+                           "status=%s code=%s" % (st, self.errcode(body)))
+        else:
+            st, hd, body = None, {}, ""
+            self.chk.record(tc, "篡改 JWT（签名段首字符换为确定不同字符）返回 401 SIM-401-001",
+                           False, "SC_TOKEN 非三段式 JWS，无法构造签名段篡改样本")
         st2, hd2, body2, _ = self.req("GET", "/api/simulation/tasks", "")
         self.chk.record(tc, "缺失 JWT 返回 401 SIM-401-001", st2 == 401 and self.errcode(body2) == "SIM-401-001",
                        "status=%s code=%s" % (st2, self.errcode(body2)))
         self.chk.record(tc, "401 响应不回显令牌", self.token not in body and self.token not in body2 and not self.has_leak(hd, body),
                        "redaction_check")
         self.save("tc-0004-jwt.json", json.dumps({"upstream_status": {k: sorted(v) for k, v in seen.items()},
-                                                  "tamperedStatus": st, "missingStatus": st2}))
+                                                  "tamperedStatus": st, "missingStatus": st2,
+                                                  "tamperMode": "signature-first-char"}))
 
     def tc_0005(self):
         tc = "TC-CLINT-0005"
@@ -603,16 +760,30 @@ class Live:
         self.chk.record(tc, "跨租户访问返回 403 SIM-403-002 且不泄露任务字段",
                        st == 403 and self.errcode(body) == "SIM-403-002" and not leak,
                        "status=%s code=%s leak=%s" % (st, self.errcode(body), leak))
-        revoke_path = os.environ.get("SC_REVOKE_PATH", "/api/admin/simulation/roles/revoke")
-        grant_path = os.environ.get("SC_GRANT_PATH", "/api/admin/simulation/roles/grant")
-        rv_payload = {"userId": self.eng_user_id, "role": "SIMULATION_ENGINEER"}
-        st_r, _, body_r, _ = self.req("POST", revoke_path, self.admin_token, body=rv_payload)
-        self.chk.record(tc, "管理员撤销 SIMULATION_ENGINEER 成功", st_r in (200, 201, 204),
-                       "status=%s" % st_r)
+
+        # Role management contract: /api/admin/users/{userId}/roles/SIMULATION_ENGINEER
+        # DELETE revokes, POST grants. Existing SC_REVOKE_PATH / SC_GRANT_PATH are honoured
+        # ({userId} / {uid} placeholders substituted); restore is unconditional in finally.
+        role = "SIMULATION_ENGINEER"
+        default_role_path = "/api/admin/users/{userId}/roles/" + role
+
+        def role_path(env_name: str) -> str:
+            raw = (os.environ.get(env_name) or "").strip()
+            tmpl = raw or default_role_path
+            return tmpl.replace("{userId}", self.eng_user_id).replace("{uid}", self.eng_user_id)
+
+        revoke_path = role_path("SC_REVOKE_PATH")
+        grant_path = role_path("SC_GRANT_PATH")
+        st_r, _, body_r, _ = self.req("DELETE", revoke_path, self.admin_token, body=b"")
+        self.chk.record(tc, "管理员 DELETE %s 撤销 %s 成功" % (revoke_path, role),
+                       st_r in (200, 201, 202, 204),
+                       "status=%s code=%s path=%s" % (st_r, self.errcode(body_r), revoke_path))
         denied_seen = {}
         t0 = time.time()
-        deadline = t0 + float(os.environ.get("SC_REVOKE_DEADLINE", "5"))
+        elapsed = 0.0
+        st_g = None
         try:
+            deadline = t0 + float(os.environ.get("SC_REVOKE_DEADLINE", "5"))
             while time.time() <= deadline:
                 st, hd, body, _ = self.req("GET", "/api/simulation/models/built-in", self.token)
                 up = self.header(hd, "X-SC-Upstream") or "unknown"
@@ -620,19 +791,32 @@ class Live:
                 if len(denied_seen) >= int(os.environ.get("SC_EXPECTED_CORES", "2")) and \
                         all(v == {(403, "SIM-403-001")} for v in denied_seen.values()):
                     break
+                time.sleep(0.2)
         finally:
             elapsed = time.time() - t0
-            st_g, _, _, _ = self.req("POST", grant_path, self.admin_token, body=rv_payload)
-            self.save("tc-0005-revoke.json", json.dumps({"revokeStatus": st_r, "grantRestoreStatus": st_g,
-                                                         "denied": {k: sorted(list(v)) for k, v in denied_seen.items()},
-                                                         "elapsedS": round(elapsed, 2)}))
+            st_g, _, body_g, _ = self.req("POST", grant_path, self.admin_token, body=b"")
+            self.save("tc-0005-revoke.json", json.dumps({
+                "revokeMethod": "DELETE", "revokePath": revoke_path, "revokeStatus": st_r,
+                "grantMethod": "POST", "grantPath": grant_path, "grantRestoreStatus": st_g,
+                "grantCode": self.errcode(body_g),
+                "denied": {k: sorted(list(v)) for k, v in denied_seen.items()},
+                "elapsedS": round(elapsed, 2)}, ensure_ascii=False))
         all_denied = len(denied_seen) >= int(os.environ.get("SC_EXPECTED_CORES", "2")) and \
             all(v == {(403, "SIM-403-001")} for v in denied_seen.values())
         self.chk.record(tc, "撤权后两 core ≤5s 返回 403 SIM-403-001", all_denied and elapsed <= 5.0,
                        "denied=%s elapsed=%.2fs" % ({k: sorted(list(v)) for k, v in denied_seen.items()}, elapsed))
-        self.chk.record(tc, "角色恢复调用成功", st_g in (200, 201, 204), "status=%s" % st_g)
-        st_r2, _, _, _ = self.req("GET", "/api/simulation/tasks?page=0&size=1", self.token)
-        self.chk.record(tc, "恢复授权后不再被 403 拦截", st_r2 != 403, "status=%s" % st_r2)
+        self.chk.record(tc, "角色恢复调用（POST %s）成功" % grant_path, st_g in (200, 201, 202, 204),
+                       "status=%s code=%s" % (st_g, self.errcode(body_g)))
+        # Restoration propagation window (<=5s) then assert not blocked any more.
+        st_r2 = None
+        t1 = time.time()
+        while time.time() - t1 <= float(os.environ.get("SC_REVOKE_DEADLINE", "5")):
+            st_r2, hd2, body2, _ = self.req("GET", "/api/simulation/tasks?page=0&size=1", self.token)
+            if st_r2 != 403:
+                break
+            time.sleep(0.5)
+        self.chk.record(tc, "恢复授权后不再被 403 拦截", st_r2 != 403,
+                       "status=%s code=%s" % (st_r2, self.errcode(body2 if st_r2 is not None else "")))
 
     def tc_0006(self):
         tc = "TC-CLINT-0006"
@@ -650,7 +834,12 @@ class Live:
         def submit(i):
             body = self.task_payload("clint-0006-rl-%d" % i)
             st, _, resp, _ = self.req("POST", "/api/simulation/tasks", self.token, body=body)
-            return st, self.errcode(resp)
+            tid = ""
+            try:
+                tid = str(json.loads(resp).get("id") or "")
+            except Exception:  # noqa: BLE001
+                tid = ""
+            return st, self.errcode(resp), tid
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(50, total)) as ex:
             results = list(ex.map(submit, range(total)))
@@ -658,6 +847,7 @@ class Live:
         limited = [r for r in results if r[0] == 429 and r[1] == "SIM-429-001"]
         degraded = [r for r in results if r[0] == 503 and r[1] == "SIM-503-001"]
         other = [r for r in results if r not in accepted and r not in limited and r not in degraded]
+        accepted_ids = [r[2] for r in accepted if r[2]]
         self.chk.record(tc, "受理数 202 <= 容量 %d 且 >=1" % capacity,
                        1 <= len(accepted) <= capacity, "accepted=%d capacity=%d" % (len(accepted), capacity))
         self.chk.record(tc, "超限响应均为 429 SIM-429-001（或降级 503 SIM-503-001）",
@@ -667,46 +857,71 @@ class Live:
         self.chk.record(tc, "受理数 + 拒绝数 = %d" % total,
                        len(accepted) + len(limited) + len(degraded) == total,
                        "sum=%d" % (len(accepted) + len(limited) + len(degraded)))
-        # Wait for terminal states then verify recovery <=1s.
-        accepted_ids = []
-        # Re-submit a fresh request after short drain; also poll list count (bounded).
-        time.sleep(1.0)
-        body = self.task_payload("clint-0006-recovery")
-        st, _, resp, _ = self.req("POST", "/api/simulation/tasks", self.token, body=body)
-        self.chk.record(tc, "限流恢复后 ≤1s 新合法提交返回 202 或 429 释放后可受理",
-                       st in (202, 429, 503), "status=%s code=%s" % (st, self.errcode(resp)))
-        # Poll a few accepted tasks until terminal to assert no permanent PENDING within probe window.
-        poll_budget = float(os.environ.get("SC_TASK_POLL_SECONDS", "90"))
-        terminal = {"SUCCEEDED", "FAILED", "TIMEOUT", "CANCELLED"}
-        poll_note = "not_polled"
-        if accepted_ids:
-            poll_note = "accepted"
-        body_list = None
+        self.chk.record(tc, "已受理 202 均返回唯一 taskId",
+                       len(accepted_ids) == len(accepted) and len(set(accepted_ids)) == len(accepted_ids),
+                       "accepted=%d withId=%d distinctIds=%d" % (len(accepted), len(accepted_ids), len(set(accepted_ids))))
+
+        # Drain every accepted task to a terminal state before asserting recovery or moving on
+        # to the next scenario (backlog interference). Bounded wait; errors surface as FAIL.
+        drain_timeout = float(os.environ.get("SC_DRAIN_SECONDS", "60"))
+        self.tracked_ids.update(accepted_ids)
+        drained, drain_detail = self.drain_task_ids(accepted_ids, drain_timeout)
+        self.chk.record(tc, "已受理任务 ≤%ds 内全部达唯一终态（释放容量）" % int(drain_timeout),
+                       drained, drain_detail)
+        if drained:
+            self.tracked_ids.difference_update(accepted_ids)
+
         st_l, _, body_l, _ = self.req("GET", "/api/simulation/tasks?page=0&size=100", self.token)
-        terminal_count = 0
         total_items = 0
+        terminal_count = 0
+        mono = False
         if st_l == 200:
             try:
                 d = json.loads(body_l)
                 items = d.get("items", [])
                 total_items = len(items)
-                terminal_count = sum(1 for it in items if it.get("status") in terminal)
+                terminal_set = {"SUCCEEDED", "FAILED", "TIMEOUT", "CANCELLED"}
+                terminal_count = sum(1 for it in items if it.get("status") in terminal_set)
                 mono = all(0 <= int(it.get("progressPercent", 0)) <= 100 for it in items)
             except Exception:  # noqa: BLE001
                 mono = False
-            poll_note = "items=%d terminal=%d monotonic=%s budget=%.0fs" % (total_items, terminal_count, mono, poll_budget)
-        self.chk.record(tc, "进度百分比在 [0,100] 且任务状态可查询", st_l == 200 and total_items >= 0,
-                       poll_note)
+        self.chk.record(tc, "进度百分比在 [0,100] 且任务状态可查询", st_l == 200 and mono,
+                       "listStatus=%s items=%d terminal=%d monotonic=%s" % (st_l, total_items, terminal_count, mono))
+
+        # Terminal states have been released: wait <=1s then a fresh legal submit must be 202.
+        time.sleep(1.0)
+        body = self.task_payload("clint-0006-recovery")
+        st, _, resp, _ = self.req("POST", "/api/simulation/tasks", self.token, body=body)
+        rid = ""
+        try:
+            rid = str(json.loads(resp).get("id") or "")
+        except Exception:  # noqa: BLE001
+            rid = ""
+        if rid:
+            self.tracked_ids.add(rid)
+        self.chk.record(tc, "终态释放后 ≤1s 新合法提交返回 202",
+                       st == 202, "status=%s code=%s taskId=%s" % (st, self.errcode(resp), rid or "-"))
         self.save("tc-0006-ratelimit.json", json.dumps({
             "total": total, "accepted": len(accepted), "rateLimited": len(limited),
             "degraded": len(degraded), "other": sorted(set(other)),
-            "capacity": capacity, "simReplicas": replicas, "recoveryStatus": st, "listStatus": st_l,
+            "capacity": capacity, "simReplicas": replicas, "recoveryStatus": st,
+            "listStatus": st_l, "drain": drain_detail,
         }))
 
     def tc_0007(self):
         tc = "TC-CLINT-0007"
         if not self.require(tc, ["SC_TOKEN", "SC_MODEL_ID"]):
             return
+        # Previous scenario backlog must be fully drained before measuring no-key submissions.
+        drain_timeout = float(os.environ.get("SC_DRAIN_SECONDS", "60"))
+        if self.tracked_ids:
+            residual = sorted(self.tracked_ids)
+            ok_d, detail_d = self.drain_task_ids(residual, drain_timeout)
+            self.chk.record(tc, "无键提交前上一轮已提交任务全部达终态（≤%ds）" % int(drain_timeout),
+                           ok_d, detail_d)
+            if ok_d:
+                self.tracked_ids.difference_update(residual)
+
         key = "%s-%d" % (self.probes.get("idempotencyKeyPrefix", "sprint4-int-idem"), int(time.time()))
         n_same = int(self.probes["concurrency"]["idempotentSameKeyRequests"])
 
@@ -725,8 +940,11 @@ class Live:
             idem_res = list(ex.map(submit_idem, range(n_same)))
         all_202 = all(r[0] == 202 for r in idem_res)
         tids = {r[1] for r in idem_res if r[1]}
+        self.tracked_ids.update(tids)
         self.chk.record(tc, "同幂等键并发 %d 次均 202 且仅 1 个 taskId" % n_same,
-                       all_202 and len(tids) == 1, "statuses=%s distinctTaskIds=%d" % (sorted({r[0] for r in idem_res}), len(tids)))
+                       all_202 and len(tids) == 1,
+                       "statuses=%s codes=%s distinctTaskIds=%d" % (sorted({r[0] for r in idem_res}),
+                                                                    sorted({r[2] for r in idem_res}), len(tids)))
         # same key different payload -> 409 SIM-409-001
         body_diff = self.task_payload("clint-0007-idem-different")
         st_d, _, resp_d, _ = self.req("POST", "/api/simulation/tasks", self.token, body=body_diff,
@@ -734,48 +952,61 @@ class Live:
         self.chk.record(tc, "同键不同载荷返回 409 SIM-409-001",
                        st_d == 409 and self.errcode(resp_d) == "SIM-409-001",
                        "status=%s code=%s" % (st_d, self.errcode(resp_d)))
-        # 10 no-key identical payloads -> 10 distinct taskIds
+        # 10 no-key identical payloads -> 10 distinct taskIds (capacity verified free above)
         n_nokey = int(self.probes["concurrency"]["noKeySamePayloadRequests"])
         fresh = []
         statuses = []
+        codes = []
         for i in range(n_nokey):
             body = self.task_payload("clint-0007-nokey")
             st, _, resp, _ = self.req("POST", "/api/simulation/tasks", self.token, body=body)
             statuses.append(st)
+            codes.append(self.errcode(resp))
             try:
                 fresh.append(str(json.loads(resp).get("id", "")))
             except Exception:  # noqa: BLE001
                 fresh.append("")
         distinct_fresh = {x for x in fresh if x}
+        self.tracked_ids.update(distinct_fresh)
         self.chk.record(tc, "未带幂等键 %d 次相同载荷生成 %d 个不同 taskId" % (n_nokey, n_nokey),
                        all(s == 202 for s in statuses) and len(distinct_fresh) == n_nokey,
-                       "statuses=%s distinct=%d" % (sorted(set(statuses)), len(distinct_fresh)))
-        # Error priority sequence: 401 -> 404 -> 400 -> (valid 202 or 429/503? must be 202 in non-saturated)
+                       "statuses=%s codes=%s distinct=%d" % (sorted(set(statuses)), sorted(set(codes)), len(distinct_fresh)))
+        # Error priority sequence: 401 -> 404(model) -> 404(task) -> 400 -> 202
         st_401, _, b_401, _ = self.req("GET", "/api/simulation/tasks", "")
         self.chk.record(tc, "错误优先级 401 SIM-401-001", st_401 == 401 and self.errcode(b_401) == "SIM-401-001",
                        "status=%s code=%s" % (st_401, self.errcode(b_401)))
-        st_404, _, b_404, _ = self.req("GET", "/api/simulation/tasks/00000000-0000-4000-8000-000000000000", self.token)
-        self.chk.record(tc, "错误优先级 404 SIM-404-001", st_404 == 404 and self.errcode(b_404) == "SIM-404-001",
-                       "status=%s code=%s" % (st_404, self.errcode(b_404)))
+        st_404m, _, b_404m, _ = self.req("GET", "/api/simulation/models/00000000-0000-4000-8000-000000000000", self.token)
+        self.chk.record(tc, "错误优先级 404 SIM-404-001（不存在模型）",
+                       st_404m == 404 and self.errcode(b_404m) == "SIM-404-001",
+                       "status=%s code=%s object=model" % (st_404m, self.errcode(b_404m)))
+        st_404t, _, b_404t, _ = self.req("GET", "/api/simulation/tasks/00000000-0000-4000-8000-000000000000", self.token)
+        self.chk.record(tc, "错误优先级 404 SIM-404-002（不存在任务）",
+                       st_404t == 404 and self.errcode(b_404t) == "SIM-404-002",
+                       "status=%s code=%s object=task" % (st_404t, self.errcode(b_404t)))
         st_400, _, b_400, _ = self.req("POST", "/api/simulation/tasks", self.token, body=self.task_payload("clint-0007-invalid", invalid=True))
         self.chk.record(tc, "错误优先级 400 SIM-400-001 先于 429/503",
                        st_400 == 400 and self.errcode(b_400) == "SIM-400-001",
                        "status=%s code=%s" % (st_400, self.errcode(b_400)))
         st_ok, _, b_ok, _ = self.req("POST", "/api/simulation/tasks", self.token, body=self.task_payload("clint-0007-valid"))
-        self.chk.record(tc, "合法提交成功受理 202", st_ok == 202, "status=%s" % st_ok)
+        self.chk.record(tc, "合法提交成功受理 202", st_ok == 202,
+                       "status=%s code=%s" % (st_ok, self.errcode(b_ok)))
         self.save("tc-0007-idempotency.json", json.dumps({
             "sameKeyStatuses": sorted({r[0] for r in idem_res}), "sameKeyDistinctTaskIds": len(tids),
             "diffPayloadStatus": st_d, "noKeyDistinct": len(distinct_fresh),
-            "errStatuses": [st_401, st_404, st_400, st_ok],
+            "noKeyStatuses": sorted(set(statuses)), "noKeyCodes": sorted(set(codes)),
+            "errStatuses": [st_401, st_404m, st_404t, st_400, st_ok],
         }))
 
     def run(self) -> int:
         started = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         out("== Sprint 4 Track A live 模式（基线 %s）==" % self.base)
         out("依赖环境变量: SC_BASE_URL, SC_TOKEN, SC_ADMIN_TOKEN, SC_CUSTOMER_TOKEN, SC_TENANT_B_TOKEN,")
-        out("  SC_MODEL_ID, SC_ENG_USER_ID, SC_CROSS_TENANT_TASK_ID, SC_TOPOLOGY, SC_FAULT_ALL_CORES_DOWN")
+        out("  SC_MODEL_ID, SC_ENG_USER_ID, SC_CROSS_TENANT_TASK_ID, SC_TOPOLOGY,")
+        out("  SC_CORE_STOP_CMD, SC_CORE_START_CMD（全停 core 故障注入；缺任一记 BLOCKED，恢复命令 finally 无条件执行）")
         out("可选: SC_EXPECTED_CORES=2, SIM_REPLICAS=2（默认 2；兼容 SC_SIM_REPLICAS）, SC_EXPECTED_CAPACITY, SC_RATE_LIMIT_PROBE_REQUESTS=100,")
-        out("  SC_REVOKE_PATH, SC_GRANT_PATH, SC_EVIDENCE_DIR, SC_HTTP_TIMEOUT, SC_CONNECT_TIMEOUT")
+        out("  SC_REVOKE_PATH, SC_GRANT_PATH（默认 /api/admin/users/{userId}/roles/SIMULATION_ENGINEER，DELETE 撤销 / POST 授权）,")
+        out("  SC_DRAIN_SECONDS=60, SC_FAULT_SETTLE_SECONDS=30, SC_CORE_RECOVER_SECONDS=90,")
+        out("  SC_EVIDENCE_DIR, SC_HTTP_TIMEOUT, SC_CONNECT_TIMEOUT")
         for fn in (self.tc_0001, self.tc_0002, self.tc_0003, self.tc_0004, self.tc_0005, self.tc_0006, self.tc_0007):
             out("")
             try:
