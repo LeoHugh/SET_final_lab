@@ -342,6 +342,15 @@ def _ensure_hot_container(
     else:
         raise ValueError(f"Unsupported role: {role}")
 
+    if role.startswith("tester-"):
+        # Keep the read-only deployment helpers, mask local runtime credentials.
+        if os.path.isfile(os.path.join(repo, "script", "xaccount")):
+            mounts.append(f"type=bind,source={os.path.join(repo, 'script', 'xaccount.example')},target=/workspace/script/xaccount,readonly")
+        for private in ("deploy/.generated", "deploy/.runtime", "deploy/logs"):
+            if os.path.isdir(os.path.join(repo, "script", private)):
+                extra += ["--tmpfs", f"/workspace/script/{private}:ro,noexec,nosuid,size=64k"]
+        if os.path.isfile(os.path.join(repo, "script", "agents", ".env")):
+            mounts.append(f"type=bind,source={os.path.join(repo, 'script', 'agents', '.env.example')},target=/workspace/script/agents/.env,readonly")
     cmd = ["docker", "run", "-d", *extra]
     for m in mounts:
         cmd += ["--mount", m]
