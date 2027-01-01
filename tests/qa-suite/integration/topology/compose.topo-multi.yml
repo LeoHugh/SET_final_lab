@@ -1,0 +1,60 @@
+# SConnect — 测试侧多实例拓扑 overlay（拓扑维度 `MULTI`，只属于 tests/qa-suite/integration/）
+#
+# 用途：为 TC-SIMINT-645 / TC-SIMINT-646 / TC-SIMINT-647 提供
+#       2 WebUI × 2 core × 2 仿真副本 的部署拓扑。
+#
+# 边界（AGENTS.md §1 / §4）：
+#   - 本文件由测试角色维护，**不修改 `script/deploy/` 下任何编排文件**；
+#   - 只追加 `core-2` 与 `webconsole-2` 两个服务，仿真副本 `simulation-service-1/2`、
+#     core-1、webconsole-1 一律沿用 script/deploy/app.yml 的既有定义；
+#   - 契约基线不动：容量作用域（全局 / 每实例）与入口幂等键是 `ba` 待补的契约缺项。
+#
+# 用法（必须先以 app.yml 作为第一个 -f，相对路径与工程名都以它为准）：
+#   docker compose -f script/deploy/compose.yml \
+#                  -f tests/qa-suite/integration/topology/compose.topo-multi.yml \
+#                  up -d core-2 webconsole-2
+#   统一入口：bash tests/qa-suite/integration/harness-multitopology.sh --topology multi --action up
+#
+# 前置：script/xinfra.sh 已起基础设施，script/xcontainers.sh 已起应用层，
+#       且 .generated/env/core.env 已由宿主编排器渲染完毕。
+
+services:
+  # 第二个 core：与 core-1 同镜像同配置同共享存储，独立发布端口。
+  # 它存在的意义不是「更抗压」，而是让共享状态（在飞计数、角色权限、告警去重、WS 推送）
+  # 从单入口串行化变量变成真正的并发共享资源，从而暴露正确性缺陷。
+  core-2:
+    image: ${APP_IMAGE:-sconnect/app:local}
+    restart: "no"
+    command: ["java", "-jar", "/app/jars/core.jar"]
+    env_file: [.generated/env/core.env]
+    environment:
+      INSTALL_DATA_DIR: /app/data
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75 -XX:InitialRAMPercentage=25"
+    mem_limit: 2048m
+    volumes:
+      - simulation_storage:/var/sconnect/simulation-storage
+    ports:
+      # 宿主端口与 core-1 不同，容器内仍用同一个 CORE_HTTP_PORT，避免改契约端口。
+      - "${CORE2_HTTP_PORT:-28380}:${CORE_HTTP_PORT:-28080}"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/${CORE_HTTP_PORT:-28280}'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    networks: [app]
+
+  # 第二个 webconsole：把第二个入口接到 core-2，构成 2 WebUI × 2 core。
+  webconsole-2:
+    image: ${WEBCONSOLE_IMAGE:-sconnect/webconsole:local}
+    restart: "no"
+    mem_limit: 192m
+    depends_on:
+      core-2:
+        condition: service_healthy
+    environment:
+      CORE_HTTP_HOST: core-2
+      CORE_HTTP_PORT: "${CORE_HTTP_PORT:-28080}"
+    ports:
+      - "${WEBCONSOLE2_PORT:-28110}:80"
+    networks: [app]
