@@ -1,0 +1,69 @@
+$ python3 -B tests/qa-suite/regression-powsybl/compare_baseline.py --verify-manifest tests/qa-suite/regression-powsybl/ieee
+PASS manifest: all declared fixture files present (10)
+PASS manifest: no unexpected files in ieee/
+PASS manifest: frozen fixture set size == 10 (3 sources + 6 baselines + manifest.json)
+PASS manifest: manifest.json sha256=c4c216f4c1ddd3b187e774788b747c2da59f04a585df8928f506ecf084e1d55e (recording 10th frozen file hash)
+PASS manifest: declares 3 IEEE cases
+PASS manifest: IEEE_14 topology counts 14/20/5 frozen
+FAIL manifest: IEEE_14 source sha256 mismatch (ieee14cdf.txt)
+FAIL manifest: IEEE_14 source sizeBytes mismatch (actual=4664 expected=4712)
+PASS manifest: IEEE_14 AC baseline sha256 matches (ieee14-ac-baseline.json)
+PASS manifest: IEEE_14 AC baseline identity matches
+PASS manifest: IEEE_14 AC baseline sourceSha256 matches manifest
+PASS manifest: IEEE_14 AC baseline network counts match manifest 14/20/5
+PASS manifest: IEEE_14 AC baseline rows buses=14 branches=20 match manifest
+PASS manifest: IEEE_14 AC baseline bus/branch ids unique
+PASS manifest: IEEE_14 AC baseline converged snapshot intact
+PASS manifest: IEEE_14 AC baseline iterationCount=3 matches manifest
+PASS manifest: IEEE_14 AC activePowerLossMw=13.393272 matches manifest
+PASS manifest: IEEE_14 DC baseline sha256 matches (ieee14-dc-baseline.json)
+PASS manifest: IEEE_14 DC baseline identity matches
+PASS manifest: IEEE_14 DC baseline sourceSha256 matches manifest
+PASS manifest: IEEE_14 DC baseline network counts match manifest 14/20/5
+PASS manifest: IEEE_14 DC baseline rows buses=14 branches=20 match manifest
+PASS manifest: IEEE_14 DC baseline bus/branch ids unique
+PASS manifest: IEEE_14 DC baseline converged snapshot intact
+PASS manifest: IEEE_14 DC baseline iterationCount=0 matches manifest
+PASS manifest: IEEE_30 topology counts 30/41/6 frozen
+FAIL manifest: IEEE_30 source sha256 mismatch (ieee30cdf.txt)
+FAIL manifest: IEEE_30 source sizeBytes mismatch (actual=9275 expected=9360)
+PASS manifest: IEEE_30 AC baseline sha256 matches (ieee30-ac-baseline.json)
+PASS manifest: IEEE_30 AC baseline identity matches
+PASS manifest: IEEE_30 AC baseline sourceSha256 matches manifest
+PASS manifest: IEEE_30 AC baseline network counts match manifest 30/41/6
+PASS manifest: IEEE_30 AC baseline rows buses=30 branches=41 match manifest
+PASS manifest: IEEE_30 AC baseline bus/branch ids unique
+PASS manifest: IEEE_30 AC baseline converged snapshot intact
+PASS manifest: IEEE_30 AC baseline iterationCount=4 matches manifest
+PASS manifest: IEEE_30 AC activePowerLossMw=17.551635 matches manifest
+PASS manifest: IEEE_30 DC baseline sha256 matches (ieee30-dc-baseline.json)
+PASS manifest: IEEE_30 DC baseline identity matches
+PASS manifest: IEEE_30 DC baseline sourceSha256 matches manifest
+PASS manifest: IEEE_30 DC baseline network counts match manifest 30/41/6
+PASS manifest: IEEE_30 DC baseline rows buses=30 branches=41 match manifest
+PASS manifest: IEEE_30 DC baseline bus/branch ids unique
+PASS manifest: IEEE_30 DC baseline converged snapshot intact
+PASS manifest: IEEE_30 DC baseline iterationCount=0 matches manifest
+PASS manifest: IEEE_118 topology counts 118/186/54 frozen
+FAIL manifest: IEEE_118 source sha256 mismatch (ieee118cdf.txt)
+FAIL manifest: IEEE_118 source sizeBytes mismatch (actual=38416 expected=38734)
+PASS manifest: IEEE_118 AC baseline sha256 matches (ieee118-ac-baseline.json)
+PASS manifest: IEEE_118 AC baseline identity matches
+PASS manifest: IEEE_118 AC baseline sourceSha256 matches manifest
+PASS manifest: IEEE_118 AC baseline network counts match manifest 118/186/54
+PASS manifest: IEEE_118 AC baseline rows buses=118 branches=186 match manifest
+PASS manifest: IEEE_118 AC baseline bus/branch ids unique
+PASS manifest: IEEE_118 AC baseline converged snapshot intact
+PASS manifest: IEEE_118 AC baseline iterationCount=6 matches manifest
+PASS manifest: IEEE_118 AC activePowerLossMw=132.612554 matches manifest
+PASS manifest: IEEE_118 DC baseline sha256 matches (ieee118-dc-baseline.json)
+PASS manifest: IEEE_118 DC baseline identity matches
+PASS manifest: IEEE_118 DC baseline sourceSha256 matches manifest
+PASS manifest: IEEE_118 DC baseline network counts match manifest 118/186/54
+PASS manifest: IEEE_118 DC baseline rows buses=118 branches=186 match manifest
+PASS manifest: IEEE_118 DC baseline bus/branch ids unique
+PASS manifest: IEEE_118 DC baseline converged snapshot intact
+PASS manifest: IEEE_118 DC baseline iterationCount=0 matches manifest
+VERIFY_MANIFEST FAIL dir=/Users/dhyunxi/CodeVault/SET_final_lab/tests/qa-suite/regression-powsybl/ieee files=10 checks=65 failures=6
+
+exit_code=1

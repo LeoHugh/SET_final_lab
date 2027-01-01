@@ -1,0 +1,50 @@
+$ python3 -B -m unittest discover -s tests/qa-suite/regression-powsybl -p test_sprint1_comparator.py -v
+test_missing_power_balance_operand_is_detected (test_sprint1_comparator.ComparatorTest.test_missing_power_balance_operand_is_detected) ... FAIL
+test_nonfinite_values_are_not_json_numbers (test_sprint1_comparator.ComparatorTest.test_nonfinite_values_are_not_json_numbers) ... 
+  test_nonfinite_values_are_not_json_numbers (test_sprint1_comparator.ComparatorTest.test_nonfinite_values_are_not_json_numbers) (value=nan) ... FAIL
+  test_nonfinite_values_are_not_json_numbers (test_sprint1_comparator.ComparatorTest.test_nonfinite_values_are_not_json_numbers) (value=inf) ... FAIL
+  test_nonfinite_values_are_not_json_numbers (test_sprint1_comparator.ComparatorTest.test_nonfinite_values_are_not_json_numbers) (value=-inf) ... FAIL
+test_tolerance_equivalence_classes (test_sprint1_comparator.ComparatorTest.test_tolerance_equivalence_classes) ... ok
+
+======================================================================
+FAIL: test_missing_power_balance_operand_is_detected (test_sprint1_comparator.ComparatorTest.test_missing_power_balance_operand_is_detected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/dhyunxi/CodeVault/SET_final_lab/tests/qa-suite/regression-powsybl/test_sprint1_comparator.py", line 35, in test_missing_power_balance_operand_is_detected
+    self.assertTrue(any(m["path"] == "loadFlow.summary." + key for m in mismatch))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_nonfinite_values_are_not_json_numbers (test_sprint1_comparator.ComparatorTest.test_nonfinite_values_are_not_json_numbers) (value=nan)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/dhyunxi/CodeVault/SET_final_lab/tests/qa-suite/regression-powsybl/test_sprint1_comparator.py", line 21, in test_nonfinite_values_are_not_json_numbers
+    self.assertFalse(comparator.is_num(value))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_nonfinite_values_are_not_json_numbers (test_sprint1_comparator.ComparatorTest.test_nonfinite_values_are_not_json_numbers) (value=inf)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/dhyunxi/CodeVault/SET_final_lab/tests/qa-suite/regression-powsybl/test_sprint1_comparator.py", line 21, in test_nonfinite_values_are_not_json_numbers
+    self.assertFalse(comparator.is_num(value))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_nonfinite_values_are_not_json_numbers (test_sprint1_comparator.ComparatorTest.test_nonfinite_values_are_not_json_numbers) (value=-inf)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/dhyunxi/CodeVault/SET_final_lab/tests/qa-suite/regression-powsybl/test_sprint1_comparator.py", line 21, in test_nonfinite_values_are_not_json_numbers
+    self.assertFalse(comparator.is_num(value))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.001s
+
+FAILED (failures=4)
+
+exit_code=1

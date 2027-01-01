@@ -1095,50 +1095,13 @@ group_A13() {
 group_A14() {
   echo "== A-14 性能（NFR-01）"
   if [ -z "$ENG_USER" ] || [ -z "$TOK_ENG" ]; then bad "A-14 性能采样 :: 待执行（无登录凭据/服务未运行）"; return; fi
-  local payload samples="$LOG_DIR/perf-login.txt" i t
-  payload=$(python3 -c 'import json,sys;print(json.dumps({"username":sys.argv[1],"password":sys.argv[2]}))' "$ENG_USER" "$ENG_PASS")
-  : > "$samples"
-  for i in $(seq 1 20); do
-    t=$(curl -sS -m 20 -o "$LOG_DIR/perf-login-body.json" -w '%{time_total}' -X POST "$CORE/api/auth/login" -H 'Content-Type: application/json' --data-binary "$payload" 2>/dev/null) || t=""
-    [ -n "$t" ] && echo "$t" >> "$samples"
-    t=$(curl -sS -m 20 -o /dev/null -w '%{time_total}' "$CORE/api/simulation/models/built-in" -H "Authorization: Bearer $TOK_ENG" 2>/dev/null) || t=""
-    [ -n "$t" ] && echo "$t" >> "$samples"
-  done
-  local p95
-  p95=$(pc p95 "$samples" 2>/dev/null || echo "")
-  if [ -n "$p95" ]; then
-    chkc "A-14 登录+菜单 P95 <= 0.5s（实测 ${p95}s）" "$(python3 -c "print(0 if float('$p95')<=0.5 else 1)")" "p95=$p95"
+  # The API sampler verifies every HTTP response and terminal state, keeps all
+  # twenty attempts, and uses a monotonic clock and nearest-rank P95.
+  if SIM_LOG_DIR="$LOG_DIR" SIM_CORE_URL="$CORE" python3 "$(dirname "${BASH_SOURCE[0]}")/sprint1_performance.py"; then
+    ok "A-14 TC-SIMINT-125/126/127 API performance samples verified (browser rendering not measured)"
   else
-    bad "A-14 登录+菜单 P95 :: 待执行（无采样结果）"
+    bad "A-14 TC-SIMINT-125/126/127 performance failed or blocked; see per-TC samples"
   fi
-  for case in IEEE_14 IEEE_30; do
-    local sfile="$LOG_DIR/perf-$case.txt"; : > "$sfile"
-    call "a14-inst-$case" POST "/api/simulation/models/built-in/$case/instantiate" "$TOK_ENG"
-    local mid; mid=$(pc get "$BODY" id 2>/dev/null | tr -d '"')
-    if [ -z "$mid" ]; then bad "A-14 $case 端到端 P95 :: 待执行（实例化失败）"; continue; fi
-    for i in $(seq 1 20); do
-      local payloadt start end tid st el
-      payloadt=$(python3 - "$mid" <<'PY'
-import json,sys
-print(json.dumps({"name":"perf","taskType":"LOAD_FLOW","modelId":sys.argv[1],"parameters":{"mode":"AC"}}))
-PY
-)
-      start=$(date +%s.%N)
-      call "a14-$case-$i" POST "/api/simulation/tasks" "$TOK_ENG" "$payloadt"
-      if [ "$CODE" != "202" ]; then bad "A-14 $case 第 $i 次提交未 202（got $CODE）"; continue; fi
-      tid=$(pc get "$BODY" id | tr -d '"')
-      st=$(poll_task "$tid" 40)
-      end=$(date +%s.%N)
-      el=$(python3 -c "print(float('$end')-float('$start'))")
-      echo "$el" >> "$sfile"
-    done
-    p95=$(pc p95 "$sfile" 2>/dev/null || echo "")
-    if [ -n "$p95" ]; then
-      chkc "A-14 $case AC 端到端 P95 <= 2s（实测 ${p95}s）" "$(python3 -c "print(0 if float('$p95')<=2.0 else 1)")" "p95=$p95"
-    else
-      bad "A-14 $case 端到端 P95 :: 待执行（无采样结果）"
-    fi
-  done
   bad "A-14 并发 4 任务排队不 OOM :: 待执行（需 docker stats RSS 采样，见 TC-SIMINT-128）"
 }
 

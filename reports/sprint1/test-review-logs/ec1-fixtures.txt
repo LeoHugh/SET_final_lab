@@ -1,0 +1,17 @@
+$ bash tests/qa-suite/ec1/smoke.sh --fixtures-only
+== EC1 fixtures (10 IEEE fixtures when dir exists + ec1-sample.xiidm strict)
+  [ok]   fixtures fixture present: manifest.json
+  [ok]   fixtures fixture present: ieee14cdf.txt
+  [ok]   fixtures fixture present: ieee30cdf.txt
+  [ok]   fixtures fixture present: ieee118cdf.txt
+  [ok]   fixtures fixture present: ieee14-ac-baseline.json
+  [ok]   fixtures fixture present: ieee14-dc-baseline.json
+  [ok]   fixtures fixture present: ieee30-ac-baseline.json
+  [ok]   fixtures fixture present: ieee30-dc-baseline.json
+  [ok]   fixtures fixture present: ieee118-ac-baseline.json
+  [ok]   fixtures fixture present: ieee118-dc-baseline.json
+  [ok]   fixtures ec1-sample.xiidm present (1276 bytes, within 1..5120)
+
+ec1-smoke: fixtures ok (10/10 IEEE + ec1-sample.xiidm)
+
+exit_code=0

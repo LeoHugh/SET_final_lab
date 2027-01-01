@@ -1,0 +1,17 @@
+$ python3 -B -m unittest discover -s tests/qa-suite/integration -p test_sprint1_performance.py -v
+test_bad_measurements (test_sprint1_performance.PerformanceToolTest.test_bad_measurements) ... ok
+test_collection_preserves_failed_attempts_without_secrets (test_sprint1_performance.PerformanceToolTest.test_collection_preserves_failed_attempts_without_secrets) ... ok
+test_combined_login_uses_new_token (test_sprint1_performance.PerformanceToolTest.test_combined_login_uses_new_token) ... ok
+test_failed_terminal_status_is_preserved (test_sprint1_performance.PerformanceToolTest.test_failed_terminal_status_is_preserved) ... ok
+test_failures_and_missing_samples_block_verdict (test_sprint1_performance.PerformanceToolTest.test_failures_and_missing_samples_block_verdict) ... ok
+test_invalid_login_or_first_screen_not_timed_as_success (test_sprint1_performance.PerformanceToolTest.test_invalid_login_or_first_screen_not_timed_as_success) ... ok
+test_nearest_rank_and_threshold (test_sprint1_performance.PerformanceToolTest.test_nearest_rank_and_threshold) ... ok
+test_poll_timeout (test_sprint1_performance.PerformanceToolTest.test_poll_timeout) ... ok
+test_transport_error_blocks_sample (test_sprint1_performance.PerformanceToolTest.test_transport_error_blocks_sample) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.004s
+
+OK
+
+exit_code=0

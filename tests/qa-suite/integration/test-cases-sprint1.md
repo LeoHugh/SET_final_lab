@@ -242,9 +242,9 @@ Sprint 1 可达错误码 13 个（`SIM-400-001/401-001/403-001/403-002/404-001/4
 
 | TC ID | 关联 UC / AC | 测试类型与方法 | 前置条件 | 测试步骤 / 输入 | 预期结果（可观测断言） | 优先级 |
 | --- | --- | --- | --- | --- | --- | --- |
-| TC-SIMINT-125 | UC-01 MF；PBI-02 | 性能 / P95 采样 | 单机 Docker（单副本，`SC_SIM_MAX_CONCURRENT=2`）；`python3` 可执行采样脚本；已具备登录账号 | 1) 连续 20 次执行登录 + 菜单接口（`POST /api/auth/login` + 菜单/首屏数据请求），记录每次耗时；2) 按升序取第 95 百分位 | P95 ≤ 500 ms；保留原始样本数组与 P95 计算脚本输出 | P1 |
-| TC-SIMINT-126 | UC-04 MF；PBI-05 | 性能 / P95 采样 | 单机 Docker（单副本，`SC_SIM_MAX_CONCURRENT=2`）；`python3` 可执行采样脚本；已具备登录账号 | 1) 连续 20 次提交 `IEEE_14` AC 任务，从 `202` 计时至终态可查；2) 取 P95 | P95 ≤ 2 s；记录每次 `taskId`、耗时与样本 | P1 |
-| TC-SIMINT-127 | UC-04 MF；PBI-05 | 性能 / P95 采样 | 单机 Docker（单副本，`SC_SIM_MAX_CONCURRENT=2`）；`python3` 可执行采样脚本；已具备登录账号 | 1) 连续 20 次提交 `IEEE_30` AC 任务，从 `202` 计时至终态可查；2) 取 P95 | P95 ≤ 2 s；记录样本 | P1 |
+| TC-SIMINT-125 | UC-01 MF；PBI-02 | 性能 / P95 采样 | 单机 Docker（单副本，`SC_SIM_MAX_CONCURRENT=2`）；已具备登录账号 | 1) 用 `sprint1_performance.py` 连续执行 20 次登录及首屏内置算例 API；2) 每次登录 HTTP 200 且 token 非空，用本次 token 获取含三种算例的 HTTP 200 列表；3) 单调时钟测量每次完整链路，升序取第 ceil(0.95×20)=19 个样本 | 20 次均有效且链路 P95 ≤ 500 ms；错误与缺样本均阻断；保留逐次原始样本，不保存密码/token；浏览器菜单渲染需另行测量，API 样本不能替代 | P1 |
+| TC-SIMINT-126 | UC-04 MF；PBI-05 | 性能 / P95 采样 | 单机 Docker（单副本，`SC_SIM_MAX_CONCURRENT=2`）；已具备登录账号 | 1) 用 `sprint1_performance.py` 连续提交 20 次 `IEEE_14` AC；2) 每次要求 HTTP 202 及有效 taskId；3) 从收到 202 至轮询观察到 SUCCEEDED，用单调时钟计时，升序取第 19 个样本 | P95 ≤ 2 s；20 次均为 SUCCEEDED；失败、超时、HTTP 错误或缺样本均阻断；逐次记录 taskId、终态、耗时，禁止剔除失败样本后计算达标率 | P1 |
+| TC-SIMINT-127 | UC-04 MF；PBI-05 | 性能 / P95 采样 | 单机 Docker（单副本，`SC_SIM_MAX_CONCURRENT=2`）；已具备登录账号 | 1) 同 TC-SIMINT-126，算例改为 `IEEE_30`；2) 独立保存 20 条样本并计算 nearest-rank P95 | P95 ≤ 2 s；20 次均为 SUCCEEDED；异常与缺样本均阻断，保留 taskId、终态、耗时 | P1 |
 | TC-SIMINT-128 | UC-04 MF；PBI-05 | 性能 / 并发排队 | 单机 Docker（单副本，`SC_SIM_MAX_CONCURRENT=2`）；`python3` 可执行采样脚本；已具备登录账号 | 1) 并发提交 4 个 `IEEE_14` AC 任务（超过 `SC_SIM_MAX_CONCURRENT=2`）；2) 轮询至全部终态并采样容器内存 | 4 个任务全部终态 `SUCCEEDED`（超限任务排队而非 `500`/OOM）；无 `SIM-429-001` 注入（`SC_SIM_RATE_LIMIT_ENABLED=false`） | P1 |
 
 ### 6N+1 鲁棒边界（N=6，共 37 条：1 条全 nominal 基线 + 每变量 6 个边界值）

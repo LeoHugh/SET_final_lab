@@ -1,0 +1,20 @@
+{
+  "source": "reports/sprint1/build-logs/slice2-jacoco.csv",
+  "coverage": {
+    "LINE": {
+      "covered": 615,
+      "missed": 123,
+      "percent": 83.33333333333333
+    },
+    "BRANCH": {
+      "covered": 177,
+      "missed": 89,
+      "percent": 66.54135338345864
+    },
+    "COMPLEXITY": {
+      "covered": 196,
+      "missed": 97,
+      "percent": 66.89419795221843
+    }
+  }
+}

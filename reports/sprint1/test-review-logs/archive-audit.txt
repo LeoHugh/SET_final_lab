@@ -1,0 +1,31 @@
+$ python3 -B reports/sprint1/audit-test-evidence.py
+{
+  "scope": "archival consistency only; not live acceptance",
+  "run_rows": 320,
+  "counts": {
+    "PASS": 319,
+    "FAIL": 1
+  },
+  "coverage": {
+    "LINE": {
+      "covered": 615,
+      "missed": 123,
+      "percent": 83.33333333333333
+    },
+    "BRANCH": {
+      "covered": 177,
+      "missed": 89,
+      "percent": 66.54135338345864
+    }
+  },
+  "findings": [
+    "Test Run has 319 PASS / 1 FAIL, stage report says 268/308 and 40 unexecuted; scopes are not reconciled",
+    "TC-SIMINT-125: historical PASS cites aggregate report, while stage report explicitly lists missing P95/concurrency measurements",
+    "TC-SIMINT-126: historical PASS cites aggregate report, while stage report explicitly lists missing P95/concurrency measurements",
+    "TC-SIMINT-127: historical PASS cites aggregate report, while stage report explicitly lists missing P95/concurrency measurements",
+    "TC-SIMINT-128: historical PASS cites aggregate report, while stage report explicitly lists missing P95/concurrency measurements",
+    "Referenced evidence absent from checkout: reports/sprint1/stage4-logs/stage4-tester-int-verified.log"
+  ]
+}
+
+exit_code=1
