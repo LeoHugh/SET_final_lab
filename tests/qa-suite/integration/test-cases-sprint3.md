@@ -9,14 +9,15 @@
 
 - 本文件为 **Sprint 3 Stage 2 测试先行**产物：用例与失败红灯脚本（`run-sprint3.sh`）先于 `dev` 实现落盘。
 - **静态测试用例库声明（1:N 复用规范）**：本文件为可跨 Sprint 与多轮回归复用的静态测试用例库，**不承载任何瞬时执行状态或测试结果**；各版本、各轮次的执行结果与缺陷追溯请统一查阅 `reports/sprint{1,2,3}/test-runs/`。
-- 编号承接 Sprint 2 末位 `TC-SIMINT-524`：本文件自 `TC-SIMINT-525` 起连续递增至 `TC-SIMINT-644`（共 120 条），无重号、无缺号。
+- 编号承接 Sprint 2 末位 `TC-SIMINT-524`：本文件自 `TC-SIMINT-525` 起连续递增至 `TC-SIMINT-647`（共 123 条），无重号、无缺号；其中 `TC-SIMINT-645 ~ TC-SIMINT-647` 为 Sprint 3 补测的拓扑维度最小集（组 `A-S3-18`）。
 - 设计方法：等价类划分、`6N+1` 鲁棒边界（集 S3-A `N=3` 19 条 + 超时边界 6 条 + 集 S3-B `N=4` 25 条）、耦合隐藏边界、Pairwise 2-way 组合（限流/治理/运维与 HA/安全与令牌 4 组）；一条用例只验证 1 个主断言。
 - 数值断言统一 `1e-4` 容差，整数字段精确相等，枚举值闭合；错误码使用冻结 `SIM-xxx` 串；`429`/`503` 断言同时校验无侧效应（任务表新增=0、Kafka 新增=0）。
 - 判定优先级遵循 backlog §2.6：`401` → `403` → `404` → `400` → `503` → `429` → 成功；查询端点不受限流计数影响。
 - 运维与治理子路径由 `dev` 在 `reports/sprint3/` 登记；脚本以 `SIM_OPS_PATH`、`SIM_GOV_GRANT_PATH`、`SIM_GOV_REVOKE_PATH`、`SIM_GOV_TENANT_PATH` 覆盖并优先读取登记文件。
+- **拓扑维度（`A-S3-18` 起）**：部署拓扑是本文件的测试因子之一。`SINGLE` = 1 WebUI × 1 core × 2 仿真副本（`TC-SIMINT-525 ~ TC-SIMINT-644` 的既有口径）；`MULTI` = 2 WebUI × 2 core × 2 仿真副本，由测试侧 overlay `tests/qa-suite/integration/topology/compose.topo-multi.yml` 配合 `harness-multitopology.sh --topology multi` 编排，**不修改 `script/deploy/` 与冻结契约基线**。`MULTI` 用例不纳入 EC1 冒烟（保持 `<= 180 s`），只进 Sprint 全量回归。
 - Sprint 3 不设人工确认环节，全部门禁以真实命令、退出码与归档日志为放行依据。
 
-## 1. 标准测试用例表（7 列，编号 `TC-SIMINT-525` ~ `TC-SIMINT-644`）
+## 1. 标准测试用例表（7 列，编号 `TC-SIMINT-525` ~ `TC-SIMINT-647`）
 
 ### 1.0 用例分布统计
 
@@ -39,7 +40,8 @@
 | A-S3-15 | 6 | TC-SIMINT-634 ~ TC-SIMINT-639 |
 | A-S3-16 | 3 | TC-SIMINT-640 ~ TC-SIMINT-642 |
 | A-S3-17 | 2 | TC-SIMINT-643 ~ TC-SIMINT-644 |
-| **合计** | **120** | **TC-SIMINT-525 ~ TC-SIMINT-644** |
+| A-S3-18 | 3 | TC-SIMINT-645 ~ TC-SIMINT-647 |
+| **合计** | **123** | **TC-SIMINT-525 ~ TC-SIMINT-647** |
 
 | TC ID | 关联 UC / AC | 测试类型与方法 | 前置条件 | 测试步骤 / 输入 | 预期结果（可观测断言） | 优先级 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -163,6 +165,9 @@
 | TC-SIMINT-642 | UC-01 MF; PBI-17; AC-17-11 | 功能 / 镜像 Tag 与禁止项 | 仓库根可读；deliverable 只读可检查；docker 可用；镜像 4.4.4 已构建 | 1) 检查三镜像 Tag；2) 核对 connectivity 差异与 Groovy 配置；3) 检查 Nginx 是否旁路 /api/simulation | 三镜像 Tag 均为 4.4.4 且非 latest；deliverable/connectivity 零修改；PowSyBl Groovy 未启用；无 Nginx 旁路 /api/simulation | P0 |
 | TC-SIMINT-643 | UC-02 MF; PBI-18; AC-18-1 | 回归 / Sprint 2 轨道 A 全组复跑 | `4.4.4` 双副本运行；run-sprint2.sh 与 test-cases-sprint2.md 可读；环境变量与凭据配置有效 | 1) 执行 bash run-sprint2.sh 全量；2) 记录退出码、PASS/FAIL/SKIP 计数 | 通过率 100%、失败=0、SKIP=0、退出码 0；失败项落 BUG 缺陷单 | P0 |
 | TC-SIMINT-644 | UC-08 MF; PBI-18; AC-D4; AC-18-9 | 回归 / 脚本口径对齐与双租户自动化 | 仓库根可读；run-sprint3.sh 与 run-sprint2.sh 可读 | 1) 核对 submit_task 显式传入 mode；2) 核对子 shell 退出码传递（$CODE/PIPESTATUS）；3) 核对 admin@sconnect.org 凭据读配置不入日志；4) 核对 psql 封装与 C-S2-6 容器内执行；5) 检查 NOT_EXECUTED 清单 | submit_task 默认含 mode=AC；子 shell 退出码正确传递；凭据来自测试配置且不落日志；容器内 psql 统一封装；NOT_EXECUTED 清单=0 | P1 |
+| TC-SIMINT-645 | UC-09 AF1; PBI-14; AC-14-2 | 边界 / 拓扑维度 `MULTI` 双入口真并发容量语义 | `MULTI` 拓扑（2 WebUI × 2 core × 2 仿真副本）已由 `harness-multitopology.sh --topology multi` 拉起且双 core `/actuator/health=UP`；`SC_SIM_RATE_LIMIT_ENABLED=true`、`SC_SIM_MAX_CONCURRENT=2`、`SC_SIM_QUEUE_CAPACITY=10`；全局容量 24；`IEEE_30` 可用 | 1) 在 core-1 与 core-2 两个入口各起 13 个会话，**无间隔**同时发送合法 `IEEE_30` N-1 任务（共 26 个，不使用 200 ms 间隔）；2) 统计两入口 `202`/`429` 分布；3) 核对任务表新增行数与 `sim.task.req` 消息新增数 | 全局受理数 `= 24`（任务表新增行 `= 24` 且 `sim.task.req` 新增 `= 24`）；`429` 恰为 2 个且均 `simulationErrorCode=SIM-429-001`；**任一入口出现超发（受理 > 24）即判失败**，即限流在飞计数不得是 core 本地变量；无 5xx | P0 |
+| TC-SIMINT-646 | UC-02 MF; PBI-15; AC-15-6 | 功能 / 拓扑维度 `MULTI` 入口幂等键 | `MULTI` 拓扑健康；`SIMULATION_ENGINEER` 令牌可用；已实例化 `IEEE_14`；幂等键请求头按 `reports/sprint3/` 登记口径注入 | 1) 携带同一幂等键经 core-1 与 core-2 **无间隔并发**提交同一 `LOAD_FLOW` 请求各 1 次；2) 以新幂等键再提交 1 次作正对照；3) 查询任务列表与审计计数 | 同一幂等键跨两入口并发提交只产生 1 个任务（任务表新增行 `= 1`、`sim.task.req` 新增 `= 1`），重复请求返回同一 `taskId` 或 `409 + SIM-409-001`，不生成第 2 个任务；新幂等键正对照产生新任务（新增行 `= 2`）；无 5xx | P0 |
+| TC-SIMINT-647 | UC-08 AF1; PBI-13; AC-13-3 | 安全 / 拓扑维度 `MULTI` 撤权跨实例生效 | `MULTI` 拓扑健康；目标用户已持有 `SIMULATION_ENGINEER` 且旧 JWT 已签发；治理撤销路径已按 `reports/sprint3/` 登记 | 1) 经 core-1 撤销目标用户 `SIMULATION_ENGINEER`；2) `<= 5 s` 内以旧 JWT 分别经 core-1 与 core-2 调 `/api/simulation/tasks`；3) 核对两入口响应与撤权审计条数 | 两个入口均 `403 + SIM-403-001`（**任一入口返回 `200` 即判失败**，即权限缓存/角色绑定未跨实例生效）；撤权审计条数 `= 1`；无 5xx | P0 |
 
 ## 2. UC (MF/AF) × TC 覆盖追溯矩阵（轨道 A 负责路径）
 
@@ -172,7 +177,7 @@
 | UC-01 | AF1 | 普通用户无菜单且直调 403 + SIM-403-001 | TC-SIMINT-538 | Covered | 普通用户无入口且直调 403（AC-17-5） |
 | UC-01 | AF2 | JWT 过期/篡改 → 401 + SIM-401-001 强制重登 | TC-SIMINT-540, TC-SIMINT-596, TC-SIMINT-597, TC-SIMINT-604, TC-SIMINT-605, TC-SIMINT-606, TC-SIMINT-607, TC-SIMINT-608 | Covered | 令牌篡改/过期 401（AC-17-6） |
 | UC-01 | AF3 | 跨租户访问他人任务 403 + SIM-403-002 | TC-SIMINT-547, TC-SIMINT-593, TC-SIMINT-594 | Covered | 三租户跨租户 403（AC-13-6/17-5） |
-| UC-02 | MF | 双副本异步闭环与状态机、结果一致 | TC-SIMINT-548, TC-SIMINT-585, TC-SIMINT-612, TC-SIMINT-613, TC-SIMINT-640, TC-SIMINT-641, TC-SIMINT-643 | Covered | 双副本异步闭环（AC-15-2/16-8） |
+| UC-02 | MF | 双副本异步闭环与状态机、结果一致 | TC-SIMINT-548, TC-SIMINT-585, TC-SIMINT-612, TC-SIMINT-613, TC-SIMINT-640, TC-SIMINT-641, TC-SIMINT-643, TC-SIMINT-646 | Covered | 双副本异步闭环（AC-15-2/16-8）；入口幂等键为契约缺项，交 `ba` 补 |
 | UC-02 | AF1 | 满队列 FAILED + SIM-429-001（QUEUE_FULL）与结构化错误码 | TC-SIMINT-575, TC-SIMINT-576, TC-SIMINT-577 | Covered | 满队列 QUEUE_FULL 扩展（AC-14-4） |
 | UC-02 | AF2 | 超时 TIMEOUT + SIM-408-001 与降级期 Saga 兜底 | TC-SIMINT-582, TC-SIMINT-626, TC-SIMINT-627, TC-SIMINT-628, TC-SIMINT-629, TC-SIMINT-630, TC-SIMINT-631 | Covered | 降级期 Saga 兜底（AC-14-8/16-6） |
 | UC-02 | AF3 | 重平衡期重复/乱序消息按 taskId 幂等 | TC-SIMINT-590 | Covered | 重平衡幂等（AC-15-6） |
@@ -184,10 +189,10 @@
 | UC-07 | MF | 进度/审计覆盖 100% 与 traceId 对齐 | TC-SIMINT-609 | Covered | 审计覆盖 100%（AC-17-9） |
 | UC-07 | AF1 | 双副本取消路由 ≤5 s 与降级期不谎报 | TC-SIMINT-591 | Covered | 双副本取消路由（AC-15-7） |
 | UC-08 | MF | 授予 SIMULATION_ENGINEER 与租户归属调整即时生效并审计 | TC-SIMINT-525, TC-SIMINT-527, TC-SIMINT-528, TC-SIMINT-529, TC-SIMINT-531, TC-SIMINT-532, TC-SIMINT-533, TC-SIMINT-534, TC-SIMINT-546, TC-SIMINT-644 | Covered | Sprint 3 收口（AC-13-1/13-2） |
-| UC-08 | AF1 | 撤销角色后立即无法提交/查看（403 + SIM-403-001） | TC-SIMINT-539, TC-SIMINT-541, TC-SIMINT-542, TC-SIMINT-543, TC-SIMINT-544 | Covered | Sprint 3 收口（AC-13-3/13-4） |
+| UC-08 | AF1 | 撤销角色后立即无法提交/查看（403 + SIM-403-001） | TC-SIMINT-539, TC-SIMINT-541, TC-SIMINT-542, TC-SIMINT-543, TC-SIMINT-544, TC-SIMINT-647 | Covered | Sprint 3 收口（AC-13-3/13-4）；`MULTI` 拓扑撤权跨实例复核 |
 | UC-08 | AF2 | 跨租户授权 403 + SIM-403-002 并写安全审计 | TC-SIMINT-549, TC-SIMINT-551, TC-SIMINT-552, TC-SIMINT-553, TC-SIMINT-595 | Covered | Sprint 3 收口（AC-13-5/13-6，三租户） |
 | UC-09 | MF | 逐副本健康/线程/队列/P95/堆内存 + 并发上限调整 + 运维干预 | TC-SIMINT-526, TC-SIMINT-530, TC-SIMINT-550, TC-SIMINT-554, TC-SIMINT-555, TC-SIMINT-556, TC-SIMINT-557, TC-SIMINT-558, TC-SIMINT-559, TC-SIMINT-560, TC-SIMINT-561, TC-SIMINT-614, TC-SIMINT-615, TC-SIMINT-616, TC-SIMINT-617, TC-SIMINT-618, TC-SIMINT-619 | Covered | Sprint 3 收口（AC-13-7~AC-13-11） |
-| UC-09 | AF1 | 并发超限 429 + SIM-429-001 防 OOM | TC-SIMINT-563, TC-SIMINT-564, TC-SIMINT-565, TC-SIMINT-566, TC-SIMINT-567, TC-SIMINT-568, TC-SIMINT-569, TC-SIMINT-570, TC-SIMINT-571, TC-SIMINT-572, TC-SIMINT-611, TC-SIMINT-620, TC-SIMINT-621, TC-SIMINT-622, TC-SIMINT-623, TC-SIMINT-624, TC-SIMINT-625, TC-SIMINT-633 | Covered | Sprint 3 收口（AC-14-2/14-3/14-5，429 可达） |
+| UC-09 | AF1 | 并发超限 429 + SIM-429-001 防 OOM | TC-SIMINT-563, TC-SIMINT-564, TC-SIMINT-565, TC-SIMINT-566, TC-SIMINT-567, TC-SIMINT-568, TC-SIMINT-569, TC-SIMINT-570, TC-SIMINT-571, TC-SIMINT-572, TC-SIMINT-611, TC-SIMINT-620, TC-SIMINT-621, TC-SIMINT-622, TC-SIMINT-623, TC-SIMINT-624, TC-SIMINT-625, TC-SIMINT-633, TC-SIMINT-645 | Covered | Sprint 3 收口（AC-14-2/14-3/14-5，429 可达）；`MULTI` 拓扑真并发容量语义 |
 | UC-09 | AF2 | 健康检查连续失败标红告警并触发容器自动重启 | TC-SIMINT-562 | Covered | Sprint 3 收口（AC-13-12） |
 | UC-10 | MF | 强杀 1 副本接管，新任务成功率 100%，MTTR ≤30 s | TC-SIMINT-586, TC-SIMINT-587, TC-SIMINT-588 | Covered | Sprint 3 收口（AC-15-3/15-4，MTTR ≤30 s） |
 | UC-10 | AF1 | 全副本不可用熔断降级 503 + SIM-503-001，主业务与 connectivity 正常 | TC-SIMINT-573, TC-SIMINT-578, TC-SIMINT-579, TC-SIMINT-580, TC-SIMINT-581, TC-SIMINT-583, TC-SIMINT-584 | Covered | Sprint 3 收口（AC-14-7/14-8/14-9/14-10） |
@@ -196,9 +201,10 @@
 ### 2.1 追溯统计
 
 - 轨道 A 负责的 24 条 UC(MF/AF) 路径全部 `Covered`，`Gap = 0`，`Blocked = 0`。
-- 第 1 节共 120 条 `TC-SIMINT-525` ~ `TC-SIMINT-644`；每条用例至少回链 1 条矩阵路径，矩阵中每个 TC ID 均在第 1 节真实存在。
+- 第 1 节共 123 条 `TC-SIMINT-525` ~ `TC-SIMINT-647`；每条用例至少回链 1 条矩阵路径，矩阵中每个 TC ID 均在第 1 节真实存在。
 - 6N+1 覆盖：集 S3-A（并发/队列/超时）取值域 6 值 × 3 变量 + nominal；集 S3-B（治理与越权）6 值 × 4 变量 + nominal；耦合隐藏边界与 Pairwise 组合均在测试类型与方法列标注。
 - 挂账项：`AC-D1`（5 类 `SIM-400-005` + 2 类 `SIM-400-001`）与 `AC-D4`（脚本口径与双租户自动化）已纳入本表。
+- 拓扑维度（组 `A-S3-18`，3 条 `TC-SIMINT-645 ~ TC-SIMINT-647`）：把部署拓扑作为独立测试因子，`MULTI` 拓扑（2 WebUI × 2 core × 2 仿真副本）覆盖限流容量的全局语义、入口幂等键与撤权跨实例生效；`SINGLE` 拓扑的既有 120 条不因此减少。执行入口 `harness-multitopology.sh --topology multi`，不纳入 EC1 冒烟。
 
 ## 3. 缺陷登记入口
 

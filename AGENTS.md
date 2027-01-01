@@ -14,6 +14,8 @@
 
 - Sprint 4 集群配置放在 `deliverable/productservices/config/cluster/`。宿主编排器负责注入环境、构建、运行和证据归档。开发角色仍然不能写 `script/` 或读取 QA 文件，测试角色看不到 `deliverable/`。密钥由仓库外配置经标准输入注入角色卷，不进入命令行或交付包。
 
+- **测试拓扑是交付验收维度（Sprint 3 补测起生效）**：`1 WebUI × 1 core × 2 仿真副本` 只证明「单入口串行化之后」的正确性，不能证明多入口并发下的正确性。凡涉及共享状态（在飞计数 / 限流容量、告警去重、任务终态写入、角色权限、WS 进度推送）的验收，必须同时给出 `2 WebUI × 2 core × 2 仿真副本` 拓扑下的用例。多实例拓扑由**测试侧 overlay** 编排（`tests/qa-suite/integration/topology/compose.topo-multi.yml`，随用例资产走），**不得为此修改 `script/deploy/` 下的编排文件，也不得修改冻结契约基线**；契约缺项（限流容量的作用域是全局还是每实例、入口幂等键）由 `ba` 在 `docs/02-requirements/` 补齐后再由 `dev` 实现。
+
 ## 2. 角色写入边界
 
 | Profile | 只允许写 | 禁止 |
@@ -68,6 +70,11 @@ docker run --rm --name hermes-dev `
 - **测试资产 1:N 分离硬规则（用例库与执行结果彻底解耦）**：
   - **静态测试用例库**（`tests/qa-suite/**/test-cases-*.md`）是跨 Sprint/多轮回归复用的长期资产，**严禁在用例表或文件头写入任何瞬时执行状态或测试结果**（如 `待红灯`、`待执行`、`已通过`、`PASS`/`FAIL` 状态标签）；由 `script/check/turn_guard.py` 在回合门禁自动拦截。
   - **动态测试执行结果（Test Run）** 必须按「版本 + 执行轮次」独立落盘至 `reports/<sprint>/test-runs/run-<version>-<round>.md`（模板见 `templates/交付与度量模板集.md` 第 2.5 节），且**每条执行记录必须显式携带对应的 `TC ID`、来源用例文件、预期断言、本轮实测结果、判定（`PASS/FAIL/SKIP/BLOCKED/NOT_EXECUTED`）、证据日志路径与关联 `BUG ID`**，形成清晰的 `1 条用例 : N 轮执行结果` 追溯关系。
+
+- **测试拓扑硬规则**：部署拓扑是一个测试维度，不是性能参数。`1×1`（1 WebUI × 1 core × 2 副本）、`1×2`、`2×2`（2 WebUI × 2 core × 2 副本）三种拓扑必须各自有用例；EC1 / EC2 报告必须显式声明本次执行的拓扑覆盖，**缺少拓扑覆盖不得判定 EC 通过**。
+  - 现有 `<= 200 ms 间隔` 的「近同时」提交只覆盖到达时间相邻，不覆盖真实并发；拓扑维度用例须用无间隔并发提交（多会话同时发出）复验容量边界（如容量 24 的第 24/25 个请求）。
+  - 多实例拓扑用例**不纳入 EC1 冒烟**（保持 `<= 180 s` 预算），只进 Sprint 全量回归；执行入口为 `tests/qa-suite/integration/harness-multitopology.sh --topology multi`。
+  - 拓扑维度用例在当前实现上红灯时，按缺陷闭环登记 `BUG-<模块>-<四位序号>`，**禁止修改断言或收窄拓扑迁就实现**；环境不具备（无 2 core 编排能力）时，执行记录如实写 `BLOCKED` 并附补测命令。
 
 ## 5. 诚实红线
 
