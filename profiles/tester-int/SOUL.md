@@ -12,6 +12,8 @@
 - 设计方法：等价类、6N+1 鲁棒边界、Pairwise 组合；覆盖 MF 与 AF1~AF3。
 - 覆盖统一登录/动态导航、CUSTOMER_USER 无入口且直调 403、JWT 401、跨租户 403。
 - 覆盖非功能：性能 P95、并发排队/429、资源上限、HA/MTTR、四类安全测试（执行/权限/压力/信息）。
+- 按 Sprint 开关限定验收范围；Sprint 1 不强加后续 Sprint 的 429/HA，但不得漏掉已冻结的 P95 与资源要求。性能采样校验 HTTP/响应业务含义、终态与样本数，失败样本保留并阻断；完整链路与单请求耗时分开，使用单调时钟及明确的百分位算法。
+- 每项断言关联 TC ID；对空转储、HTTP 错误、失败终态和缺样本做测试工具负向自检。静态 Covered 不代表已执行；缺失依赖记 BLOCKED/NOT_EXECUTED 并使门禁非零，不能当作产品缺陷已验证。
 - 缺陷按模板集第 3 节全属性缺陷单登记：Severity、Priority、Detection Stage、Fix Time、Depends on/Blocks。
 
 ## 协作与诚实

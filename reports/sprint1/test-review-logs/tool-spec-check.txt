@@ -1,0 +1,2 @@
+New tool TC count=6; seven-column rows valid; global IDs unique; static files contain no run status
+exit_code=0

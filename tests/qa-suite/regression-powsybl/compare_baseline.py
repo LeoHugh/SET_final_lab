@@ -13,6 +13,7 @@ Exit codes: 0 = all checks pass, 1 = at least one check failed,
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -104,7 +105,8 @@ def is_int(v):
 
 
 def is_num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
+    return (isinstance(v, (int, float)) and not isinstance(v, bool)
+            and (not isinstance(v, float) or math.isfinite(v)))
 
 
 def numbers_match(actual, expected, tol=TOL):
@@ -362,6 +364,10 @@ def compare_result(result, baseline, case_code, mode, max_iterations=30,
                     "%s exceeds 1e-4 abs/rel tolerance vs frozen %s baseline" % (key, case_code), diff)
     gen = summary.get("totalGenerationMw")
     load = summary.get("totalLoadMw")
+    for key in ("totalGenerationMw", "totalLoadMw"):
+        if not is_num(summary.get(key)):
+            bad("loadFlow.summary." + key, summary.get(key), "finite number",
+                "power balance operand must be present and finite")
     if is_num(gen) and is_num(load) and is_num(act_loss):
         balance_err = abs((float(gen) - float(load)) - float(act_loss))
         allowed = TOL * max(1.0, abs(float(gen)))

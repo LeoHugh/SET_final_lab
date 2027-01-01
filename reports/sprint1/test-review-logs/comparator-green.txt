@@ -1,0 +1,11 @@
+$ python3 -B -m unittest discover -s tests/qa-suite/regression-powsybl -p test_sprint1_comparator.py -v
+test_missing_power_balance_operand_is_detected (test_sprint1_comparator.ComparatorTest.test_missing_power_balance_operand_is_detected) ... ok
+test_nonfinite_values_are_not_json_numbers (test_sprint1_comparator.ComparatorTest.test_nonfinite_values_are_not_json_numbers) ... ok
+test_tolerance_equivalence_classes (test_sprint1_comparator.ComparatorTest.test_tolerance_equivalence_classes) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.000s
+
+OK
+
+exit_code=0

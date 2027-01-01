@@ -1,0 +1,5 @@
+$ bash script/check/naming.sh
+Checking forbidden names in deliverable/ and script/ ...
+No forbidden names found.
+
+exit_code=0

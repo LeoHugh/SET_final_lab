@@ -1,0 +1,49 @@
+$ bash script/check/contracts.sh
+== OpenAPI v1.0
+  [ok]   openapi version == 3.0.3
+  [ok]   all 12 frozen REST paths match
+  [ok]   all 19 frozen SIM-xxx error codes match
+  [ok]   SimulationTaskStatus enum frozen
+== AsyncAPI v1.0
+  [ok]   asyncapi version == 2.6.0
+  [ok]   all 4 async channels match
+  [ok]   message schema SimTaskRequestMessage defined
+  [ok]   message schema SimTaskResponseMessage defined
+  [ok]   message schema SimulationTaskStatusEvent defined
+  [ok]   message schema SimulationViolationEvent defined
+== Capability flags & concurrency defaults
+  [ok]   all 11 SC_SIM_* defaults match frozen baseline
+== Contract v1 fixtures
+  [ok]   fixture present: sim-task-req.loadflow-ac.v1.json
+  [ok]   sim-task-req.loadflow-ac.v1.json: all required fields present (11 checked)
+  [ok]   sim-task-req.loadflow-ac.v1.json: taskId is lowercase UUID
+  [ok]   sim-task-req.loadflow-ac.v1.json: model.sha256 is 64-hex SHA-256
+  [ok]   sim-task-req.loadflow-ac.v1.json: objectKey safe relative path
+  [ok]   fixture present: sim-task-res.succeeded.v1.json
+  [ok]   sim-task-res.succeeded.v1.json: all required fields present (15 checked)
+  [ok]   sim-task-res.succeeded.v1.json: taskId is lowercase UUID
+  [ok]   fixture present: sim-task-res.failed.not-converged.v1.json
+  [ok]   sim-task-res.failed.not-converged.v1.json: all required fields present (15 checked)
+  [ok]   sim-task-res.failed.not-converged.v1.json: taskId is lowercase UUID
+  [ok]   sim-task-res.failed.not-converged.v1.json: FAILED + SIM-422-001
+  [ok]   fixture present: simulation-result.loadflow.v1.json
+  [ok]   simulation-result.loadflow.v1.json: all required fields present (11 checked)
+  [ok]   simulation-result.loadflow.v1.json: taskId is lowercase UUID
+  [ok]   simulation-result.loadflow.v1.json: modelSha256 is 64-hex SHA-256
+  [ok]   fixture present: simulation-result.n1.v1.json
+  [ok]   simulation-result.n1.v1.json: all required fields present (11 checked)
+  [ok]   simulation-result.n1.v1.json: taskId is lowercase UUID
+  [ok]   simulation-result.n1.v1.json: modelSha256 is 64-hex SHA-256
+  [ok]   fixture present: error.sim-400-001.v1.json
+  [ok]   error.sim-400-001.v1.json: all required fields present (7 checked)
+  [ok]   error.sim-400-001.v1.json: frozen error code
+  [ok]   fixture present: ws-task-status.running.v1.json
+  [ok]   ws-task-status.running.v1.json: all required fields present (8 checked)
+  [ok]   ws-task-status.running.v1.json: taskId is lowercase UUID
+  [ok]   fixture present: event.simulation-violation.v1.json
+  [ok]   event.simulation-violation.v1.json: all required fields present (16 checked)
+  [ok]   event.simulation-violation.v1.json: taskId is lowercase UUID
+
+contracts-check: all contract checks passed
+
+exit_code=0

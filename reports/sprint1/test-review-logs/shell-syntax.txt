@@ -1,0 +1,3 @@
+$ bash -n tests/qa-suite/integration/run.sh
+
+exit_code=0

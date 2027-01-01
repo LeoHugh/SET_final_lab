@@ -1,0 +1,99 @@
+{
+  "performance-green": {
+    "command": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "tests/qa-suite/integration",
+      "-p",
+      "test_sprint1_performance.py",
+      "-v"
+    ],
+    "exit_code": 0
+  },
+  "comparator-green": {
+    "command": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "tests/qa-suite/regression-powsybl",
+      "-p",
+      "test_sprint1_comparator.py",
+      "-v"
+    ],
+    "exit_code": 0
+  },
+  "shell-syntax": {
+    "command": [
+      "bash",
+      "-n",
+      "tests/qa-suite/integration/run.sh"
+    ],
+    "exit_code": 0
+  },
+  "fixture-manifest": {
+    "command": [
+      "python3",
+      "-B",
+      "tests/qa-suite/regression-powsybl/compare_baseline.py",
+      "--verify-manifest",
+      "tests/qa-suite/regression-powsybl/ieee"
+    ],
+    "exit_code": 1
+  },
+  "diff-check": {
+    "command": [
+      "git",
+      "diff",
+      "--check"
+    ],
+    "exit_code": 0
+  },
+  "archive-audit": {
+    "command": [
+      "python3",
+      "-B",
+      "reports/sprint1/audit-test-evidence.py"
+    ],
+    "exit_code": 1
+  },
+  "contracts": {
+    "command": [
+      "bash",
+      "script/check/contracts.sh"
+    ],
+    "exit_code": 0
+  },
+  "scripts": {
+    "command": [
+      "bash",
+      "script/check/scripts.sh"
+    ],
+    "exit_code": 0
+  },
+  "naming": {
+    "command": [
+      "bash",
+      "script/check/naming.sh"
+    ],
+    "exit_code": 0
+  },
+  "ec1-fixtures": {
+    "command": [
+      "bash",
+      "tests/qa-suite/ec1/smoke.sh",
+      "--fixtures-only"
+    ],
+    "exit_code": 0
+  },
+  "tool-spec-check": {
+    "exit_code": 0,
+    "description": "New tool TC count=6; seven-column rows valid; global IDs unique; static files contain no run status"
+  }
+}

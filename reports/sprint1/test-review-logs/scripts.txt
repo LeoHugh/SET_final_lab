@@ -1,0 +1,4 @@
+$ bash script/check/scripts.sh
+Script pairs are consistent.
+
+exit_code=0
